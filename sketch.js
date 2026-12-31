@@ -187,6 +187,7 @@ let versionManager;
 function setup() {
   createCanvas(1200, VIEW_HEIGHT);
   fitCanvasToWindow();
+  Scene3D.init();
   windSound = new WindSoundGenerator();
   createBackgroundGraphics();
   debug  = Debug.getInstance();
@@ -401,8 +402,12 @@ function updateViewBoundaries() {
 }
 
 
-function drawSurface(){
-  
+function drawSurface(shakeX = 0, shakeY = 0) {
+  if (Scene3D.active) {
+    Scene3D.drawTerrain(shakeX, shakeY);
+    return;
+  }
+
   // Draw moon surface - only draw points within view for performance
   const surfaceColor = getMoonSurfaceColor();
   fill(surfaceColor);
@@ -485,7 +490,7 @@ function drawGame() {
   magneticStorm.draw();
   
   
-  drawSurface(); 
+  drawSurface(cameraShake.x, cameraShake.y);
   drawClusterOverlays();
 
   
@@ -1173,6 +1178,11 @@ function handlePlayingState() {
   }
       
   
+  // Switch between the 3D and original 2D look
+  if (key === 'v') {
+    Scene3D.toggle();
+  }
+
   // Always allow missile launch
   if (key === 'w') {
     Missile.launchMissile();
@@ -1528,8 +1538,27 @@ function updateBackground() {
 
 function drawBackground() {
   // Draw sky
-  const skyColor = getSkyColor(dayNightCycle);
-  background(skyColor);
+  if (Scene3D.active) {
+    Scene3D.drawSky();
+  } else {
+    drawFlatSky();
+  }
+
+  // Draw the rotating planet image if atEarth is true
+  if (atEarth) {
+    drawRotatingEarth();
+  }
+
+  drawShootingStars();
+
+
+  drawWindLinesOptimized();
+
+}
+
+// The original single-colour sky, used when 3D graphics are off
+function drawFlatSky() {
+  background(getSkyColor(dayNightCycle));
 
   // Calculate cycle-based effects
   const cycleEffect = (sin(dayNightCycle * TWO_PI) + 1) / 2; // Range 0 to 1
@@ -1546,17 +1575,6 @@ function drawBackground() {
       }
     }
   }
-
-  // Draw the rotating planet image if atEarth is true
-  if (atEarth) {
-    drawRotatingEarth();
-  }
-
-  drawShootingStars();
-
-
-  drawWindLinesOptimized();
-
 }
 
 function drawRotatingEarth() {
@@ -1914,6 +1932,7 @@ function getCachedSurfaceYAtX(x) {
 }
 
 function clearTerrainCache() {
+  Scene3D.terrainChanged();
   terrainCache.clear();
 }
 

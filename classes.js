@@ -1520,10 +1520,13 @@ class Ship extends Entity {
     push();
     translate(this.pos.x, this.pos.y);
     this.parachuteDeployed && this.drawParachute();
-    rotate(this.angle);
-    fill(255);
-    triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
+    if (!Scene3D.active) {
+      rotate(this.angle);
+      fill(255);
+      triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
+    }
     pop();
+    Scene3D.active && Scene3D.drawShip();
     this.isZapped && this.drawForcefield();
   }
 
