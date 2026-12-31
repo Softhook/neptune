@@ -524,12 +524,12 @@ fireLaser() {
   teleport() {   
     this.createTeleportEffect();
     
-    let newPos;
+    let newPos, dx, dy;
     const minDistSq = 500 * 500;
     do {
       newPos = createVector(random(600,worldWidth-600), random(height / 2)); //the 600 is to stop it getting too close to the edge
-      const dx = newPos.x - this.pos.x;
-      const dy = newPos.y - this.pos.y;
+      dx = newPos.x - this.pos.x;
+      dy = newPos.y - this.pos.y;
     } while (dx * dx + dy * dy < minDistSq || !this.isValidPosition(newPos));
     
     let displacement = p5.Vector.sub(newPos, this.pos);
