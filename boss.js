@@ -354,19 +354,6 @@ appearOnPlanet() {
     pop();
   }
 
-  reset() {
-    this.health = this.maxHealth;
-    this.isAlive = false;
-    this.isLeaving = false;
-    this.isDead = false;
-    this.pos = createVector(random(width), -300);
-    
-    GameTimer.clearTimer('queenLeave');
-    GameTimer.clearTimer('queenEnter');
-    GameTimer.clearTimer('queenAppear');
-    GameTimer.clearTimer('queenSpawn');
-    GameTimer.clearTimer('queenBurstDefense');
-  }
 
   static create() {
     let queenPos = createVector(random(worldWidth), -300);
@@ -751,7 +738,9 @@ die() {
   }
 
   // Wait for all explosions to complete
+  const run = gameRun; // A new game may start before these delayed callbacks fire
   Promise.all(explosionPromises).then(() => {
+    if (run !== gameRun) return;
     // Clear all alien entities
     Alien.aliens = [];
     Hunter.hunters = [];
@@ -770,6 +759,7 @@ die() {
 
     // Add a delay before victory state - with single announcement
     setTimeout(() => {   
+      if (run !== gameRun) return;
       debug.log("Victory");
       GameTimer.clearAllTimers();
       gameState = 'victory';
@@ -882,17 +872,6 @@ leavePlanet() {
     line(this.pos.x, this.pos.y, this.laserTarget.pos.x, this.laserTarget.pos.y);
   }
 
-  reset() {
-    super.reset();
-    this.health = this.maxHealth;
-    this.phase = 1;
-    this.isDead = false;
-    this.currentColor = this.phaseColors[0];
-    this.targetColor = this.phaseColors[0];
-    this.phaseChangeTimer = this.phaseChangeInterval;
-    
-    console.log(`AlienKing reset: health=${this.health}, pos=${this.pos}, phase=${this.phase}`);
-  }
 
 
   static create() {

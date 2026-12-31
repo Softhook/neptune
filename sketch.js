@@ -73,6 +73,7 @@ const MOON_SURFACE_DAY = [0, 0, 255];
 const MOON_SURFACE_NIGHT = [0, 0, 50];  
 
 let surfaceRemadeAfterFullScreen = false;
+let gameRun = 0;   // Increases on every reset, so delayed callbacks can tell their game has ended
 
 let frameRates = [];
 let lastFPSUpdateTime = 0;
@@ -755,6 +756,7 @@ function resetGame() {
   //announcer.dispose();
   announcer.initialize();
   
+  gameRun++;
   GameTimer.clearAllTimers();
   initializeNarrativeSystem();
 
@@ -794,14 +796,24 @@ function resetGame() {
   AlienFortress.fortresses = [];
   MoonBase.moonBases = [];
   turrets = [];
-  //Shield.shields = [];
+  Shield.shields = [];
+  DrillRig.rigs = [];
+  activeMissile = null;
+  activeDrone = null;
+  // RuinedShip and RuinedBase are kept on purpose: wrecks from earlier games stay on the terrain
   AlienPlant.plants = [];
   AlienWorm.worms = [];
   Meteor.meteors = [];
   DiamondRain.diamonds = [];
   bombs = [];
   explosions = [];
-  alienQueen.reset();
+  alienQueen = AlienQueen.create();
+  alienKing = AlienKing.create();
+  Ship.enginesLocked = false;
+  shootingStars = [];
+  shootingStarFrequency = 0.0001;
+  atEarth = false;
+  EarthDefenseMission.hasMissionOccurred = false;
   
   // Reset WindReeds (flora)
   if (typeof WindReed !== 'undefined') {
