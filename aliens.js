@@ -302,6 +302,7 @@ static isInCluster(pos) {
   }
 
   static drawPlants() {
+    if (Scene3D.active) return;
     for (let plant of AlienPlant.plants) {
       if (isInView(plant.pos, plant.currentSize)) {
         plant.draw();
@@ -426,15 +427,17 @@ class Nest extends Entity {
     fill(this.color);
 
     // Draw the blobby shape
-    beginShape();
-    for (let i = 0; i < this.blobPoints.length; i++) {
-      let p = this.blobPoints[i];
-      curveVertex(p.x, p.y);
+    if (!Scene3D.active) {
+      beginShape();
+      for (let i = 0; i < this.blobPoints.length; i++) {
+        let p = this.blobPoints[i];
+        curveVertex(p.x, p.y);
+      }
+      // Add the first two points again to close the shape smoothly
+      curveVertex(this.blobPoints[0].x, this.blobPoints[0].y);
+      curveVertex(this.blobPoints[1].x, this.blobPoints[1].y);
+      endShape(CLOSE);
     }
-    // Add the first two points again to close the shape smoothly
-    curveVertex(this.blobPoints[0].x, this.blobPoints[0].y);
-    curveVertex(this.blobPoints[1].x, this.blobPoints[1].y);
-    endShape(CLOSE);
 
     // Draw health bar
     //noStroke();
@@ -661,14 +664,16 @@ class AlienFortress extends Nest {
     fill(this.color);
 
     // Draw the blobby shape (similar to nest but larger)
-    beginShape();
-    for (let i = 0; i < this.blobPoints.length; i++) {
-      let p = this.blobPoints[i];
-      curveVertex(p.x, p.y);
+    if (!Scene3D.active) {
+      beginShape();
+      for (let i = 0; i < this.blobPoints.length; i++) {
+        let p = this.blobPoints[i];
+        curveVertex(p.x, p.y);
+      }
+      curveVertex(this.blobPoints[0].x, this.blobPoints[0].y);
+      curveVertex(this.blobPoints[1].x, this.blobPoints[1].y);
+      endShape(CLOSE);
     }
-    curveVertex(this.blobPoints[0].x, this.blobPoints[0].y);
-    curveVertex(this.blobPoints[1].x, this.blobPoints[1].y);
-    endShape(CLOSE);
 
     // Draw health bar (adjusted for higher max health)
     fill(255, 0, 0);
@@ -1349,7 +1354,7 @@ class Alien extends Entity {
       fill(this.color);
       ellipse(this.pos.x, this.pos.y, this.size, this.size);
     }
-    if (this.hasGrabbedPod) {
+    if (this.hasGrabbedPod && !Scene3D.active) {
       fill(255, 0, 0);
       ellipse(this.pos.x, this.pos.y - this.size / 2, pod.size / 2, pod.size / 2);
     }
@@ -2128,6 +2133,7 @@ if (isWalking && !astronaut.ridingWalker) {
   }
 
   static drawWorms() {
+    if (Scene3D.active) return;
     for (let worm of AlienWorm.worms) {
       if (isInView(worm.segments[0].pos, worm.segments[0].size * 6)) {
         worm.draw();

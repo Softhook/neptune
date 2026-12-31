@@ -294,6 +294,7 @@ class WindReed extends Entity {
   }
 
   static drawReeds() {
+    if (Scene3D.active) return;
     for (let i = 0; i < WindReed.reeds.length; i++) {
       const r = WindReed.reeds[i];
       r.draw();

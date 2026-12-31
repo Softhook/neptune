@@ -1242,6 +1242,7 @@ class StrandedAstronaut extends Astronaut {
   }
 
   draw() {
+    if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
     image(this.sprite, -this.size / 2, -this.size / 2);  

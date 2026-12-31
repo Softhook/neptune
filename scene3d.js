@@ -25,10 +25,9 @@ const Scene3D = (() => {
   const SLOPES = [[460, 330, 215, 120, 36], [-36, -110, -200, -300]];
   const PLAY_ROW = ROWS.indexOf(0);
 
-  const ENEMY_LAYER = 1;      // Enemies and the ship are drawn again on their own, in front of p5's scenery
+  const FRONT_LAYER = 1;      // Creatures, shots and the ship are drawn again on their own, in front of p5's bosses
   const SHIP_LAYER = 2;
   const SHIP_SCALE = 15;
-  const LEAN = 0.5;           // Tilts flying things towards the camera so their wings are visible
 
   // Sky colours from top to horizon, for night, dawn, day and dusk
   const SKY = [
@@ -45,11 +44,10 @@ const Scene3D = (() => {
   let enabled = true;
   let renderer, scene, camera, fog, sun, hemi, engineLight, blastLight;
   let slopeMeshes = [], nearMesh, nearHeights = [], nearSmooth = [];
-  let terrainDirty = true;
+  let terrainDirty = true, repaint = false;
   let shipModel;
   let swarms = [];
-  const swayTime = { value: 0 };
-  const leaning = new WeakMap(); // Smoothed tilt of each enemy, for looks only
+  const swayTime = { value: 0 }, selfLight = { value: 0.4 };
 
   // --- Small maths helpers (independent of p5's random state) ---
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -81,6 +79,27 @@ const Scene3D = (() => {
     return mixColor(base, ICE, clamp(ice, 0, 0.9));
   }
 
+  // Alien growth colours the ground around each cluster of plants
+  const STAIN_RADIUS = 125;
+  let stains = [], stainKey = '';
+
+  function updateStains() {
+    const centers = AlienPlant.clusterCenters;
+    const key = centers.map(c => `${Math.round(c.x)}:${c.color.levels.join()}`).join('|');
+    if (key === stainKey) return;
+    stainKey = key;
+    stains = centers.map(c => ({ x: c.x, color: c.color.levels.slice(0, 3) }));
+    terrainDirty = repaint = true;
+  }
+
+  function stained(color, x, z) {
+    for (const stain of stains) {
+      const d = Math.hypot(x - stain.x, z);
+      if (d < STAIN_RADIUS) color = mixColor(color, stain.color, 0.75 * smooth(STAIN_RADIUS, 30, d));
+    }
+    return color;
+  }
+
   // Writes one flat-shaded triangle into position/normal/color arrays
   function writeTriangle(P, N, C, at, a, b, c, crest, shade = 1) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
@@ -88,7 +107,8 @@ const Scene3D = (() => {
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const len = Math.hypot(nx, ny, nz) || 1;
     nx /= len; ny /= len; nz /= len;
-    const col = rockColor((a[1] + b[1] + c[1]) / 3, ny, crest).map(v => v * shade);
+    const rock = rockColor((a[1] + b[1] + c[1]) / 3, ny, crest);
+    const col = stained(rock, (a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3).map(v => v * shade);
     [a, b, c].forEach((p, k) => {
       const o = at + k * 3;
       P[o] = p[0]; P[o + 1] = p[1]; P[o + 2] = p[2];
@@ -221,8 +241,9 @@ const Scene3D = (() => {
     const smoothed = smoothHeights(heights);
     const cols = heights.length - 1, rows = ROWS.length - 1;
     const strip = rows * 18; // Floats in one column: two triangles of three points per row
-    const rebuild = !nearMesh;
-    if (rebuild) {
+    const rebuild = !nearMesh || repaint;
+    repaint = false;
+    if (!nearMesh) {
       nearMesh = makeMesh(cols * strip);
       nearMesh.castShadow = true;
       scene.add(nearMesh);
@@ -345,13 +366,10 @@ const Scene3D = (() => {
     return group;
   }
 
-  // Rolls with the heading, so the top of the craft always faces up or towards the camera
-  const rollFor = angle => LEAN + (Math.PI - 2 * LEAN) * (1 - Math.cos(angle)) / 2;
-
   function poseShip() {
     const facing = Math.cos(ship.angle);
     shipModel.position.set(ship.pos.x, VIEW_HEIGHT - ship.pos.y, 0);
-    shipModel.rotation.set(rollFor(ship.angle), 0, -ship.angle, 'ZYX');
+    shipModel.rotation.set(Objects3D.rollFor(ship.angle), 0, -ship.angle, 'ZYX');
 
     const burning = Boolean(ship.isThrusting && !ship.isLanded && !ship.isZapped);
     const flicker = 0.8 + 0.35 * hash(gameFrame);
@@ -363,47 +381,26 @@ const Scene3D = (() => {
     );
   }
 
-  // --- Enemies ---
-  // Each swarm draws every enemy of one kind, with one instanced mesh per part of its model
+  // --- Everything else ---
+  // Each swarm draws every object of one kind, with one instanced mesh per part of its model
   const FROZEN = '#6fd0ff';
-  const enemyTime = enemy => gameFrame / 60 + hash(enemy.id) * 20;
 
-  const SWARM_TYPES = [
-    { model: 'alien', list: () => Alien.aliens, scale: 1.05, place: hover, tint: e => e.color.levels },
-    { model: 'hunter', list: () => Hunter.hunters, scale: 0.9, place: aim },
-    { model: 'zapper', list: () => Zapper.zappers, scale: 1.15, place: hover },
-    { model: 'destroyer', list: () => Destroyer.destroyers, scale: 1.05, place: hover }
-  ];
-
-  // Drifts upright, leaning into its movement
-  function hover(object, enemy) {
-    const lean = mix(leaning.get(enemy) || 0, clamp(enemy.vel.x * 0.09, -0.45, 0.45), 0.1);
-    leaning.set(enemy, lean);
-    object.rotation.set(0.12, lean * 1.6, -lean);
-  }
-
-  // Points at whatever it is hunting
-  function aim(object, enemy) {
-    const target = (enemy.target || ship).pos;
-    const angle = Math.atan2(target.y - enemy.pos.y, target.x - enemy.pos.x);
-    object.rotation.set(rollFor(angle) + 0.18 * Math.sin(enemyTime(enemy) * 1.7), 0, -angle, 'ZYX');
-    object.scale.multiplyScalar(1 + 0.07 * Math.sin(enemy.pulsePhase));
-  }
-
-  function enemyMaterial(glow) {
+  function partMaterial(glow) {
     const material = glow
       ? new THREE.MeshBasicMaterial({ vertexColors: true })
       : new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.05 });
     if (glow) return material;
     material.onBeforeCompile = shader => {
       shader.uniforms.swayTime = swayTime;
+      shader.uniforms.selfLight = selfLight;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 sway;\nattribute float phase;\nuniform float swayTime;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           transformed += sway.xyz * sin(swayTime * 3.0 + phase + sway.w - length(sway.xyz) * 6.0);`);
-      // Enemies give off a little of their own colour, so they stay readable at night
+      // Everything gives off a little of its own colour, so it stays readable at night
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * 0.42;');
+        .replace('#include <common>', '#include <common>\nuniform float selfLight;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * selfLight;');
     };
     return material;
   }
@@ -420,70 +417,77 @@ const Scene3D = (() => {
       part.geometry.setAttribute('phase', swarm.phases);
       const mesh = part.mesh = new THREE.InstancedMesh(part.geometry, part.material, capacity);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3);
-      mesh.castShadow = !part.glow;
+      mesh.castShadow = !part.glow && swarm.shadow !== false;
       mesh.frustumCulled = false;
       mesh.count = 0;
-      mesh.layers.enable(ENEMY_LAYER);
+      if (swarm.front) mesh.layers.enable(FRONT_LAYER);
       scene.add(mesh);
     }
   }
 
   function buildSwarms() {
-    swarms = SWARM_TYPES.map(type => {
-      const parts = EnemyModels[type.model]().map(part => ({ ...part, material: enemyMaterial(part.glow) }));
+    swarms = Objects3D.types.map(type => {
+      const parts = Models3D[type.model]().map(part => ({ ...part, material: partMaterial(part.glow) }));
       const swarm = { ...type, parts, visible: 0 };
-      makeSwarmMeshes(swarm, 32);
+      makeSwarmMeshes(swarm, 16);
       return swarm;
     });
   }
 
-  function poseEnemies() {
+  function poseSwarms() {
     const whole = new THREE.Object3D(), piece = new THREE.Object3D();
-    const matrix = new THREE.Matrix4(), paint = new THREE.Color();
-    const frozen = new THREE.Color(FROZEN);
-    swayTime.value = gameFrame / 60;
+    const matrix = new THREE.Matrix4(), paint = new THREE.Color(), frozen = new THREE.Color(FROZEN);
+    const now = gameFrame / 60;
+    swayTime.value = now;
 
     for (const swarm of swarms) {
       // A little beyond the screen edges, so shadows don't pop in
-      const near = swarm.list().filter(e => e.pos.x > cameraOffset - 250 && e.pos.x < cameraOffset + width + 250);
+      const near = swarm.list().filter(item => item.pos.x > cameraOffset - 250 && item.pos.x < cameraOffset + width + 250);
       if (near.length > swarm.capacity) makeSwarmMeshes(swarm, near.length * 2);
       swarm.visible = near.length;
 
-      near.forEach((enemy, i) => {
-        const time = enemyTime(enemy);
-        whole.position.set(enemy.pos.x, VIEW_HEIGHT - enemy.pos.y, 0);
-        whole.scale.setScalar(enemy.size / 2 * swarm.scale);
-        swarm.place(whole, enemy);
+      near.forEach((item, i) => {
+        const offset = hash(Objects3D.seedOf(item)) * 20, time = now + offset;
+        whole.position.set(item.pos.x, VIEW_HEIGHT - item.pos.y, 0);
+        whole.rotation.set(0, 0, 0, 'XYZ');
+        whole.scale.setScalar((item.size || 2) / 2 * (swarm.scale || 1));
+        if (swarm.place) swarm.place(whole, item, time);
         whole.updateMatrix();
-        swarm.phases.setX(i, hash(enemy.id) * 20);
+        swarm.phases.setX(i, offset);
 
         for (const part of swarm.parts) {
           if (part.pose) {
-            piece.scale.setScalar(1);
+            piece.position.set(0, 0, 0);
             piece.rotation.set(0, 0, 0);
-            part.pose(piece, enemy, time);
+            piece.scale.setScalar(1);
+            part.pose(piece, item, time);
             piece.updateMatrix();
             part.mesh.setMatrixAt(i, matrix.multiplyMatrices(whole.matrix, piece.matrix));
           } else {
             part.mesh.setMatrixAt(i, whole.matrix);
           }
-          if (part.color) {
-            paint.set(part.color(enemy));
+          if (swarm.paint) {
+            paint.set(swarm.paint(item, part));
+          } else if (part.color) {
+            paint.set(part.color(item));
           } else if (part.tinted) {
-            const [r, g, b] = swarm.tint(enemy);
+            const [r, g, b] = swarm.tint(item);
             paint.setRGB(r / 255, g / 255, b / 255);
           } else {
             paint.setRGB(1, 1, 1);
           }
-          if (enemy.isFrozen && !part.glow) paint.lerp(frozen, 0.85);
+          if (item.isFrozen && !part.glow) paint.lerp(frozen, 0.85);
           part.mesh.setColorAt(i, paint);
         }
       });
 
-      swarm.phases.needsUpdate = true;
       for (const { mesh } of swarm.parts) {
         mesh.count = near.length;
         mesh.visible = near.length > 0;
+      }
+      if (!near.length) continue;
+      swarm.phases.needsUpdate = true;
+      for (const { mesh } of swarm.parts) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor.needsUpdate = true;
       }
@@ -508,6 +512,7 @@ const Scene3D = (() => {
     hemi.color.copy(toColor(mixColor(middle, [255, 255, 255], 0.35)));
     hemi.groundColor.copy(toColor(mixColor(top, [30, 40, 90], 0.5)));
     hemi.intensity = mix(0.85, 0.55, night);
+    selfLight.value = mix(0.16, 0.44, night);
     const sunlight = mixColor(horizon, [255, 248, 232], 0.55);
     sun.color.copy(toColor(mixColor(sunlight, [150, 190, 255], night * 0.7)));
     sun.intensity = mix(1.1, 0.6, night);
@@ -575,7 +580,7 @@ const Scene3D = (() => {
     blastLight = new THREE.PointLight('#ffb060', 0, 700, 1.6);
     scene.add(hemi, sun, sun.target, engineLight, blastLight);
     for (const light of [hemi, sun, engineLight, blastLight]) {
-      light.layers.enable(ENEMY_LAYER);
+      light.layers.enable(FRONT_LAYER);
       light.layers.enable(SHIP_LAYER);
     }
 
@@ -683,20 +688,22 @@ const Scene3D = (() => {
 
     // Hills, with the ship's shadow and lights falling on them
     drawTerrain(shakeX = 0, shakeY = 0) {
+      updateStains();
       if (terrainDirty) updateNearTerrain();
       matchCanvasSize();
       updateLights();
       poseShip();
-      poseEnemies();
+      poseSwarms();
       poseCamera(shakeX, shakeY);
       camera.layers.set(0);
       renderer.render(scene, camera);
       copyToCanvas(0, 0, renderer.domElement.width, renderer.domElement.height);
     },
 
-    drawEnemies() {
-      if (!swarms.some(swarm => swarm.visible)) return;
-      renderLayer(ENEMY_LAYER);
+    // Creatures, machines, shots and effects
+    drawForeground() {
+      if (!swarms.some(swarm => swarm.front && swarm.visible)) return;
+      renderLayer(FRONT_LAYER);
       copyToCanvas(0, 0, renderer.domElement.width, renderer.domElement.height);
     },
 

@@ -491,7 +491,8 @@ function drawGame() {
   
   
   drawSurface(cameraShake.x, cameraShake.y);
-  drawClusterOverlays();
+  noStroke();
+  if (!Scene3D.active) drawClusterOverlays();
 
   
   RuinedBase.drawAll();
@@ -519,7 +520,7 @@ function drawGame() {
   }
   
   Particle.drawParticles();
-  if (Scene3D.active) Scene3D.drawEnemies(); // The calls below then add only their 2D extras
+  if (Scene3D.active) Scene3D.drawForeground(); // The calls around this then add only their 2D extras
   Alien.drawAliens();
   Zapper.drawZappers();
   Destroyer.drawDestroyers();
@@ -571,7 +572,15 @@ function drawGame() {
   // Draw map labels at the bottom of the screen aligned under their features (screen space)
   try { if (typeof MapLabel !== 'undefined') MapLabel.drawBottomOverlay(); } catch(e) { /* ignore */ }
   
-  drawHUD();
+  if (Scene3D.active) { // A hard shadow keeps white text readable against pale skies
+    drawingContext.save();
+    drawingContext.shadowColor = 'rgba(10, 16, 48, 0.6)';
+    drawingContext.shadowOffsetX = drawingContext.shadowOffsetY = 1.5;
+    drawHUD();
+    drawingContext.restore();
+  } else {
+    drawHUD();
+  }
   drawPodIndicator();
   displayLevelTransition();
   

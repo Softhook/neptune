@@ -647,21 +647,23 @@ findSuitableLocation() {
 
   draw() {
     push();
-    fill(100, 100, 255);
-    // Draw base centered around pos.x (middle bottom)
     const baseLeft = this.pos.x - this.width / 2;
-    rect(baseLeft, this.pos.y, this.width, this.height);
-    fill(150, 150, 255);
-    const towerX = baseLeft + this.width - this.towerWidth;
-    const towerY = this.pos.y - this.towerHeight;
-    rect(towerX, towerY, this.towerWidth, this.towerHeight);
+    if (!Scene3D.active) {
+      fill(100, 100, 255);
+      // Draw base centered around pos.x (middle bottom)
+      rect(baseLeft, this.pos.y, this.width, this.height);
+      fill(150, 150, 255);
+      const towerX = baseLeft + this.width - this.towerWidth;
+      const towerY = this.pos.y - this.towerHeight;
+      rect(towerX, towerY, this.towerWidth, this.towerHeight);
 
-    push();
-    translate(towerX + this.towerWidth / 2, towerY);
-    rotate(this.radarAngle);
-    fill(200, 200, 255);
-    arc(0, 4, this.radarDishRadius * 2, this.radarDishRadius * 2, PI, TWO_PI);
-    pop();
+      push();
+      translate(towerX + this.towerWidth / 2, towerY);
+      rotate(this.radarAngle);
+      fill(200, 200, 255);
+      arc(0, 4, this.radarDishRadius * 2, this.radarDishRadius * 2, PI, TWO_PI);
+      pop();
+    }
 
     //fill(255, 0, 0);
     //rect(baseLeft, this.pos.y, 100 - this.health, 5);
@@ -874,6 +876,7 @@ class RuinedBase {
   }
 
   static drawAll() {
+    if (Scene3D.active) return;
     for (let base of RuinedBase.ruinedBases) {
       if (isInView(base.pos, Math.max(base.width, base.height + base.towerHeight))) {
         base.draw();
@@ -986,6 +989,7 @@ class RuinedShip {
   }
 
   static drawAll() {
+    if (Scene3D.active) return;
     for (let ship of RuinedShip.ruinedShips) {
       if (isInView(ship.pos, ship.size * 2)) {
         ship.draw();
@@ -1239,11 +1243,13 @@ class Astronaut extends Entity {
   draw() {
     if (this.isInShip) return; // Skip drawing if in ship
     
-      push();
-      translate(this.pos.x, this.pos.y);
-      scale(this.facing, 1); // Flip the sprite based on facing
-      image(this.sprite, -this.size / 2, -this.size / 2);
-      pop();
+      if (!Scene3D.active) {
+        push();
+        translate(this.pos.x, this.pos.y);
+        scale(this.facing, 1); // Flip the sprite based on facing
+        image(this.sprite, -this.size / 2, -this.size / 2);
+        pop();
+      }
       
       // Draw targeting line
       stroke(255); // White color
@@ -1260,7 +1266,7 @@ class Astronaut extends Entity {
       noStroke();
 
       // Draw pod if astronaut is carrying it
-      if (this.hasGrabbedPod && pod) {
+      if (this.hasGrabbedPod && pod && !Scene3D.active) {
         fill(255, 0, 0);
         ellipse(this.pos.x, this.pos.y - this.size / 2 - 5, pod.size / 2, pod.size / 2);
       }
@@ -1857,6 +1863,7 @@ class Particle {
 
   static drawParticles() {
     noStroke();
+    if (Scene3D.active) return;
     for (let particle of Particle.activeParticles) {
       if (isInView(particle.pos, particle.size)) {
         particle.draw();
@@ -1945,7 +1952,7 @@ class Pod extends Entity {
   }
 
   draw() {
-    if (isInView(this.pos, this.size) && !this.pickedUpByAlien && !this.pickedUpByAstronaut) {
+    if (!Scene3D.active && isInView(this.pos, this.size) && !this.pickedUpByAlien && !this.pickedUpByAstronaut) {
       fill(255, 0, 0);
       ellipse(this.pos.x, this.pos.y, this.size, this.size);
     }
@@ -2374,6 +2381,7 @@ static updatePlayerBulletColour() {
   }
 
 static drawBullets() {
+  if (Scene3D.active) return;
   // Batch bullets by type to minimize fill() calls
   let playerBullets = [];
   let enemyBullets = [];
@@ -2434,6 +2442,7 @@ class Bomb extends Entity {
   }
 
   draw() {
+    if (Scene3D.active) return;
     fill(...Bomb.bombColour);
     ellipse(this.pos.x, this.pos.y, this.size, this.size);
   }
@@ -2902,8 +2911,10 @@ class Turret extends Entity {
   draw() {
     push();
     translate(this.pos.x, this.pos.y);
-    fill(200);
-    triangle(0, -10, -10, 10, 10, 10);
+    if (!Scene3D.active) {
+      fill(200);
+      triangle(0, -10, -10, 10, 10, 10);
+    }
     pop();
 
         // Draw freeze burst animation
@@ -3069,9 +3080,11 @@ class Explosion {
     ellipse(this.pos.x, this.pos.y, this.currentSize);
     
     // Inner circle
-    stroke(this.innerColor.levels[0], this.innerColor.levels[1], this.innerColor.levels[2], alpha);
-    strokeWeight(2);
-    ellipse(this.pos.x, this.pos.y, this.currentSize * 0.7);
+    if (!Scene3D.active) {
+      stroke(this.innerColor.levels[0], this.innerColor.levels[1], this.innerColor.levels[2], alpha);
+      strokeWeight(2);
+      ellipse(this.pos.x, this.pos.y, this.currentSize * 0.7);
+    }
     
     pop();
   }
@@ -3499,34 +3512,36 @@ class Missile extends Entity {
   }
 
   draw() {
-    push();
-    translate(this.pos.x, this.pos.y);
-    rotate(this.vel.heading());
+    if (!Scene3D.active) {
+      push();
+      translate(this.pos.x, this.pos.y);
+      rotate(this.vel.heading());
     
-    // Main body
-    fill(255);
-    rectMode(CENTER);
-    rect(0, 0, this.length, this.size / 2, this.size / 4);
+      // Main body
+      fill(255);
+      rectMode(CENTER);
+      rect(0, 0, this.length, this.size / 2, this.size / 4);
     
-    // Small fins
-    fill(180);
-    // Top fin
-    triangle(0, 0, -this.size, -this.size / 2, -this.size * 1.5, -this.size / 2);
-    // Bottom fin
-    triangle(0, 0, -this.size, this.size / 2, -this.size * 1.5, this.size / 2);
+      // Small fins
+      fill(180);
+      // Top fin
+      triangle(0, 0, -this.size, -this.size / 2, -this.size * 1.5, -this.size / 2);
+      // Bottom fin
+      triangle(0, 0, -this.size, this.size / 2, -this.size * 1.5, this.size / 2);
     
-    // Nose cone
-    fill(200);
-    triangle(this.length / 2, 0, this.length / 3, -this.size / 4, this.length / 3, this.size / 4);
+      // Nose cone
+      fill(200);
+      triangle(this.length / 2, 0, this.length / 3, -this.size / 4, this.length / 3, this.size / 4);
     
-    // Exhaust
-    if (this.fuel > 0 && keyIsDown(UP_ARROW)) { 
-      fill(255, 100, 0);
-      triangle(-this.length / 2, 0, -this.length / 2 - this.size / 2, -this.size / 4, -this.length / 2 - this.size / 2, this.size / 4);
+      // Exhaust
+      if (this.fuel > 0 && keyIsDown(UP_ARROW)) {
+        fill(255, 100, 0);
+        triangle(-this.length / 2, 0, -this.length / 2 - this.size / 2, -this.size / 4, -this.length / 2 - this.size / 2, this.size / 4);
+      }
+    
+      pop();
     }
-    
-    pop();
-    
+
     // Draw fuel bar
     push();
     translate(this.pos.x, this.pos.y - this.size);
@@ -3785,18 +3800,20 @@ applyWind() {
   }
 
   draw() {
-    push();
-    translate(this.pos.x, this.pos.y);
+    if (!Scene3D.active) {
+      push();
+      translate(this.pos.x, this.pos.y);
     
-    fill(255);
-    // Draw the main body (a saucer-like shape)
-    ellipse(0, 0, this.size * 2, this.size); // Main body
+      fill(255);
+      // Draw the main body (a saucer-like shape)
+      ellipse(0, 0, this.size * 2, this.size); // Main body
 
-    // Draw some propellers or details on the drone (e.g., smaller circles)
-    fill(150);
-    ellipse(0, -this.size / 2, 10, 5); // Top propeller
-    ellipse(0, this.size / 2, 10, 5); // Bottom propeller
-    pop();
+      // Draw some propellers or details on the drone (e.g., smaller circles)
+      fill(150);
+      ellipse(0, -this.size / 2, 10, 5); // Top propeller
+      ellipse(0, this.size / 2, 10, 5); // Bottom propeller
+      pop();
+    }
 
         // Draw freeze burst animation
     if (this.currentBurstFrame > 0) {
@@ -4161,8 +4178,10 @@ class BarrageBalloon extends Bomb {
     line(this.anchorX, surfaceY, this.pos.x, this.pos.y);
 
     // Draw balloon
-    fill(200, 200, 0);
-    ellipse(this.pos.x, this.pos.y, this.size);
+    if (!Scene3D.active) {
+      fill(200, 200, 0);
+      ellipse(this.pos.x, this.pos.y, this.size);
+    }
 
     pop();
   }
@@ -5241,27 +5260,29 @@ canShootTarget() {
 
   draw() {
     if (this.isActive) {
-      push();
-      translate(this.pos.x, this.pos.y);
-      rotate(this.angle);
+      if (!Scene3D.active) {
+        push();
+        translate(this.pos.x, this.pos.y);
+        rotate(this.angle);
       
-      fill(200);
-      triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
+        fill(200);
+        triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
       
-      if (this.state === 'bomb') {
-        fill(0, 0, 255);
-        //line(0, 0, this.size, 0);
-        ellipse(0, 0, this.size / 4);
-      }
+        if (this.state === 'bomb') {
+          fill(0, 0, 255);
+          //line(0, 0, this.size, 0);
+          ellipse(0, 0, this.size / 4);
+        }
              
       
-      if (this.currentTarget) {
-        fill(255, 0, 0);
-        //line(0, 0, this.size, 0);
-        ellipse(0, 0, this.size / 4);
+        if (this.currentTarget) {
+          fill(255, 0, 0);
+          //line(0, 0, this.size, 0);
+          ellipse(0, 0, this.size / 4);
+        }
+        pop();
       }
-      pop();
-      
+
       this.drawHealthBar();
  
     }
@@ -5623,6 +5644,7 @@ draw() {
   }
 
   static drawRigs() {
+    if (Scene3D.active) return;
     for (let rig of DrillRig.rigs) {
       if (isInView(rig.pos, rig.size)) {
         rig.draw();
