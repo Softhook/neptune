@@ -1345,8 +1345,10 @@ class Alien extends Entity {
   }
 
   draw() {
-    fill(this.color);
-    ellipse(this.pos.x, this.pos.y, this.size, this.size);
+    if (!Scene3D.active) {
+      fill(this.color);
+      ellipse(this.pos.x, this.pos.y, this.size, this.size);
+    }
     if (this.hasGrabbedPod) {
       fill(255, 0, 0);
       ellipse(this.pos.x, this.pos.y - this.size / 2, pod.size / 2, pod.size / 2);
@@ -1418,6 +1420,7 @@ updateTarget() {
 }
 
   draw() {
+    if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
  
@@ -1552,8 +1555,10 @@ class Zapper extends Hunter {
     push();
     translate(this.pos.x, this.pos.y);
     
-    fill(this.color);
-    ellipse(0, 0, this.size, this.size);
+    if (!Scene3D.active) {
+      fill(this.color);
+      ellipse(0, 0, this.size, this.size);
+    }
 
     // Draw zap explosion effect
     if (this.zapExplosionTimer > 0) {
@@ -1682,6 +1687,7 @@ class Destroyer extends Hunter {
   }
 
   draw() {
+    if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
     

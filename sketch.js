@@ -519,6 +519,7 @@ function drawGame() {
   }
   
   Particle.drawParticles();
+  if (Scene3D.active) Scene3D.drawEnemies(); // The calls below then add only their 2D extras
   Alien.drawAliens();
   Zapper.drawZappers();
   Destroyer.drawDestroyers();
