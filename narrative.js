@@ -1075,19 +1075,17 @@ class GameTimer {
     this.delay = delay;
     this.repeat = repeat;
     this.timeRemaining = delay;
-    this.lastTime = Date.now();
     this.isActive = true;
     //console.log(`Timer constructed: ${key}`); // Debug log
   }
 
-  static update() {
+  // Advanced by the simulation, so timers run in game time and stay in step with the physics
+  static update(elapsedMs) {
     if (GameTimer.isPaused) return;
-    const currentTime = Date.now();
     Object.keys(GameTimer.timers).forEach((key) => {
       const timer = GameTimer.timers[key];
       if (timer.isActive) {
-        const deltaTime = currentTime - timer.lastTime;
-        timer.timeRemaining -= deltaTime;
+        timer.timeRemaining -= elapsedMs;
         if (timer.timeRemaining <= 0) {
           //console.log(`Timer triggered: ${key}`); // Debug log
           timer.callback();
@@ -1100,7 +1098,6 @@ class GameTimer {
             //console.log(`Timer removed: ${key}`); // Debug log
           }
         }
-        timer.lastTime = currentTime;
       }
     });
   }
@@ -1153,10 +1150,6 @@ class GameTimer {
 
   static resumeAll() {
     GameTimer.isPaused = false;
-    const currentTime = Date.now();
-    Object.values(GameTimer.timers).forEach((timer) => {
-      timer.lastTime = currentTime;
-    });
     debug.log("All timers resumed"); // Debug log
   }
 
@@ -1179,13 +1172,11 @@ class GameTimer {
 
   resume() {
     this.isActive = true;
-    this.lastTime = Date.now();
     console.log(`Timer resumed: ${this.key}`); // Debug log
   }
 
   reset() {
     this.timeRemaining = this.delay;
-    this.lastTime = Date.now();
     console.log(`Timer reset: ${this.key}`); // Debug log
   }
   static serializeTimers() {

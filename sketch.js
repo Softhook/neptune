@@ -73,6 +73,12 @@ const MOON_SURFACE_DAY = [0, 0, 255];
 const MOON_SURFACE_NIGHT = [0, 0, 50];  
 
 let surfaceRemadeAfterFullScreen = false;
+
+// The simulation advances in fixed 60 Hz steps, independent of the display's frame rate.
+const STEP_MS = 1000 / 60;
+const MAX_STEPS_PER_DRAW = 5; // Below 12 fps the game slows down instead of spiralling
+let stepAccumulator = STEP_MS / 2; // Start mid-step so small timing jitter doesn't drop or double steps
+let gameFrame = 0; // Simulation steps so far. Use this instead of p5's frameCount
 let gameRun = 0;   // Increases on every reset, so delayed callbacks can tell their game has ended
 
 let frameRates = [];
@@ -214,10 +220,12 @@ function setup() {
 }
 
 function draw() {
-  GameTimer.update();
-  
-  
-  
+  stepAccumulator += Math.min(deltaTime, STEP_MS * MAX_STEPS_PER_DRAW);
+  while (stepAccumulator >= STEP_MS) {
+    stepAccumulator -= STEP_MS;
+    stepSimulation();
+  }
+
   switch(gameState) {
     case 'loading':
       displayLoadingScreen();
@@ -229,7 +237,6 @@ function draw() {
       displayStartScreen();
       break;
     case 'playing':
-      updateGame();
       drawGame();
       break;
     case 'gameOver':
@@ -247,6 +254,17 @@ function draw() {
   
   //announcer.update(); //every loop update needed for delayed annoucments
 
+}
+
+// Advance the game by exactly one fixed step. All state changes belong here, not in draw code.
+function stepSimulation() {
+  gameFrame++;
+  GameTimer.update(STEP_MS);
+  if (gameState === 'playing') {
+    updateGame();
+  } else if (gameState === 'gameOver') {
+    updateBackground();
+  }
 }
 
 function averageFPS() {
@@ -286,7 +304,7 @@ function displayLoadingScreen() {
   push();
   imageMode(CENTER);
   translate(1500, 0); // Translate to the top-right corner
-  rotate(frameCount * 0.0005); // Slow rotation
+  rotate(gameFrame * 0.0005); // Slow rotation
   image(neptuneImage, 0, 0); // Draw the image at the rotation center
   pop();
   
@@ -358,6 +376,16 @@ function isInView(pos, size) {
          pos.x - size < viewRight &&
          pos.y + size > viewTop && 
          pos.y - size < viewBottom;
+}
+
+function updateCamera() {
+  let target = isWalking ? astronaut : ship;
+  if (cameraFollowsMissile && activeMissile && activeMissile.active) {
+    target = activeMissile;
+  } else if (cameraFollowsDrone && activeDrone && activeDrone.active) {
+    target = activeDrone;
+  }
+  cameraOffset = constrain(target.pos.x - width / 2, 0, worldWidth - width);
 }
 
 function updateViewBoundaries() {
@@ -458,31 +486,7 @@ function drawGame() {
   
   RuinedBase.drawAll();
   RuinedShip.drawAll();
-  
-
-  
-
-  
-
-    switch (true) {
-      case cameraFollowsMissile && activeMissile && activeMissile.active:
-        cameraOffset = constrain(activeMissile.pos.x - width / 2, 0, worldWidth - width);
-        break;
-      
-      case cameraFollowsDrone && activeDrone && activeDrone.active:
-        cameraOffset = constrain(activeDrone.pos.x - width / 2, 0, worldWidth - width);
-        break;
-      
-      case !isWalking:
-        cameraOffset = constrain(ship.pos.x - width / 2, 0, worldWidth - width);
-        break;
-        
-      default:
-        cameraOffset = constrain(astronaut.pos.x - width / 2, 0, worldWidth - width);
-        break;
-    }
-  
-    MoonBase.drawAll();
+  MoonBase.drawAll();
   
   for (let turret of turrets) {
     if (isInView(turret.pos, turret.size)) {
@@ -594,8 +598,9 @@ function updateGame() {
   }
   
   
-  
+  updateCamera();
   updateViewBoundaries();
+  updateBackground();
   
   Zapper.updateZappers();
   Destroyer.updateDestroyers();
@@ -657,7 +662,7 @@ function updateGame() {
   tectonicShiftManager.update();
   
   // Throttle some weather effects to every 2nd frame for performance
-  if (frameCount % 2 === 0) {
+  if (gameFrame % 2 === 0) {
     methaneBlizzard.update();
     heliumBlizzard.update();
     rainbowrain.update();
@@ -666,9 +671,10 @@ function updateGame() {
     lightningStorm.update();
   }
   
+  lightningStorm.updateEffects();
   eclipse.update();
   
-  if (frameCount % 60 === 0) {
+  if (gameFrame % 60 === 0) {
     updateEnergyFactorBasedOnAliens();
   }
 
@@ -931,9 +937,9 @@ function resetGame() {
   //console.log("Game fully reset");
   // Initialize map labels scanning now that world is ready
   if (typeof MapLabel !== 'undefined') MapLabel.initialize();
-  
 
-
+  updateCamera();
+  updateViewBoundaries();
 }
 
 
@@ -945,7 +951,7 @@ function displayTitleScreen() {
   
   imageMode(CENTER);
   translate(1500, 0); // Translate to the top-right corner
-  rotate(frameCount * 0.0005); // Slow rotation
+  rotate(gameFrame * 0.0005); // Slow rotation
   image(neptuneImage, 0, 0); // Draw the image at the rotation center
   pop();
 
@@ -954,9 +960,9 @@ function displayTitleScreen() {
   textSize(180);
   
   // Slowly changing random colors
-  let r = sin(frameCount * 0.02) * 127 + 180;
-  let g = sin(frameCount * 0.03) * 127 + 180;
-  let b = sin(frameCount * 0.01) * 127 + 180;
+  let r = sin(gameFrame * 0.02) * 127 + 180;
+  let g = sin(gameFrame * 0.03) * 127 + 180;
+  let b = sin(gameFrame * 0.01) * 127 + 180;
   fill(r, g, b);
   text("neptune", width / 2, height / 2);
   
@@ -970,7 +976,7 @@ function displayTitleScreen() {
   let versionText = versionManager ? versionManager.getVersionText() : "Version - Loading...";
   text(versionText, width / 2, height / 2 + 160);
   
-  let pulseOpacity = sin(frameCount * 0.05) * 127 + 128; // Value between 1 and 255 
+  let pulseOpacity = sin(gameFrame * 0.05) * 127 + 128; // Value between 1 and 255 
   textSize(20);
   fill(255, pulseOpacity);
   text("PRESS ENTER", width / 2, height / 2 + 220);
@@ -982,7 +988,7 @@ function displayStartScreen() {
   push();
   imageMode(CENTER);
   translate(1500, 0); // Translate to the top-right corner
-  rotate(frameCount * 0.0005); // Slow rotation
+  rotate(gameFrame * 0.0005); // Slow rotation
   image(neptuneImage, 0, 0); // Draw the image at the rotation center
   pop();
   
@@ -991,9 +997,9 @@ function displayStartScreen() {
   textSize(80);
   
     // Slowly changing random colors
-  let r = sin(frameCount * 0.02) * 127 + 180;
-  let g = sin(frameCount * 0.03) * 127 + 180;
-  let b = sin(frameCount * 0.01) * 127 + 180;
+  let r = sin(gameFrame * 0.02) * 127 + 180;
+  let g = sin(gameFrame * 0.03) * 127 + 180;
+  let b = sin(gameFrame * 0.01) * 127 + 180;
   
   fill(r, g, b);
   text("neptune", width / 2, height / 4- 170);
@@ -1003,7 +1009,7 @@ function displayStartScreen() {
   
   //text("NeptuNe", width / 2, height / 3- 150);
   textSize(30);
-  let pulseOpacity = sin(frameCount * 0.005) * 127 + 128; // Value between 1 and 255
+  let pulseOpacity = sin(gameFrame * 0.005) * 127 + 128; // Value between 1 and 255
   //fill(255,0,0);
   fill(255,pulseOpacity,pulseOpacity);
   text("PRESS 1 FOR SOLO OR 2 FOR HUMAN vs. ALIEN PLAYER", width / 2, height / 4 - 80);
@@ -1494,10 +1500,16 @@ function getSkyColor(t) {
   return lerpColor(skyColors[index], skyColors[index + 1], fraction);
 }
 
-function drawBackground() {
-  // Update day-night cycle
+function updateBackground() {
   dayNightCycle = (dayNightCycle + CYCLE_SPEED) % 1;
 
+  if (random() < shootingStarFrequency) {
+    createShootingStar();
+  }
+  updateShootingStars();
+}
+
+function drawBackground() {
   // Draw sky
   const skyColor = getSkyColor(dayNightCycle);
   background(skyColor);
@@ -1523,11 +1535,7 @@ function drawBackground() {
     drawRotatingEarth();
   }
 
-  // Shooting stars logic
-  if (random() < shootingStarFrequency) {
-    createShootingStar();
-  }
-  updateShootingStars();
+  drawShootingStars();
 
 
   drawWindLinesOptimized();
@@ -1538,7 +1546,7 @@ function drawRotatingEarth() {
   push();
   imageMode(CENTER);
   translate(worldWidth / 2, 600); // Translate to the top-right corner
-  rotate(frameCount * 0.0005); // Slow rotation
+  rotate(gameFrame * 0.0005); // Slow rotation
   image(earthImage, 0, 0); // Draw the image at the rotation center
   pop();
 }
@@ -1568,11 +1576,20 @@ function createShootingStar() {
 function updateShootingStars() {
   for (let i = shootingStars.length - 1; i >= 0; i--) {
     const star = shootingStars[i];
+    star.x += cos(star.angle) * star.speed;
+    star.y += sin(star.angle) * star.speed;
+    star.length = max(0, star.length - star.speed * 0.1);
+
+    if (star.length <= 0 || !isInView({ x: star.x, y: star.y }, 2)) {
+      shootingStars.splice(i, 1);
+    }
+  }
+}
+
+function drawShootingStars() {
+  for (const star of shootingStars) {
     const cosAngle = cos(star.angle);
     const sinAngle = sin(star.angle);
-    star.x += cosAngle * star.speed;
-    star.y += sinAngle * star.speed;
-    star.length = max(0, star.length - star.speed * 0.1);
 
     if (isInView({ x: star.x, y: star.y }, 2)) {
       push();
@@ -1594,10 +1611,6 @@ function updateShootingStars() {
         line(segmentStartX, segmentStartY, segmentEndX, segmentEndY);
       }
       pop();
-    }
-
-    if (star.length <= 0 || !isInView({ x: star.x, y: star.y }, 2)) {
-      shootingStars.splice(i, 1);
     }
   }
 }
@@ -1637,7 +1650,7 @@ function drawWindLinesOptimized() {
       const proj = x * windDirX + y * windDirY;
 
       // Calculate phase based on projection and frame count
-      const phase = proj * 0.01 + frameCount * phaseIncrement;
+      const phase = proj * 0.01 + gameFrame * phaseIncrement;
 
       // Calculate offset in inverted wind direction
       const offset = sin(phase) * amplitude;
@@ -1713,7 +1726,7 @@ function victory() {
   push();
     translate(width/2, height/2); // Translate to the top-right corner
   imageMode(CENTER);
-  rotate(frameCount * 0.0005); // Slow rotation
+  rotate(gameFrame * 0.0005); // Slow rotation
   image(earthImage, 0, 0); // Draw the image at the rotation center
   pop();
   

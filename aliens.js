@@ -929,13 +929,13 @@ class Alien extends Entity {
   }
 
   dodgeBullets(moveFactor = 1) {
-    const currentTime = frameCount;
+    const currentTime = gameFrame;
     if (currentTime - this.lastDodgeTime < this.dodgeCooldown) {
       return false;
     }
 
     // Throttle expensive bullet checking to every 3rd frame for better performance
-    if (frameCount % 3 !== 0) {
+    if (gameFrame % 3 !== 0) {
       return false;
     }
 
@@ -1173,7 +1173,7 @@ class Alien extends Entity {
 
   static updateAliens() {
     // Group attack trigger (unchanged cadence)
-    if (frameCount % this.calculateAttackInterval() === 0) {
+    if (gameFrame % this.calculateAttackInterval() === 0) {
       this.organizeGroupAttack();
     }
 
@@ -1183,7 +1183,7 @@ class Alien extends Entity {
       Alien.lastDefensiveTriggerFrame = 0;
     }
     const defensiveInterval = this.calculateDefensiveInterval();
-    const framesSinceDefense = frameCount - Alien.lastDefensiveTriggerFrame;
+    const framesSinceDefense = gameFrame - Alien.lastDefensiveTriggerFrame;
 
     let defenseTriggered = false;
 
@@ -1202,9 +1202,9 @@ class Alien extends Entity {
         });
         if (underThreat && framesSinceDefense > defensiveInterval * 0.35) {
           this.organizeDefensiveBehavior();
-          Alien.lastDefensiveTriggerFrame = frameCount;
+          Alien.lastDefensiveTriggerFrame = gameFrame;
           defenseTriggered = true;
-          if (debug?.isEnabled) debug.log(`[DEFENSE] Threat trigger at frame ${frameCount}`);
+          if (debug?.isEnabled) debug.log(`[DEFENSE] Threat trigger at frame ${gameFrame}`);
         }
       }
     }
@@ -1212,9 +1212,9 @@ class Alien extends Entity {
     // Scheduled trigger (elapsed time >= interval)
     if (!defenseTriggered && Nest.nests.length && framesSinceDefense >= defensiveInterval) {
       this.organizeDefensiveBehavior();
-      Alien.lastDefensiveTriggerFrame = frameCount;
+      Alien.lastDefensiveTriggerFrame = gameFrame;
       defenseTriggered = true;
-      if (debug?.isEnabled) debug.log(`[DEFENSE] Interval trigger at frame ${frameCount}`);
+      if (debug?.isEnabled) debug.log(`[DEFENSE] Interval trigger at frame ${gameFrame}`);
     }
 
     // Fallback probabilistic trigger if we are midway to interval and nothing happened yet
@@ -1225,14 +1225,14 @@ class Alien extends Entity {
       const scaledProb = baseProb * (1 + (progress - 0.55) * 2.5); // gentle ramp
       if (random() < scaledProb) {
         this.organizeDefensiveBehavior();
-        Alien.lastDefensiveTriggerFrame = frameCount;
+        Alien.lastDefensiveTriggerFrame = gameFrame;
         defenseTriggered = true;
-        if (debug?.isEnabled) debug.log(`[DEFENSE] Probabilistic trigger at frame ${frameCount} (p=${scaledProb.toFixed(5)})`);
+        if (debug?.isEnabled) debug.log(`[DEFENSE] Probabilistic trigger at frame ${gameFrame} (p=${scaledProb.toFixed(5)})`);
       }
     }
 
     // Debug instrumentation for skipped cases every ~5 seconds
-    if (debug?.isEnabled && frameCount % 300 === 0) {
+    if (debug?.isEnabled && gameFrame % 300 === 0) {
       if (!Nest.nests.length) {
         debug.log('[DEFENSE] Skipped: no nests present');
       } else if (!defenseTriggered) {
@@ -1405,6 +1405,7 @@ update() {
     this.pos.add(this.vel);
     this.pos.x = (this.pos.x + worldWidth) % worldWidth;
     this.pos.y = constrain(this.pos.y, 0, height);
+    this.pulsePhase = (this.pulsePhase + this.pulseSpeed) % TWO_PI;
     this.checkShootingOpportunity();
   }
 
@@ -1426,11 +1427,6 @@ updateTarget() {
     ellipse(0, 0, currentSize, currentSize);
 
     pop();
-
-    this.pulsePhase += this.pulseSpeed;
-    if (this.pulsePhase > TWO_PI) {
-      this.pulsePhase -= TWO_PI;
-    }
   }
 
 checkShootingOpportunity() {

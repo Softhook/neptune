@@ -313,7 +313,7 @@ damageEntities() { //ground impact
 
     // Handle meteor shower
     if (Meteor.meteorShowerActive) {
-      if (frameCount % 8 === 0) { // Spawn a new meteor every 8 frames during shower
+      if (gameFrame % 8 === 0) { // Spawn a new meteor every 8 frames during shower
         Meteor.spawnMeteor();
       }
       Meteor.meteorShowerDuration--;
@@ -449,7 +449,7 @@ class DiamondRain {
 
     // Handle diamond rain event
     if (DiamondRain.isActive) {
-      if (frameCount % DiamondRain.spawnRate === 0) {
+      if (gameFrame % DiamondRain.spawnRate === 0) {
         DiamondRain.spawnDiamond();
       }
       DiamondRain.duration--;
@@ -1001,7 +1001,7 @@ class MagneticStorm {
       for (let i = 0; i < this.particles.length; i++) {
         let particle = this.particles[i];
         if (isInView(particle.pos, particle.size)) {
-          let hue = (noise(particle.pos.x * 0.01, particle.pos.y * 0.01, frameCount * 0.02) * 360 + frameCount * 0.5) % 360;
+          let hue = (noise(particle.pos.x * 0.01, particle.pos.y * 0.01, gameFrame * 0.02) * 360 + gameFrame * 0.5) % 360;
           stroke(hue, 80, 100, this.alpha);
           line(particle.pos.x, particle.pos.y, particle.prevPos.x, particle.prevPos.y);
         }
@@ -1033,7 +1033,7 @@ class MagneticParticle extends Entity {
   update() {
     this.prevPos = this.pos.copy();
     
-    let n = noise(this.pos.x * this.noiseScale, this.pos.y * this.noiseScale, frameCount * 0.01);
+    let n = noise(this.pos.x * this.noiseScale, this.pos.y * this.noiseScale, gameFrame * 0.01);
     let angle = TWO_PI * n;
     let force = p5.Vector.fromAngle(angle).mult(this.noiseStrength);
     
@@ -1161,7 +1161,7 @@ class MethaneBlizzard {
   }
     
     // Apply damage every second
-    if (frameCount % 60 === 0) {
+    if (gameFrame % 60 === 0) {
       
       if (!ship.isLanded) {// Damage ship if not landed
         energy -= 10;
@@ -1857,9 +1857,9 @@ class RainbowRain {
 
   updateThreads() {
     for (let thread of this.threads) {
-      let swirl = map(noise(thread.noiseOffset + frameCount * 0.01), 0, 1, -1, 1);
+      let swirl = map(noise(thread.noiseOffset + gameFrame * 0.01), 0, 1, -1, 1);
       thread.vel.x += swirl * this.swirlIntensity;
-      thread.vel.x += sin(frameCount * thread.sway) * 0.2;
+      thread.vel.x += sin(gameFrame * thread.sway) * 0.2;
       thread.pos.add(thread.vel);
       thread.noiseOffset += 0.01;
 
@@ -1891,7 +1891,7 @@ drawBackgroundEffect() {
       let uvX = x / worldWidth;
       let uvY = y / height;
       let distToCenter = dist(uvX, uvY, 0.5, 0.5);
-      let curvy = sin(frameCount * 0.05 + distToCenter * 10.0);
+      let curvy = sin(gameFrame * 0.05 + distToCenter * 10.0);
       let col = color(map(curvy, -1, 1, 0, 255), 100, 255, 80);
 
       fill(col);
@@ -1915,7 +1915,7 @@ drawBackgroundEffect() {
         
         beginShape();
         for (let j = 0; j < thread.length; j += 2) {
-          let x = thread.pos.x + sin(j * 0.1 + frameCount * 0.05) * thread.thickness;
+          let x = thread.pos.x + sin(j * 0.1 + gameFrame * 0.05) * thread.thickness;
           let y = thread.pos.y + j;
           vertex(x, y);
         }
@@ -2433,7 +2433,7 @@ class LightningStorm {
 
     for (let bolt of this.lightningBolts) {
       const lifeT = bolt.life / bolt.maxLife;
-      const pulse = (sin(frameCount * 0.5 + bolt.pulsePhase) * 0.5 + 0.5) * 0.4 + 0.6; // 0.6 - 1.0
+      const pulse = (sin(gameFrame * 0.5 + bolt.pulsePhase) * 0.5 + 0.5) * 0.4 + 0.6; // 0.6 - 1.0
       const coreAlpha = 255 * lifeT;
       const glowAlpha = 120 * lifeT * pulse;
 
@@ -2484,10 +2484,6 @@ class LightningStorm {
       noStroke();
       ellipse(s.pos.x, s.pos.y, 3 + (1 - t) * 3);
       pop();
-      s.pos.add(s.vel);
-      s.vel.mult(0.95);
-      s.life--;
-      if (s.life <= 0) this.sparks.splice(i, 1);
     }
 
     blendMode(BLEND);
@@ -2500,10 +2496,25 @@ class LightningStorm {
       const m = this.scorchMarks[i];
       fill(50, 50, 60, m.alpha);
       ellipse(m.x, m.y, m.size, m.size * 0.5);
+    }
+    pop();
+  }
+
+  // Runs every simulation step (update() only runs every second one)
+  updateEffects() {
+    if (!this.isActive) return;
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.pos.add(s.vel);
+      s.vel.mult(0.95);
+      s.life--;
+      if (s.life <= 0) this.sparks.splice(i, 1);
+    }
+    for (let i = this.scorchMarks.length - 1; i >= 0; i--) {
+      const m = this.scorchMarks[i];
       m.alpha -= 2;
       if (m.alpha <= 0) this.scorchMarks.splice(i, 1);
     }
-    pop();
   }
 
   drawBoltPolyline(points) {
@@ -2522,7 +2533,7 @@ class LightningStorm {
   }
 
   _jitter(x, y) {
-    const n = noise(x * 0.02, y * 0.02, frameCount * 0.1);
+    const n = noise(x * 0.02, y * 0.02, gameFrame * 0.1);
     const angle = n * TWO_PI;
     const mag = 0.6;
     return createVector(x + cos(angle) * mag, y + sin(angle) * mag);

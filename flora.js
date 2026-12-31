@@ -184,12 +184,12 @@ class WindReed extends Entity {
   }
 
   buildGeometry() {
-    if (this._geometryFrame === frameCount) return; // already built this frame
+    if (this._geometryFrame === gameFrame) return; // already built this frame
     this.cached.length = 0;
     const base = this.pos.copy();
     this.cached.push(base);
     const windMag = (typeof windForce !== 'undefined' && maxWindForce) ? windForce / maxWindForce : 0;
-    const t = frameCount * WindReed.NOISE_TIME_SCALE;
+    const t = gameFrame * WindReed.NOISE_TIME_SCALE;
     let prev = base;
     let baseAngle = -PI/2; // straight up
     for (let i = 1; i <= this.segments; i++) {

@@ -417,7 +417,7 @@ class Supply extends Entity {
 
   update() {
     // a slight floating animation
-    this.pos.y += sin(frameCount * 0.05) * 0.5;
+    this.pos.y += sin(gameFrame * 0.05) * 0.5;
   }
 
   draw() {
