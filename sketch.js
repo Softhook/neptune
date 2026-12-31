@@ -72,7 +72,12 @@ const CYCLE_SPEED = 0.00002;
 const MOON_SURFACE_DAY = [0, 0, 255];   
 const MOON_SURFACE_NIGHT = [0, 0, 50];  
 
-let surfaceRemadeAfterFullScreen = false;
+// The world is always VIEW_HEIGHT units tall, whatever the window size. The canvas is
+// scaled to fit the window; only the visible width varies, with the aspect ratio.
+const VIEW_HEIGHT = 960;
+const MIN_VIEW_ASPECT = 1.25;
+const MAX_VIEW_ASPECT = 2.4;
+const RENDER_DENSITY = 1; // Canvas pixels per CSS pixel. Raise towards 2 for sharper Retina output (slower)
 
 // The simulation advances in fixed 60 Hz steps, independent of the display's frame rate.
 const STEP_MS = 1000 / 60;
@@ -180,8 +185,8 @@ class VersionManager {
 let versionManager;
 
 function setup() {
-  createCanvas(1200, 800);
-  pixelDensity(1); // Force 1:1 pixel density for better performance on high-DPI displays
+  createCanvas(1200, VIEW_HEIGHT);
+  fitCanvasToWindow();
   windSound = new WindSoundGenerator();
   createBackgroundGraphics();
   debug  = Debug.getInstance();
@@ -1285,21 +1290,33 @@ function handleXKeyInteraction() {
 
 
 function mousePressed() {
-  if (mouseX > 0 && mouseX < windowWidth && mouseY > 0 && mouseY < windowHeight) {
+  if (mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height) {
     let fs = fullscreen();
     fullscreen(!fs);
   }
 }
 
+// Scale the fixed-height view to fill the window, letterboxing extreme aspect ratios
+function fitCanvasToWindow() {
+  const aspect = constrain(windowWidth / windowHeight, MIN_VIEW_ASPECT, MAX_VIEW_ASPECT);
+  const viewWidth = Math.round(VIEW_HEIGHT * aspect);
+  const cssWidth = Math.min(windowWidth, Math.round(windowHeight * aspect));
+  const cssHeight = Math.min(windowHeight, Math.round(windowWidth / aspect));
+
+  resizeCanvas(viewWidth, VIEW_HEIGHT, true);
+  pixelDensity(Math.max(0.25, cssHeight / VIEW_HEIGHT * RENDER_DENSITY));
+  drawingContext.canvas.style.width = `${cssWidth}px`;
+  drawingContext.canvas.style.height = `${cssHeight}px`;
+}
+
 function windowResized() {
-  resizeCanvas(windowWidth, windowHeight);
-  
-  //This remakes the surface when we go fullscreen the first time because due new screen dimensions
-  if (!surfaceRemadeAfterFullScreen){
-    generateMoonSurface();
-    surfaceRemadeAfterFullScreen = true;
+  fitCanvasToWindow();
+
+  if (gameState === 'playing') {
+    updateCamera();
+    updateViewBoundaries();
   }
-  
+
   if (upgradeMenu) {
     upgradeMenu.updateDimensions();
   }
