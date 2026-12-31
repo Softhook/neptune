@@ -333,6 +333,7 @@ damageEntities() { //ground impact
   }
 
   static drawMeteors() {
+    if (Scene3D.active) return;
     for (let meteor of Meteor.meteors) {
       if (isInView(meteor.pos, meteor.size)) {
         meteor.draw();
@@ -472,6 +473,7 @@ class DiamondRain {
   }
 
   static drawDiamonds() {
+    if (Scene3D.active) return;
     for (let diamond of DiamondRain.diamonds) {
       if (isInView(diamond.pos, diamond.size)) {
         diamond.draw();
@@ -993,7 +995,7 @@ class MagneticStorm {
   }
 
   draw() {
-    if (this.isActive) {
+    if (this.isActive && !Scene3D.active) {
       push();
       colorMode(HSB, 360, 100, 100, 255);
       strokeWeight(2);
@@ -1125,7 +1127,7 @@ class MethaneBlizzard {
     if (particle.pos.y < 0) particle.pos.y = height;
   }
   draw() {
-    if (this.isActive) {
+    if (this.isActive && !Scene3D.active) {
       this.drawBackgroundTint();
       this.drawParticles();
     }
@@ -1300,7 +1302,7 @@ class HeliumBlizzard {
   }
 
   draw() {
-    if (this.isActive) {
+    if (this.isActive && !Scene3D.active) {
       this.drawBackgroundTint();
       this.drawParticles();
     }
@@ -1462,7 +1464,7 @@ class Storm {
   }
 
   draw() {
-    if (this.isWarning || this.isActive) {
+    if (!Scene3D.active && (this.isWarning || this.isActive)) {
       this.drawBackgroundTint();
     }
   }
@@ -1581,7 +1583,7 @@ class QuantumStorm {
   }
 
   draw() {
-    if (this.isActive) {
+    if (this.isActive && !Scene3D.active) {
       push();
       blendMode(ADD);
       noFill();
@@ -1775,7 +1777,7 @@ class Eclipse {
   }
 
   draw() {
-    if (this.isActive) {
+    if (this.isActive && !Scene3D.active) {
       fill(0, 0, 0, this.alpha);
       noStroke();
       rect(0, 0, worldWidth, height);
@@ -1875,7 +1877,7 @@ class RainbowRain {
   }
 
   draw() {
-    if (this.isActive) {
+    if (this.isActive && !Scene3D.active) {
       this.drawBackgroundEffect();
       this.drawThreads();
     }
@@ -2402,6 +2404,7 @@ class LightningStorm {
   }
 
   draw() {
+    if (Scene3D.active) return;
     if (this.isWarning || this.isActive) {
       this.drawBackgroundTint();
     }

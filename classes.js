@@ -1927,6 +1927,7 @@ class Shield {
   }
 
   static drawShields() {
+    if (Scene3D.active) return;
     for (let shield of Shield.shields) {
       if (isInView(shield.pos, shield.radius)) {
         shield.draw();

@@ -1,4 +1,4 @@
-// Low-poly models for everything in the world except the player's ship and the bosses.
+// Low-poly models for everything in the world, including weather, except the player's ship and the bosses.
 //
 // Every object of one kind shares the same geometry and is drawn in a single call, however many
 // there are. objects3d.js says which game objects use which model. A model is a list of parts:
@@ -525,7 +525,163 @@ const Models3D = (() => {
   const shard = () => [{ geometry: new Builder().add(new THREE.TetrahedronGeometry(1, 0), '#ffffff').build(), glow: true, tinted: true }];
   const puff = () => [{ geometry: new Builder().add(new THREE.IcosahedronGeometry(1, 0), '#ffffff').build(), tinted: true }];
 
+  // --- Weather ---
+  const bar = () => [{ geometry: new Builder().add(new THREE.BoxGeometry(1, 1, 1), '#ffffff').build(), glow: true, tinted: true }];
+  const flake = () => [{ geometry: new Builder().add(new THREE.OctahedronGeometry(1, 0), '#ffffff').build(), glow: true, tinted: true }];
+  const sliver = () => [{ geometry: new Builder().add(new THREE.BoxGeometry(2.2, 0.9, 0.3), '#ffffff').build(), glow: true, tinted: true }];
+  const chip = () => [{ geometry: new Builder().add(new THREE.BoxGeometry(15, 11, 1.5), '#ffffff').build(), glow: true, tinted: true }];
+
+  // Pushes the corners of a shape in and out. Corners that share a position move together
+  function roughen(shape, least, extra) {
+    const p = shape.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const bulge = least + extra * hash(Math.round(p.getX(i) * 50) + Math.round(p.getY(i) * 50) * 3 + Math.round(p.getZ(i) * 50) * 7);
+      p.setXYZ(i, p.getX(i) * bulge, p.getY(i) * bulge, p.getZ(i) * bulge);
+    }
+    return shape;
+  }
+
+  function meteor() {
+    const cracks = new Builder();
+    for (let i = 0; i < 7; i++) {
+      cracks.add(new THREE.TetrahedronGeometry(0.42, 0), i % 2 ? '#ffb347' : '#ff6a2a', o => {
+        o.position.setFromSphericalCoords(0.72, 0.4 + hash(i) * 2.3, i * 2.4);
+        o.rotation.set(i, i * 2, 0);
+      });
+    }
+    return [
+      { geometry: new Builder().add(roughen(new THREE.IcosahedronGeometry(1, 1), 0.78, 0.34), '#7a4636').build() },
+      { geometry: cracks.build(), glow: true }
+    ];
+  }
+
+  function diamond() {
+    const gem = new Builder();
+    gem.add(new THREE.ConeGeometry(0.75, 1, 6), '#a9d4ff', o => { o.position.y = -0.5; o.rotation.x = Math.PI; });
+    gem.add(new THREE.CylinderGeometry(0.42, 0.75, 0.42, 6), '#e4f3ff', at(0, 0.21, 0));
+    return [{ geometry: gem.build() }];
+  }
+
+  // A teleporting shard. The broken ring has a radius of 1, and is drawn at the shard's reach
+  function rift() {
+    const ring = new Builder();
+    for (let i = 0; i < 8; i++) ring.add(new THREE.TorusGeometry(1, 0.018, 3, 4, TAU / 8 * 0.45), '#8f6cff', o => { o.rotation.z = i * TAU / 8; });
+    return [
+      {
+        geometry: new Builder().add(new THREE.TetrahedronGeometry(0.21, 0), '#7ff6ff').add(new THREE.TetrahedronGeometry(0.21, 0), '#e2fdff', o => { o.rotation.z = Math.PI / 2; }).build(),
+        glow: true, pose: (o, e) => o.rotation.set(e.rotation, e.rotation * 0.7, 0)
+      },
+      { geometry: ring.build(), glow: true, pose: (o, e, t) => { o.rotation.z = t * 0.5; } }
+    ];
+  }
+
+  function vortex() {
+    const hoop = (radius, color) => new Builder().add(new THREE.TorusGeometry(radius, 0.06, 4, 18), color).build();
+    return [
+      { geometry: new Builder().add(new THREE.IcosahedronGeometry(0.5, 0), '#1c0838').build(), glow: true, pose: (o, e, t) => o.rotation.set(t, t * 2, 0) },
+      { geometry: hoop(0.85, '#f08cff'), glow: true, pose: (o, e, t) => o.rotation.set(1.1, t * 2.1, 0) },
+      { geometry: hoop(1.2, '#9a6cff'), glow: true, pose: (o, e, t) => o.rotation.set(t * 1.3, 0.8, 0) },
+      { geometry: hoop(1.6, '#6ad8ff'), glow: true, pose: (o, e, t) => o.rotation.set(0.5, -t, t * 0.6) }
+    ];
+  }
+
+  // --- Mission items ---
+  // Half a wire dome, one unit in radius
+  function shield() {
+    const wires = new Builder(), corners = new THREE.IcosahedronGeometry(1, 1).attributes.position, seen = new Set();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < corners.count; i += 3) {
+      const face = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(corners, i + k));
+      face.forEach((a, k) => {
+        const b = face[(k + 1) % 3];
+        const key = [a, b].map(v => v.toArray().map(n => (n + 0).toFixed(2).replace('-0.00', '0.00')).join()).sort().join('|');
+        if (seen.has(key) || a.y < -0.05 || b.y < -0.05) return;
+        seen.add(key);
+        wires.add(new THREE.CylinderGeometry(0.011, 0.011, a.distanceTo(b), 4), '#ffffff', o => {
+          o.position.copy(a).add(b).multiplyScalar(0.5);
+          o.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+        });
+      });
+    }
+    wires.add(new THREE.TorusGeometry(1, 0.018, 4, 40), '#ffffff', o => { o.rotation.x = Math.PI / 2; });
+    return [{ geometry: wires.build(), glow: true, tinted: true }];
+  }
+
+  // The alien artefact: a lumpy green growth around a glowing heart
+  function idol() {
+    const body = new Builder(), heart = new Builder();
+    body.add(roughen(new THREE.IcosahedronGeometry(0.72, 1), 0.85, 0.3), '#2f9a4a');
+    for (let i = 0; i < 7; i++) {
+      const a = i * TAU / 7, y = (hash(i) - 0.5) * 0.9;
+      body.add(new THREE.IcosahedronGeometry(0.24 + hash(i + 9) * 0.16, 0), i % 2 ? '#57d06a' : '#1f7a4e', at(Math.cos(a) * 0.62, y, Math.sin(a) * 0.62));
+      body.add(new THREE.ConeGeometry(0.1, 0.6, 5), '#a6f08a', o => {
+        o.position.set(Math.cos(a + 0.4) * 0.8, y * 0.6, Math.sin(a + 0.4) * 0.8);
+        o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a + 0.4), y, Math.sin(a + 0.4)).normalize());
+      });
+      heart.add(new THREE.IcosahedronGeometry(0.13, 0), i % 2 ? '#7a6cff' : '#7ff0ff', at(Math.cos(a + 0.2) * 0.74, y + 0.2, Math.sin(a + 0.2) * 0.74));
+    }
+    return [{ geometry: body.build() }, { geometry: heart.build(), glow: true }];
+  }
+
+  // Water supplies
+  function crate() {
+    const box = new Builder(), drop = new Builder();
+    box.add(new THREE.BoxGeometry(1.7, 1.5, 1.7), '#ffcf33');
+    for (const y of [-0.78, 0.78]) box.add(new THREE.BoxGeometry(1.86, 0.2, 1.86), '#c98a1c', at(0, y, 0));
+    for (const x of [-0.86, 0.86]) for (const z of [-0.86, 0.86]) box.add(new THREE.BoxGeometry(0.2, 1.5, 0.2), '#c98a1c', at(x, 0, z));
+    for (const turn of [0, 1, 2, 3]) {
+      const mark = new THREE.ConeGeometry(0.3, 0.55, 6), belly = new THREE.SphereGeometry(0.32, 6, 4);
+      mark.translate(0, 0.22, 0);
+      for (const shape of [mark, belly]) {
+        shape.scale(1, 1, 0.3);
+        shape.translate(0, -0.1, 0.88);
+        drop.add(shape, '#2f8cff', o => { o.rotation.y = turn * TAU / 4; });
+      }
+    }
+    return [{ geometry: box.build() }, { geometry: drop.build(), glow: true }];
+  }
+
+  // A crystal with the given number of sides, circled by a bright ring
+  function relic(sides) {
+    const gem = new Builder();
+    gem.add(new THREE.ConeGeometry(0.8, 0.95, sides), '#ffffff', at(0, 0.47, 0));
+    gem.add(new THREE.ConeGeometry(0.8, 0.95, sides), '#c8c8d8', o => { o.position.y = -0.47; o.rotation.x = Math.PI; });
+    return [
+      { geometry: gem.build(), tinted: true },
+      { geometry: new Builder().add(new THREE.TorusGeometry(1.15, 0.06, 4, sides * 4), '#fff6c8').build(), glow: true, pose: (o, e, t) => o.rotation.set(1.25, 0, t) }
+    ];
+  }
+
+  const arrow = () => [{ geometry: new Builder().add(new THREE.ConeGeometry(0.7, 1.2, 4), '#4dff7c', o => { o.rotation.x = Math.PI; }).build(), glow: true }];
+  const pad = () => [{ geometry: new Builder().add(new THREE.TorusGeometry(1, 0.05, 4, 28), '#4dff7c', o => { o.rotation.x = Math.PI / 2; }).build(), glow: true }];
+
+  // Earth, for the mission that brings Neptune close to it
+  function earth() {
+    const globe = new Builder();
+    const ball = new THREE.IcosahedronGeometry(1, 5), flat = ball.index ? ball.toNonIndexed() : ball, p = flat.attributes.position;
+    const land = (x, y, z) => Math.sin(x * 3.1 + 1.3) * Math.cos(y * 2.7 - z * 1.9) + 0.55 * Math.sin(z * 5.3 + x * 2.2) * Math.cos(y * 4.9 + 0.7) + 0.3 * Math.sin(x * 9 + y * 7) * Math.cos(z * 8);
+    for (let i = 0; i < p.count; i += 3) {
+      const [x, y, z] = ['getX', 'getY', 'getZ'].map(get => (p[get](i) + p[get](i + 1) + p[get](i + 2)) / 3);
+      const height = land(x, y, z), polar = Math.abs(y) > 0.86 + 0.04 * Math.sin(x * 9);
+      const color = polar ? '#f4f9ff' : height > 0.62 ? '#a58a56' : height > 0.28 ? '#4f9d4c' : height > 0.18 ? '#d8c98c' : height > -0.35 ? '#2f7fce' : '#1f5cae';
+      const facet = new THREE.BufferGeometry();
+      facet.setAttribute('position', new THREE.Float32BufferAttribute(Array.from(p.array.slice(i * 3, i * 3 + 9)), 3));
+      globe.add(facet, color);
+    }
+    const clouds = new Builder();
+    for (let i = 0; i < 26; i++) {
+      const dir = new THREE.Vector3().setFromSphericalCoords(1.02, 0.5 + hash(i) * 2.1, hash(i + 40) * TAU);
+      clouds.add(new THREE.IcosahedronGeometry(0.06 + hash(i + 80) * 0.07, 0), '#ffffff', o => {
+        o.position.copy(dir);
+        o.lookAt(0, 0, 0);
+        o.scale.set(1.9, 0.8, 0.2);
+      });
+    }
+    return [{ geometry: globe.build() }, { geometry: clouds.build() }];
+  }
+
   return {
+    bar, flake, sliver, chip, meteor, diamond, rift, vortex, shield, idol, crate, relic, arrow, pad, earth,
     alien, hunter, zapper, destroyer, nest, fortress, bulbPlant, leafPlant, capPlant, reed, wormHead, wormBody,
     base, pod, turret, rig, wingman, astronaut, bullet, bomb, balloon, missile, drone, fireball, shard, puff
   };

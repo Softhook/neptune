@@ -42,10 +42,10 @@ const Scene3D = (() => {
 
   let ready = false;
   let enabled = true;
-  let renderer, scene, camera, fog, sun, hemi, engineLight, blastLight;
+  let renderer, scene, camera, fog, sun, hemi, engineLight, blastLight, boltLight;
   let slopeMeshes = [], nearMesh, nearHeights = [], nearSmooth = [];
   let terrainDirty = true, repaint = false;
-  let shipModel;
+  let shipModel, earthModel;
   let swarms = [];
   const swayTime = { value: 0 }, selfLight = { value: 0.4 };
 
@@ -68,7 +68,7 @@ const Scene3D = (() => {
   function skyColors() {
     const p = (dayNightCycle % 1) * 4;
     const i = Math.floor(p);
-    return SKY[i].map((c, k) => mixColor(c, SKY[(i + 1) % 4][k], p - i));
+    return Weather3D.sky(SKY[i].map((c, k) => mixColor(c, SKY[(i + 1) % 4][k], p - i)));
   }
   const nightAmount = () => clamp(0.5 + 0.62 * Math.cos(dayNightCycle * TWO_PI), 0, 1);
 
@@ -381,6 +381,30 @@ const Scene3D = (() => {
     );
   }
 
+  // --- Earth, hanging in the sky behind the furthest hills ---
+  const EARTH_Z = -2900, EARTH_RADIUS = 215;
+
+  function buildEarth() {
+    const group = new THREE.Group();
+    for (const { geometry } of Models3D.earth()) {
+      const material = partMaterial(false);
+      material.fog = false; // Haze would hide it completely at this distance
+      group.add(new THREE.Mesh(geometry, material));
+    }
+    group.visible = false;
+    scene.add(group);
+    return group;
+  }
+
+  function poseEarth() {
+    earthModel.visible = atEarth;
+    if (!atEarth) return;
+    const away = (LENS - EARTH_Z) / LENS; // Things this far off look this many times smaller
+    earthModel.position.set(worldWidth / 2, EYE_HEIGHT + 95 * away, EARTH_Z);
+    earthModel.scale.setScalar(EARTH_RADIUS * away);
+    earthModel.rotation.set(0.35, gameFrame * 0.0012, 0.2);
+  }
+
   // --- Everything else ---
   // Each swarm draws every object of one kind, with one instanced mesh per part of its model
   const FROZEN = '#6fd0ff';
@@ -426,8 +450,8 @@ const Scene3D = (() => {
   }
 
   function buildSwarms() {
-    swarms = Objects3D.types.map(type => {
-      const parts = Models3D[type.model]().map(part => ({ ...part, material: partMaterial(part.glow) }));
+    swarms = [...Objects3D.types, ...Weather3D.types].map(type => {
+      const parts = Models3D[type.model](type.option).map(part => ({ ...part, material: partMaterial(part.glow) }));
       const swarm = { ...type, parts, visible: 0 };
       makeSwarmMeshes(swarm, 16);
       return swarm;
@@ -513,9 +537,12 @@ const Scene3D = (() => {
     hemi.groundColor.copy(toColor(mixColor(top, [30, 40, 90], 0.5)));
     hemi.intensity = mix(0.85, 0.55, night);
     selfLight.value = mix(0.16, 0.44, night);
+    const weather = Weather3D.light(), daylight = weather.sun * (1 - weather.eclipse);
     const sunlight = mixColor(horizon, [255, 248, 232], 0.55);
     sun.color.copy(toColor(mixColor(sunlight, [150, 190, 255], night * 0.7)));
-    sun.intensity = mix(1.1, 0.6, night);
+    sun.intensity = mix(1.1, 0.6, night) * daylight + weather.flash * 0.5;
+    hemi.intensity = hemi.intensity * (1 - weather.eclipse) + weather.flash * 0.35;
+    selfLight.value *= 1 - 0.92 * weather.eclipse;
 
     // Move the light in whole steps, so shadow edges don't shimmer as the camera scrolls
     const x = Math.round((cameraOffset + width / 2) / 50) * 50;
@@ -528,6 +555,10 @@ const Scene3D = (() => {
     }
     blastLight.intensity = blast ? 3 * clamp(blast.lifetime / 30, 0, 1) * clamp(blast.maxSize / 60, 0.3, 1.5) : 0;
     if (blast) blastLight.position.set(blast.pos.x, VIEW_HEIGHT - blast.pos.y, 60);
+
+    const strike = Weather3D.strike();
+    boltLight.intensity = strike ? 2.2 * strike.power : 0;
+    if (strike) boltLight.position.set(strike.x, VIEW_HEIGHT - strike.y + 60, 90);
   }
 
   function matchCanvasSize() {
@@ -578,8 +609,9 @@ const Scene3D = (() => {
     sun.shadow.normalBias = 2;
     engineLight = new THREE.PointLight('#ff9a4a', 0, 380, 1.6);
     blastLight = new THREE.PointLight('#ffb060', 0, 700, 1.6);
-    scene.add(hemi, sun, sun.target, engineLight, blastLight);
-    for (const light of [hemi, sun, engineLight, blastLight]) {
+    boltLight = new THREE.PointLight('#b8ccff', 0, 900, 1.4);
+    scene.add(hemi, sun, sun.target, engineLight, blastLight, boltLight);
+    for (const light of [hemi, sun, engineLight, blastLight, boltLight]) {
       light.layers.enable(FRONT_LAYER);
       light.layers.enable(SHIP_LAYER);
     }
@@ -587,13 +619,22 @@ const Scene3D = (() => {
     buildFarTerrain();
     buildCrystals();
     shipModel = buildShip();
+    earthModel = buildEarth();
     buildSwarms();
     ready = true;
   }
 
   // --- Sky, drawn with the 2D canvas behind the hills ---
-  function drawMoon(ctx, x, y, r, [top, middle, horizon]) {
-    const face = mixColor(horizon, [245, 240, 235], 0.55);
+  function drawMoon(ctx, x, y, r, [top, middle, horizon], dark) {
+    if (dark > 0) { // In an eclipse the moon turns black, ringed with light
+      const corona = ctx.createRadialGradient(x, y, r * 0.95, x, y, r * 2.6);
+      corona.addColorStop(0, css([255, 244, 214], dark));
+      corona.addColorStop(0.12, css([255, 190, 120], 0.55 * dark));
+      corona.addColorStop(1, css([120, 90, 160], 0));
+      ctx.fillStyle = corona;
+      ctx.fillRect(x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
+    }
+    const face = mixColor(mixColor(horizon, [245, 240, 235], 0.55), [3, 4, 12], dark);
     const halo = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 3.2);
     halo.addColorStop(0, css(face, 0.28));
     halo.addColorStop(1, css(face, 0));
@@ -632,13 +673,15 @@ const Scene3D = (() => {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, viewWidth, VIEW_HEIGHT);
 
-    if (night > 0.1) {
+    const dark = Weather3D.light().eclipse;
+    const starlight = Math.max(night, dark * 0.8);
+    if (starlight > 0.1) {
       const span = viewWidth + 40;
       for (const star of backgroundStars) {
         const x = (((star.x * 1.7 - scroll * 0.03) % span) + span) % span - 20;
         const y = star.y * 0.62;
         const fade = 1 - smooth(HORIZON_Y * 0.5, HORIZON_Y + 200, y);
-        ctx.fillStyle = `rgba(255,255,255,${(night * fade * (0.55 + 0.35 * Math.sin(gameFrame * 0.03 + star.x))).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,255,255,${(starlight * fade * (0.55 + 0.35 * Math.sin(gameFrame * 0.03 + star.x))).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(x, y, star.size * 0.6, 0, TWO_PI);
         ctx.fill();
@@ -656,7 +699,7 @@ const Scene3D = (() => {
         ctx.stroke();
       });
       ctx.restore();
-      drawMoon(ctx, viewWidth * 0.78 - scroll * 0.045 + 60, 175, 62, colors);
+      drawMoon(ctx, viewWidth * 0.78 - scroll * 0.045 + 60, 175, 62, colors, dark);
     }
 
     // Thin cloud bands, stretched sideways
@@ -666,7 +709,7 @@ const Scene3D = (() => {
       const y = 90 + hash(i + 5) * (HORIZON_Y - 40), r = 330 + hash(i + 2) * 170;
       const cloud = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
       const c = mixColor(horizon, [255, 255, 255], 0.35);
-      cloud.addColorStop(0, css(c, 0.3));
+      cloud.addColorStop(0, css(c, 0.3 * (1 - 0.8 * dark)));
       cloud.addColorStop(1, css(c, 0));
       ctx.save();
       ctx.translate(x, y);
@@ -693,6 +736,7 @@ const Scene3D = (() => {
       matchCanvasSize();
       updateLights();
       poseShip();
+      poseEarth();
       poseSwarms();
       poseCamera(shakeX, shakeY);
       camera.layers.set(0);

@@ -205,12 +205,14 @@ class AlienArtifact extends Entity {
   draw() {
     if (this.isDestroyed) return;
 
-    push();
-    translate(this.pos.x, this.pos.y);
-    rotate(this.rotation);
-    imageMode(CENTER);
-    image(this.sprite, 0, 0);
-    pop();
+    if (!Scene3D.active) {
+      push();
+      translate(this.pos.x, this.pos.y);
+      rotate(this.rotation);
+      imageMode(CENTER);
+      image(this.sprite, 0, 0);
+      pop();
+    }
 
     // Display health bar above the artifact
     this.drawHealthBar();
@@ -421,7 +423,7 @@ class Supply extends Entity {
   }
 
   draw() {
-    if (!this.isCollected) {
+    if (!this.isCollected && !Scene3D.active) {
       push();
       translate(this.pos.x, this.pos.y);
       imageMode(CENTER);
@@ -874,6 +876,7 @@ class BuildBaseMission {
   }
 
   static drawIdealBasePositions() {
+    if (Scene3D.active) return;
     const idealSpacing = worldWidth / (this.requiredBases + 1);
     push();
     stroke(0, 255, 0, 100);
@@ -905,6 +908,7 @@ class Artifact extends Entity {
   }
 
   draw() {
+    if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
     rotate(this.rotation);
