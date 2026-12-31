@@ -330,5 +330,5 @@ const Weather3D = (() => {
     { model: 'pad', list: () => baseSpots().map((x, i) => ({ pos: { x, y: groundAt(x) - 5 }, seed: i })), shadow: false, place: o => o.scale.setScalar(55 + 5 * Math.sin(gameFrame * 0.08)) }
   ];
 
-  return { types, sky, light, strike };
+  return { types, sky, light, strike, placeBar };
 })();

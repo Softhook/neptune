@@ -307,6 +307,12 @@ appearOnPlanet() {
   draw() {
     if (!this.isAlive) return;
     
+    if (Scene3D.active) {
+      noStroke();
+      this.drawHealthBar();
+      return;
+    }
+
     //these are special canvas effects
     drawingContext.save();
     drawingContext.shadowBlur = 100;
@@ -337,6 +343,7 @@ appearOnPlanet() {
     let healthBarHeight = 10;
     let healthBarX = -healthBarWidth / 2;
     let healthBarY = -this.size / 2 - healthBarHeight - 10;
+    if (Scene3D.active) healthBarY = max(healthBarY - this.size * 0.14, 12 - this.pos.y); // Clear of the crown, but on screen
     fill(255, 0, 0);
     rect(healthBarX, healthBarY, healthBarWidth, healthBarHeight);
     fill(0, 255, 0);
@@ -824,6 +831,12 @@ leavePlanet() {
   draw() {
     if (!this.isAlive) return;
     
+    if (Scene3D.active) {
+      noStroke();
+      this.drawHealthBar();
+      return;
+    }
+
     push();
     drawingContext.save();
     drawingContext.shadowBlur = 100;
@@ -858,6 +871,7 @@ leavePlanet() {
     let healthBarHeight = 15;
     let healthBarX = -healthBarWidth / 2;
     let healthBarY = -this.size / 2 - healthBarHeight - 20;
+    if (Scene3D.active) healthBarY = max(healthBarY - this.size * 0.14, 12 - this.pos.y); // Clear of the crown, but on screen
     fill(255, 0, 0);
     rect(healthBarX, healthBarY, healthBarWidth, healthBarHeight);
     fill(0, 255, 0);

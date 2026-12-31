@@ -1,4 +1,5 @@
-// Low-poly models for everything in the world, including weather, except the player's ship and the bosses.
+// Low-poly models for everything in the world, including weather, except the player's ship (scene3d.js)
+// and the bosses (bosses3d.js).
 //
 // Every object of one kind shares the same geometry and is drawn in a single call, however many
 // there are. objects3d.js says which game objects use which model. A model is a list of parts:
@@ -681,6 +682,7 @@ const Models3D = (() => {
   }
 
   return {
+    Builder, at,
     bar, flake, sliver, chip, meteor, diamond, rift, vortex, shield, idol, crate, relic, arrow, pad, earth,
     alien, hunter, zapper, destroyer, nest, fortress, bulbPlant, leafPlant, capPlant, reed, wormHead, wormBody,
     base, pod, turret, rig, wingman, astronaut, bullet, bomb, balloon, missile, drone, fireball, shard, puff

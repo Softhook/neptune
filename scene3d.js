@@ -450,7 +450,7 @@ const Scene3D = (() => {
   }
 
   function buildSwarms() {
-    swarms = [...Objects3D.types, ...Weather3D.types].map(type => {
+    swarms = [...Objects3D.types, ...Weather3D.types, ...Bosses3D.types].map(type => {
       const parts = Models3D[type.model](type.option).map(part => ({ ...part, material: partMaterial(part.glow) }));
       const swarm = { ...type, parts, visible: 0 };
       makeSwarmMeshes(swarm, 16);
@@ -620,6 +620,7 @@ const Scene3D = (() => {
     buildCrystals();
     shipModel = buildShip();
     earthModel = buildEarth();
+    Bosses3D.build(scene, partMaterial);
     buildSwarms();
     ready = true;
   }
@@ -737,10 +738,12 @@ const Scene3D = (() => {
       updateLights();
       poseShip();
       poseEarth();
+      Bosses3D.pose();
       poseSwarms();
       poseCamera(shakeX, shakeY);
       camera.layers.set(0);
       renderer.render(scene, camera);
+      Bosses3D.drawGlow(drawingContext);
       copyToCanvas(0, 0, renderer.domElement.width, renderer.domElement.height);
     },
 

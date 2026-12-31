@@ -519,12 +519,6 @@ function drawGame() {
     alienKing.draw();
   }
   
-  // In 3D an eclipse dims the lights, but the bosses are still flat and need covering
-  if (Scene3D.active && eclipse.isActive && (alienQueen?.isAlive || alienKing?.isAlive)) {
-    fill(0, 0, 0, eclipse.alpha);
-    noStroke();
-    rect(0, 0, worldWidth, height);
-  }
   
   Particle.drawParticles();
   if (Scene3D.active) Scene3D.drawForeground(); // The calls around this then add only their 2D extras
