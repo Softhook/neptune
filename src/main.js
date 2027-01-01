@@ -80,6 +80,7 @@ function advanceAndDraw() {
       Menus.error();
       break;
   }
+  Menus.notice();
 }
 
 // Advance the game by exactly one fixed step. All state changes belong here, not in draw code.

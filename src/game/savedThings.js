@@ -53,7 +53,7 @@ const SAVED_KINDS = {
   drillRig: { make: d => new DrillRig(d.pos), fields: 'size health isInCluster energyGenerated' },
   walker: {
     make: d => new WalkerRobot(d.pos),
-    fields: 'uniqueId vel size health direction legPhase legSpeed shootCooldown rotationAngle burstDefenseCooldown'
+    fields: 'uniqueId vel size health direction legPhase shootCooldown rotationAngle burstDefenseCooldown'
   },
 
   nest: {

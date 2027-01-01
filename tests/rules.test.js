@@ -200,4 +200,39 @@ describe('the rules', { concurrency: 4 }, () => {
     });
     assert.deepEqual(misses, []);
   }));
+
+  test('a walker stands on its feet, and its rider sits in it', play(async ({ run }) => {
+    const wrong = await run(() => {
+      const wrong = [];
+      Alien.aliens.forEach(alien => alien.pos.set(wrapX(ship.pos.x + 4000), 100));
+      for (const direction of [1, -1]) {
+        const walker = new WalkerRobot(createVector(1500, getCachedSurfaceYAtX(1500) - 30));
+        WalkerRobot.walkers = [walker];
+        walker.direction = direction;
+        isWalking = true;
+        astronaut.isInShip = false;
+        astronaut.mountWalker(walker);
+        const feet = () => WalkerRobot.LEGS.map(leg => walker.legPose(leg, 0).foot);
+        for (let i = 0; i < 1500; i++) {
+          const before = feet().map(({ x }) => walker.pos.x + x);
+          energy = baseEnergy;
+          Lab.step(1);
+          let down = 0;
+          feet().forEach((foot, k) => {
+            const x = walker.pos.x + foot.x, above = getSurfaceYAtX(x) - (walker.pos.y + foot.y);
+            if (Math.abs(wrapDx(x - before[k])) < 0.01) {
+              down++;
+              if (Math.abs(above + 2.7) > 0.5) wrong.push(`foot ${k} is ${above} above the ground at step ${i}`); // Its feet are a little nearer than the line
+            }
+          });
+          if (down < 2) wrong.push(`only ${down} feet stay still at step ${i}`);
+          const off = Math.hypot(wrapDx(astronaut.pos.x - walker.pos.x), astronaut.pos.y - walker.pos.y);
+          if (Math.abs(off - WalkerRobot.SEAT_HEIGHT) > 0.01 || astronaut.facing !== walker.direction) wrong.push(`the rider is out of the seat at step ${i}`);
+        }
+        astronaut.dismountWalker();
+      }
+      return wrong.slice(0, 5);
+    });
+    assert.deepEqual(wrong, []);
+  }));
 });

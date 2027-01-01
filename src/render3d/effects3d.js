@@ -4,7 +4,7 @@
 // Effects3D.types has the same form as the table in objects3d.js.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
 const Effects3D = (() => {
-  const { clamp, hash, dull } = Maths3D;
+  const { clamp, smooth, hash, dull } = Maths3D;
   const TAU = Math.PI * 2;
   let along; // The x axis. Made on first use, so that this file loads without Three.js
 
@@ -20,12 +20,17 @@ const Effects3D = (() => {
   }
 
   // --- Parachute ---
-  const OPENING = 20; // Steps it takes to fill with air
-  const chute = { since: 0, frame: -10, lean: 0 };
+  const OPENING = 20; // Steps it takes to fill with air, and to fold up again
+  const chute = { open: 0, frame: -10, lean: 0 }; // open goes from 0 to 1, and back the same way
 
   function chutes() {
-    if (!ship.parachuteDeployed || gameState === 'gameOver') return [];
-    if (gameFrame < chute.frame || gameFrame > chute.frame + 10) Object.assign(chute, { since: gameFrame, lean: 0 }); // Only just opened
+    const passed = gameFrame - chute.frame, { parachuteDeployed } = ship;
+    if (passed < 0 || passed > 10) Object.assign(chute, { open: parachuteDeployed ? 1 : 0, lean: 0 }); // Not watched until now
+    else chute.open = clamp(chute.open + (parachuteDeployed ? passed : -passed) / OPENING, 0, 1);
+    if (!chute.open || gameState === 'gameOver') {
+      Object.assign(chute, { frame: gameFrame, lean: 0 });
+      return [];
+    }
     chute.lean += (clamp(ship.vel.x * 0.12, -0.5, 0.5) - chute.lean) * 0.08 * Math.min(gameFrame - chute.frame, 5);
     chute.frame = gameFrame;
     return [ship];
@@ -147,11 +152,11 @@ const Effects3D = (() => {
     }
   ];
 
-  // How full the parachute is, from 0 to 1, with a little overshoot as it snaps open
-  function fullness() {
-    const t = clamp((gameFrame - chute.since) / OPENING, 0, 1);
-    return 0.15 + 0.85 * t + 0.16 * Math.sin(Math.PI * t) * t;
+  // How full the parachute is, with a little overshoot as it snaps open, and how far it is out of the ship, from 0 to 1
+  function parachute() {
+    const t = chute.open;
+    return { full: 0.15 + 0.85 * t + 0.16 * Math.sin(Math.PI * t) * t, out: 0.05 + 0.95 * smooth(0, 0.35, t) };
   }
 
-  return { types, fullness };
+  return { types, parachute };
 })();

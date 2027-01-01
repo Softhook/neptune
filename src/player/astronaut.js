@@ -98,15 +98,7 @@ class Astronaut extends Entity {
     if (cameraFollowsMissile || cameraFollowsDrone) return; // Disable controls if missile or drone active
 
     if (this.ridingWalker) {
-      // Update position based on the walker's position
-      this.pos.x = this.ridingWalker.pos.x;
-      this.pos.y = this.ridingWalker.pos.y - this.ridingWalker.bodyHeight - this.size / 2;
-
-      if (keyIsDown(LEFT_ARROW)) {
-        this.facing = -1;
-      } else if (keyIsDown(RIGHT_ARROW)) {
-        this.facing = 1;
-      }
+      this.ridingWalker.updateRiderPosition(); // The walker is steered in its own update
     } else {
       // Handle horizontal movement
       if (keyIsDown(LEFT_ARROW)) {
@@ -194,6 +186,8 @@ class Astronaut extends Entity {
   mountWalker(walker) {
     this.ridingWalker = walker;
     walker.rider = this;
+    this.vel.set(0, 0);
+    this.isJumping = false;
   }
 
   dismountWalker() {

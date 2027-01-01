@@ -187,8 +187,8 @@ const Menus = (() => {
       [['L'], 'LAUNCH DRONE'],
       [['E'], 'LAUNCH WALKER ROBOT'],
       [['V'], 'SWITCH 3D ON OR OFF'],
-      [['F5'], 'SAVE GAME'],
-      [['F6'], 'LOAD GAME']
+      [['F5'], 'SAVE GAME, OR SHIFT + S'],
+      [['F6'], 'LOAD GAME, OR SHIFT + L']
     ]]
   ];
   const COLUMNS = [96, 96, 62]; // Room for the keys in each panel
@@ -249,6 +249,18 @@ const Menus = (() => {
     prompt('PRESS ENTER', width / 2, height - 46, 18);
   }
 
+  // A short message near the top, over any screen. It fades at the end
+  function showNotice() {
+    const left = notice.until - gameFrame;
+    if (left <= 0) return;
+    push();
+    drawingContext.globalAlpha = Math.min(1, left / 30);
+    const words = notice.words.toUpperCase(), wide = widthOf(words, 22) + 70;
+    panel((width - wide) / 2, 60, wide, 52, { cut: 12 });
+    write(words, width / 2, 86, 22, WHITE, CENTER);
+    pop();
+  }
+
   function error() {
     background(10, 12, 14);
     panel(width / 2 - 320, height / 2 - 110, 640, 220, { line: RED });
@@ -293,5 +305,5 @@ const Menus = (() => {
     pop();
   }
 
-  return { loading, title, start, gameOver, victory, error, upgradeList };
+  return { loading, title, start, gameOver, victory, error, upgradeList, notice: showNotice };
 })();

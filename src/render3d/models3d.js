@@ -489,15 +489,15 @@ const Models3D = (() => {
     leg.translate(0, -0.35, 0);
     const arm = new THREE.BoxGeometry(0.24, 0.72, 0.22);
     arm.translate(0, -0.3, 0);
-    const swinging = (shape, color, y, z, swing) => ({
+    const swinging = (shape, color, y, z, swing, seated) => ({ // seated is how far forward it is held in a walker
       geometry: new Builder().add(shape, color).build(), tinted: true,
-      pose: (o, e) => { o.position.set(0, y, z); o.rotation.z = Math.sin(e.pos.x * 0.18) * swing; }
+      pose: (o, e) => { o.position.set(0, y, z); o.rotation.z = e.ridingWalker ? seated : Math.sin(e.pos.x * 0.18) * swing; }
     });
     return [
       { geometry: body.build(), tinted: true },
       { geometry: new Builder().add(new THREE.SphereGeometry(0.42, 8, 6), '#b08a4a', at(0.3, 1.02, 0)).build(), glow: true },
-      swinging(leg, '#c4ccdc', -0.28, 0.23, 0.6), swinging(leg, '#c4ccdc', -0.28, -0.23, -0.6),
-      swinging(arm, '#dfe5f2', 0.42, 0.55, -0.5), swinging(arm, '#dfe5f2', 0.42, -0.55, 0.5)
+      swinging(leg, '#c4ccdc', -0.28, 0.23, 0.6, 1.4), swinging(leg, '#c4ccdc', -0.28, -0.23, -0.6, 1.4),
+      swinging(arm, '#dfe5f2', 0.42, 0.55, -0.5, 1), swinging(arm, '#dfe5f2', 0.42, -0.55, 0.5, 1)
     ];
   }
 
@@ -545,30 +545,50 @@ const Models3D = (() => {
     ];
   }
 
-  // A four-legged walking gun platform. Its back is along +y and it faces +x
+  // A four-legged walking gun platform with an open seat on top. Its back is along +y and it faces +x.
+  // The walker itself works out where its legs are, since they stand on the ground
   function walker() {
-    const body = new Builder(), leg = new Builder(), window = new Builder();
+    const body = new Builder(), window = new Builder(), thigh = new Builder(), shin = new Builder(), foot = new Builder();
     body.add(new THREE.CylinderGeometry(0.42, 0.62, 0.42, 6), '#dfe6f8', o => { o.position.y = 0.42; o.scale.z = 0.8; });
     body.add(new THREE.CylinderGeometry(0.62, 0.38, 0.2, 6), '#8f9bc0', o => { o.position.y = 0.11; o.scale.z = 0.8; });
-    body.add(new THREE.BoxGeometry(0.34, 0.14, 0.34), '#f0441f', at(-0.05, 0.7, 0));
+    body.add(new THREE.CylinderGeometry(0.33, 0.33, 0.03, 8), '#23262b', at(0, 0.64, 0)); // The seat, and what is round it
+    body.add(new THREE.BoxGeometry(0.1, 0.42, 0.44), '#f0441f', o => { o.position.set(-0.36, 0.8, 0); o.rotation.z = 0.15; });
+    body.add(new THREE.BoxGeometry(0.1, 0.16, 0.4), '#8f9bc0', at(0.36, 0.7, 0));
+    for (const side of [-1, 1]) body.add(new THREE.BoxGeometry(0.5, 0.1, 0.07), '#8f9bc0', at(0, 0.67, side * 0.3));
     body.add(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 6), '#5d6a94', o => { o.position.set(0.62, 0.52, 0); o.rotation.z = -Math.PI / 2 + 0.1; });
     window.add(new THREE.IcosahedronGeometry(0.2, 1), '#c9a45c', o => { o.position.set(0.4, 0.42, 0); o.scale.set(0.7, 0.8, 1.5); });
-    leg.add(new THREE.BoxGeometry(0.15, 0.44, 0.13), '#9aa6cc', o => { o.position.set(0.1, -0.17, 0); o.rotation.z = 0.5; });
-    leg.add(new THREE.BoxGeometry(0.11, 0.42, 0.1), '#6c789f', o => { o.position.set(0.12, -0.5, 0); o.rotation.z = -0.35; });
-    leg.add(new THREE.BoxGeometry(0.34, 0.08, 0.24), '#4a5580', at(0.07, -0.7, 0));
-    const steps = [[-0.32, 0.3, 0], [0.32, 0.3, Math.PI], [0.32, -0.3, Math.PI / 2], [-0.32, -0.3, Math.PI * 1.5]];
-    const legs = leg.build();
+    thigh.add(new THREE.BoxGeometry(0.17, 1, 0.15), '#9aa6cc', at(0, -0.5, 0)); // One unit long, from the top down
+    shin.add(new THREE.BoxGeometry(0.11, 1, 0.1), '#6c789f', at(0, -0.5, 0));
+    foot.add(new THREE.BoxGeometry(0.34, 0.09, 0.24), '#4a5580', at(0, 0.045, 0));
+
+    const down = new THREE.Vector3(0, -1, 0), turned = new THREE.Object3D();
+    const inside = (e, { x, y, z }) => { // From the game's measurements to the model's own
+      Objects3D.turnWalker(turned, e);
+      return new THREE.Vector3(x, -y, z).divideScalar(e.size / 2).applyQuaternion(turned.quaternion.clone().conjugate());
+    };
+    const bone = (shape, leg, from, to) => ({
+      geometry: shape,
+      pose: (o, e) => {
+        const pose = e.legPose(leg, Objects3D.walkerYaw(e)), a = inside(e, pose[from]), b = inside(e, pose[to]).sub(a), length = b.length() || 0.01;
+        o.position.copy(a);
+        o.quaternion.setFromUnitVectors(down, b.divideScalar(length));
+        o.scale.y = length;
+      }
+    });
+    const pad = (shape, leg) => ({
+      geometry: shape,
+      pose: (o, e) => {
+        const { foot: place, slope } = e.legPose(leg, Objects3D.walkerYaw(e));
+        o.position.copy(inside(e, place)); // This also works out how the walker is turned
+        o.rotation.set(0, Objects3D.walkerYaw(e), -slope, 'ZYX');
+        o.quaternion.premultiply(turned.quaternion.clone().conjugate());
+      }
+    });
+    const shapes = [thigh, shin, foot].map(part => part.build());
     return [
       { geometry: body.build() },
       { geometry: window.build(), glow: true },
-      ...steps.map(([x, z, offset]) => ({
-        geometry: legs,
-        pose: (o, e) => {
-          const phase = e.legPhase - offset;
-          o.position.set(x, 0.08 + 0.12 * Math.max(0, Math.sin(phase)), z);
-          o.rotation.z = -0.4 * Math.cos(phase);
-        }
-      }))
+      ...WalkerRobot.LEGS.flatMap(leg => [bone(shapes[0].clone(), leg, 'hip', 'knee'), bone(shapes[1].clone(), leg, 'knee', 'foot'), pad(shapes[2].clone(), leg)])
     ];
   }
 
@@ -720,16 +740,17 @@ const Models3D = (() => {
       {
         geometry: canopy.build(),
         pose: (o, e) => {
-          const full = Effects3D.fullness();
-          o.position.y = drop(e);
-          o.scale.set(size(e) * full, size(e) * (1.35 - 0.35 * full), size(e) * full);
+          const { full, out } = Effects3D.parachute();
+          o.position.y = drop(e) * out;
+          o.scale.set(size(e) * full, size(e) * (1.35 - 0.35 * full) * out, size(e) * full);
         }
       },
       {
         geometry: cords.build(),
         pose: (o, e) => {
-          o.position.y = drop(e);
-          o.scale.set(size(e) * Effects3D.fullness(), drop(e), size(e) * Effects3D.fullness());
+          const { full, out } = Effects3D.parachute();
+          o.position.y = drop(e) * out;
+          o.scale.set(size(e) * full, drop(e) * out, size(e) * full);
         }
       }
     ];

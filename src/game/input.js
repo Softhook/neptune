@@ -1,5 +1,6 @@
 function keyPressed() {
   wakeAudio();
+  if (handleSavingKeys()) return false;
   switch (gameState) {
     case 'error':
       resetGame();
@@ -35,6 +36,39 @@ function keyPressed() {
   return false;
 }
 
+// F5 saves and F6 loads. Macs keep those keys for themselves unless Fn is held, so Shift (16) with S or L does the same.
+// A game can be loaded from any screen, but only saved while playing. Returns whether the key was one of these
+function handleSavingKeys() {
+  const saves = keyCode === 116 || (key === 'S' && keyIsDown(16)), loads = keyCode === 117 || (key === 'L' && keyIsDown(16));
+  if (!(saves || loads) || gameState === 'loading' || gameState === 'error') return false;
+  if (saves && gameState === 'playing') {
+    announce(GameStateManager.saveGame() ? 'Game saved' : 'Failed to save game');
+  } else if (loads) {
+    const before = gameState;
+    if (!GameStateManager.hasSave()) {
+      announce('There is no saved game');
+    } else if (GameStateManager.loadGame()) {
+      if (before !== 'playing') {
+        introMusic = false;
+        soundManager.stopAll();
+        windSound.start();
+        ambientMusic.start();
+      }
+      announce('Game loaded');
+    } else {
+      gameState = before;
+      announce('Failed to load game');
+    }
+  }
+  return true;
+}
+
+// Says something, and shows it for two seconds
+function announce(words) {
+  notice = { words, until: gameFrame + 120 };
+  announcer.speak(words, 0, 2);
+}
+
 function handlePlayingState() {
   if (key === 'u') {
     upgradeMenu.toggle();
@@ -63,21 +97,6 @@ function handlePlayingState() {
 
     if (key === 'q') {
       Wingman.spawnWingman();
-    }
-  }
-
-  // Add save and load functionality here F5 and F6
-  if (keyIsDown(116)) {
-    if (GameStateManager.saveGame()) {
-      announcer.speak('Game saved', 0, 2);
-    } else {
-      announcer.speak('Failed to save game', 0, 2);
-    }
-  } else if (keyIsDown(117)) {
-    if (GameStateManager.loadGame()) {
-      announcer.speak('Game loaded', 0, 2);
-    } else {
-      announcer.speak('Failed to load game', 0, 2);
     }
   }
 

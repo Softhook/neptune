@@ -37,6 +37,7 @@ let alienEnergy = 10000; // What the second player has to spend
 let showLevelTransition = false;
 let atEarth = false; // Neptune has been moved next to Earth
 let gameOverAt = 0; // The step when the player was blown up
+let notice = { words: '', until: 0 }; // A short message on the screen, and the step when it goes away
 const GAME_OVER_DELAY = 130; // Steps to watch the explosion for, before the words appear
 
 // --- The player ---

@@ -122,4 +122,21 @@ describe('saving', { concurrency: 4 }, () => {
       assert.match(game.problems.pop(), /incomplete/);
     })(t);
   });
+
+  // Macs keep F5 and F6 for themselves, so Shift+S and Shift+L must work too
+  for (const [save, load] of [['F5', 'F6'], ['Shift+S', 'Shift+L']]) {
+    test(`${save} saves, and ${load} loads from any screen`, play(async ({ run, page }) => {
+      await run(() => { money = 777; });
+      await page.keyboard.press(save);
+      assert.equal(await run(() => notice.words), 'Game saved');
+      for (const screen of ['playing', 'title', 'start', 'gameOver', 'victory']) {
+        await run(screen => { money = 1; gameState = screen; notice.words = ''; }, screen);
+        await page.keyboard.press(load);
+        assert.deepEqual(await run(() => [gameState, money, notice.words]), ['playing', 777, 'Game loaded'], screen);
+      }
+      await run(() => { localStorage.clear(); gameState = 'start'; });
+      await page.keyboard.press(load);
+      assert.deepEqual(await run(() => [gameState, notice.words]), ['start', 'There is no saved game']);
+    }));
+  }
 });

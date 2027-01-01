@@ -53,6 +53,10 @@ const Objects3D = (() => {
     object.scale.multiplyScalar(1 + 0.07 * Math.sin(item.pulsePhase));
   }
 
+  // Turned a little towards the player, and leaning with the ground
+  const walkerYaw = walker => (walker.direction > 0 ? -0.45 : Math.PI + 0.45);
+  const turnWalker = (object, walker) => object.rotation.set(0, walkerYaw(walker), -walker.rotationAngle, 'ZYX');
+
   const along = item => Math.atan2(item.vel.y, item.vel.x);
   const lowerBy = distance => object => { object.position.y -= distance; };
 
@@ -203,12 +207,12 @@ const Objects3D = (() => {
     { model: 'pod', list: pods, front: true },
     {
       model: 'astronaut', list: people, tint: suitColor, front: true,
-      place: (o, person) => { o.rotation.y = (person.facing || 1) > 0 ? -0.5 : Math.PI + 0.5; }
+      place: (o, person) => {
+        if (person.ridingWalker) turnWalker(o, person.ridingWalker);
+        else o.rotation.y = (person.facing || 1) > 0 ? -0.5 : Math.PI + 0.5;
+      }
     },
-    {
-      model: 'walker', list: () => WalkerRobot.walkers, front: true,
-      place: (o, walker) => o.rotation.set(0, walker.direction > 0 ? -0.45 : Math.PI + 0.45, -walker.rotationAngle, 'ZYX')
-    },
+    { model: 'walker', list: () => WalkerRobot.walkers, front: true, place: turnWalker },
     { model: 'wingman', list: () => Wingman.wingmen.filter(w => w.isActive), scale: 1.4, place: (o, w) => face(o, w.angle), front: true },
     { model: 'missile', list: () => (activeMissile && activeMissile.active ? [activeMissile] : []), scale: 1.9, place: (o, m) => face(o, along(m)), front: true },
     { model: 'drone', list: drones, scale: 2.2, place: hover, tint: d => (d === activeDrone ? [255, 255, 255] : [140, 170, 255]), front: true },
@@ -242,5 +246,5 @@ const Objects3D = (() => {
     }
   ];
 
-  return { types, seedOf, rollFor };
+  return { types, seedOf, rollFor, walkerYaw, turnWalker };
 })();

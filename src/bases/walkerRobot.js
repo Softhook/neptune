@@ -6,6 +6,17 @@ class WalkerRobot extends Entity {
   static SPAWN_COOLDOWN_TIME = 600; // 10 seconds at 60 fps
   static SHOOT_SPEED = 40;
 
+  // Where each leg joins the body (x along it, z towards the player), and how far through its stride it is ahead of the
+  // first. One foot is in the air at a time, and the others stay where they are on the ground while the body passes over
+  static LEGS = [{ x: -10, z: 9, turn: 0 }, { x: 10, z: 9, turn: 0.25 }, { x: -10, z: -9, turn: 0.5 }, { x: 10, z: -9, turn: 0.75 }];
+  static STRIDE = 36;   // How far it walks while each leg takes one step
+  static STANDING = 0.72; // The part of a stride that a foot is on the ground for
+  static STEP_HEIGHT = 7;
+  static HIP_HEIGHT = 2; // Above its middle
+  static BONE = 18;     // Length of the upper and the lower leg
+  static ANKLE = 2;
+  static SEAT_HEIGHT = 21; // Of the rider's middle, above its own
+
   constructor(pos) {
     super(pos, createVector(0, 0), 60);
     this.uniqueId = `walker-${++WalkerRobot.walkerCounter}`;
@@ -13,18 +24,14 @@ class WalkerRobot extends Entity {
     this.maxHealth = 300;
     this.speed = 0.5;
     this.direction = random() < 0.5 ? -1 : 1; // -1 for left, 1 for right
-    this.legSpeed = 0.03;
     this.shootCooldown = 0;
     this.shootRange = 250;
     this.bodyHeight = 20;
-    this.legLength = 20;
-    this.footLength = 10;
-    this.stepHeight = 5;
     this.legPhase = 0;
     this.rotationAngle = 0;
     this.targetRotationAngle = 0;
     this.rotationDamping = 0.1; // Adjust this value to change dampening strength
-    this.maxRotationAngle = PI / 6; // Maximum rotation angle (30 degrees)
+    this.maxRotationAngle = PI / 4; // Maximum rotation angle (45 degrees)
     this.rider = null;
     this.surfacePoints = []; // Store surface points for smooth movement
 
@@ -41,7 +48,6 @@ class WalkerRobot extends Entity {
     this.move();
     this.shoot();
     this.checkBulletCollision();
-    this.updateLegPhase();
 
     updateBurst(this);
 
@@ -85,6 +91,7 @@ class WalkerRobot extends Entity {
     }
 
     // Update position
+    this.legPhase = (this.legPhase + ((newX - this.pos.x) / WalkerRobot.STRIDE) * TWO_PI) % TWO_PI; // In step with the ground
     this.pos.x = newX;
     // Smooth vertical motion to avoid small bucket-induced steps
     this.pos.y = lerp(this.pos.y, newY, 0.5);
@@ -117,8 +124,8 @@ class WalkerRobot extends Entity {
   }
 
   updateRotationAngle() {
-    const leftPoint = this.surfacePoints[2];
-    const rightPoint = this.surfacePoints[3];
+    const leftPoint = this.surfacePoints[1]; // Under its back and front feet
+    const rightPoint = this.surfacePoints[5];
     const angle = atan2(rightPoint.y - leftPoint.y, rightPoint.x - leftPoint.x);
 
     // Clamp the target rotation angle
@@ -129,19 +136,33 @@ class WalkerRobot extends Entity {
     this.rotationAngle += rotationDifference * this.rotationDamping;
   }
 
-  updateLegPhase() {
-    this.legPhase = (this.legPhase + this.legSpeed * this.direction) % (2 * Math.PI);
+  // The rider sits in the top of the body, and leans and turns with it
+  updateRiderPosition() {
+    this.rider.pos.x = this.pos.x + WalkerRobot.SEAT_HEIGHT * sin(this.rotationAngle);
+    this.rider.pos.y = this.pos.y - WalkerRobot.SEAT_HEIGHT * cos(this.rotationAngle);
+    this.rider.facing = this.direction;
   }
 
-  updateRiderPosition() {
-    const riderOffsetY = -this.bodyHeight - this.rider.size / 2;
+  // Where the hip, knee and foot of a leg are, measured from the middle of the walker, and the slope the foot stands on.
+  // yaw is how far the walker is turned away from facing right, seen from above
+  legPose({ x, z, turn }, yaw) {
+    const { STRIDE, STANDING, STEP_HEIGHT, HIP_HEIGHT, BONE, ANKLE } = WalkerRobot;
+    const along = x * Math.cos(yaw) + z * Math.sin(yaw), depth = z * Math.cos(yaw) - x * Math.sin(yaw);
+    const lean = { x: Math.cos(this.rotationAngle), y: Math.sin(this.rotationAngle) };
+    const hip = { x: along * lean.x + HIP_HEIGHT * lean.y, y: along * lean.y - HIP_HEIGHT * lean.x, z: depth };
 
-    // Apply rotation to the offset
-    const rotatedOffsetX = cos(this.rotationAngle) - riderOffsetY * sin(this.rotationAngle);
-    const rotatedOffsetY = sin(this.rotationAngle) + riderOffsetY * cos(this.rotationAngle);
+    const stride = (((this.legPhase / TWO_PI + turn) % 1) + 1) % 1, reach = STRIDE * STANDING;
+    const swing = Math.max(0, (stride - STANDING) / (1 - STANDING)); // 0 while the foot is down, then up to 1 as it moves on
+    const ahead = swing ? swing * swing * (3 - 2 * swing) - 0.5 : 0.5 - stride / STANDING;
+    const footX = along * 1.2 + ahead * reach, groundAt = across => getSurfaceYAtX(this.pos.x + across);
+    const foot = { x: footX, y: groundAt(footX) - this.pos.y + Math.abs(depth) * 0.3 - STEP_HEIGHT * Math.sin(swing * Math.PI), z: depth };
+    const slope = Math.atan2(groundAt(footX + 4) - groundAt(footX - 4), 8);
 
-    this.rider.pos.x = this.pos.x + rotatedOffsetX;
-    this.rider.pos.y = this.pos.y + rotatedOffsetY;
+    // The knee bends outwards. On very steep ground the leg is stretched instead, so that the foot still reaches
+    const dx = foot.x - hip.x, dy = foot.y - ANKLE - hip.y, far = Math.hypot(dx, dy) || 1;
+    const bend = Math.sqrt(Math.max(0, BONE * BONE - (far * far) / 4)) * Math.sign(along);
+    const knee = { x: hip.x + dx / 2 + (dy / far) * bend, y: hip.y + dy / 2 - (dx / far) * bend, z: depth };
+    return { hip, knee, foot, slope };
   }
 
   shoot() {
@@ -179,11 +200,9 @@ class WalkerRobot extends Entity {
   drawBody() {
     push();
     translate(this.pos.x, this.pos.y);
+    this.drawLegs();
     rotate(this.rotationAngle);
     scale(this.direction, 1);
-
-    // Draw legs
-    this.drawLegs();
 
     // Draw main body (cockpit)
     fill(200);
@@ -209,50 +228,28 @@ class WalkerRobot extends Entity {
     fill(100);
     ellipse(0, -this.bodyHeight * 0.6, 15, 15);
 
-    // Draw top hatch
+    // Draw top hatch, which is open when someone sits in it
     fill(170);
-    rect(-10, -this.bodyHeight - 5, 20, 5);
+    if (!this.rider) rect(-10, -this.bodyHeight - 5, 20, 5);
 
     pop();
   }
 
   drawLegs() {
-    this.drawLeg(-10, 0, this.legPhase);
-    this.drawLeg(10, 0, this.legPhase - Math.PI);
-    this.drawLeg(10, 0, this.legPhase - Math.PI / 2);
-    this.drawLeg(-10, 0, this.legPhase - Math.PI / 2);
-  }
+    for (const leg of WalkerRobot.LEGS) {
+      const { hip, knee, foot, slope } = this.legPose(leg, this.direction > 0 ? 0 : Math.PI);
+      const ankleY = foot.y - WalkerRobot.ANKLE, toe = 5;
+      stroke(160);
+      strokeWeight(4);
+      line(hip.x, hip.y, knee.x, knee.y);
+      line(knee.x, knee.y, foot.x, ankleY);
+      line(foot.x - toe * cos(slope), ankleY - toe * sin(slope), foot.x + toe * cos(slope), ankleY + toe * sin(slope));
 
-  drawLeg(startX, startY, phase) {
-    const footForward = 15;
-    const footBackward = -15;
-
-    const footX = map(cos(phase), -1, 1, footBackward, footForward);
-    const footY = abs(sin(phase)) * this.stepHeight;
-
-    const kneeX = footX / 2;
-    const kneeY = this.legLength / 2 - footY / 2;
-
-    stroke(160);
-    strokeWeight(4);
-
-    // Draw thigh
-    line(startX, startY, startX + kneeX, startY + kneeY);
-
-    // Draw shin
-    line(startX + kneeX, startY + kneeY, startX + footX, startY + this.legLength - footY);
-
-    // Draw foot
-    const footAngle = atan2(footY, footX) + PI / 2;
-    const toeX = startX + footX + cos(footAngle) * this.footLength;
-    const toeY = startY + this.legLength - footY + sin(footAngle) * this.footLength;
-    line(startX + footX, startY + this.legLength - footY, toeX, toeY);
-
-    // Draw joints
-    fill(140);
-    noStroke();
-    ellipse(startX, startY, 8, 8); // Hip joint
-    ellipse(startX + kneeX, startY + kneeY, 6, 6); // Knee joint
+      fill(140);
+      noStroke();
+      ellipse(hip.x, hip.y, 8, 8);
+      ellipse(knee.x, knee.y, 6, 6);
+    }
   }
 
   drawHealthBar() {

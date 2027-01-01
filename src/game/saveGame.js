@@ -32,6 +32,10 @@ class GameStateManager {
   static STORAGE_KEY = 'neptuneGameState';
   static VERSION = '2.5';
 
+  static hasSave() {
+    return localStorage.getItem(GameStateManager.STORAGE_KEY) !== null;
+  }
+
   static saveGame() {
     try {
       localStorage.setItem(GameStateManager.STORAGE_KEY, JSON.stringify(GameStateManager.describeGame()));
