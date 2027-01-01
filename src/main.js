@@ -22,6 +22,7 @@ function assetLoaded() {
 
 function setup() {
   createCanvas(1200, VIEW_HEIGHT);
+  frameRate(Infinity); // Draw whenever the screen refreshes. Aiming for 60, as p5 does by default, skips every third time at 75 Hz
   fitCanvasToWindow();
   Scene3D.init();
   debug = Debug.getInstance();

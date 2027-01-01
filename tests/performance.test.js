@@ -34,3 +34,23 @@ for (const name of ['patrol', 'defences', 'king', 'helium blizzard', 'rainbow ra
     assert.ok(r['2D'] < 10 && r['3D'] < 10, `drawing is too slow: ${text}`);
   }));
 }
+
+test('every refresh of the screen is drawn, and the game keeps its own pace', play(async ({ run }) => {
+  const r = await run(() => {
+    const p = p5.instance, real = window.requestAnimationFrame, perSecond = {};
+    window.requestAnimationFrame = () => 0; // The refreshes are made up here instead
+    p._loop = true;
+    let time = 1e6;
+    for (const hertz of [60, 75, 144]) {
+      time += 1000;
+      p._lastTargetFrameTime = p._lastRealFrameTime = time;
+      const drawn = frameCount, steps = gameFrame;
+      for (let i = 0; i < hertz * 2; i++) p._draw(time += 1000 / hertz);
+      perSecond[hertz] = [(frameCount - drawn) / 2, Math.round((gameFrame - steps) / 2)];
+    }
+    p._loop = false;
+    window.requestAnimationFrame = real;
+    return perSecond;
+  });
+  assert.deepEqual(r, { 60: [60, 60], 75: [75, 60], 144: [144, 60] });
+}));
