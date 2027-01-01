@@ -1,10 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <script src="p5.min.js"></script>
-    <script src="p5.sound.min.js"></script>
-    <script src="p5.speech.js"></script>
-    <script src="three.min.js"></script>
+    <script src="lib/p5.min.js"></script>
+    <script src="lib/three.min.js"></script>
     <link rel="stylesheet" type="text/css" href="style.css">
     <meta charset="utf-8" />
     <title>Neptune</title>
@@ -12,23 +10,104 @@
   <body>
     <main>
     </main>
-    <script src="sketch.js"></script>
-    <script src="world.js"></script>
-    <script src="models3d.js"></script>
-    <script src="objects3d.js"></script>
-    <script src="weather3d.js"></script>
-    <script src="effects3d.js"></script>
-    <script src="bosses3d.js"></script>
-    <script src="stage3d.js"></script>
-    <script src="scene3d.js"></script>
-    <script src="menus.js"></script>
-    <script src="classes.js"></script>
-    <script src="flora.js"></script>
-    <script src="aliens.js"></script>
-    <script src="gamestate.js"></script>
-    <script src="missions.js"></script>
-    <script src="weather.js"></script>
-    <script src="narrative.js"></script>
-    <script src="boss.js"></script>
+    <!-- Shared state and helpers -->
+    <script src="src/core/state.js"></script>
+    <script src="src/core/entity.js"></script>
+    <script src="src/core/timer.js"></script>
+    <script src="src/core/debug.js"></script>
+    <!-- The world -->
+    <script src="src/world/loop.js"></script>
+    <script src="src/world/terrain.js"></script>
+    <script src="src/world/background.js"></script>
+    <script src="src/world/mapLabel.js"></script>
+    <script src="src/world/windReed.js"></script>
+    <!-- Sound -->
+    <script src="src/audio/audioContext.js"></script>
+    <script src="src/audio/soundManager.js"></script>
+    <script src="src/audio/windSound.js"></script>
+    <script src="src/audio/ambientMusic.js"></script>
+    <script src="src/audio/announcer.js"></script>
+    <script src="src/audio/narrative.js"></script>
+    <!-- Effects -->
+    <script src="src/effects/explosion.js"></script>
+    <script src="src/effects/particle.js"></script>
+    <script src="src/effects/burst.js"></script>
+    <script src="src/effects/sprite.js"></script>
+    <!-- The player, and what they fire and buy -->
+    <script src="src/player/ship.js"></script>
+    <script src="src/player/astronaut.js"></script>
+    <script src="src/player/pod.js"></script>
+    <script src="src/player/bullet.js"></script>
+    <script src="src/player/bomb.js"></script>
+    <script src="src/player/missile.js"></script>
+    <script src="src/player/drone.js"></script>
+    <script src="src/player/upgrades.js"></script>
+    <!-- Bases and machines -->
+    <script src="src/bases/moonBase.js"></script>
+    <script src="src/bases/baseDrone.js"></script>
+    <script src="src/bases/barrageBalloon.js"></script>
+    <script src="src/bases/ruins.js"></script>
+    <script src="src/bases/turret.js"></script>
+    <script src="src/bases/shield.js"></script>
+    <script src="src/bases/drillRig.js"></script>
+    <script src="src/bases/walkerRobot.js"></script>
+    <script src="src/bases/wingman.js"></script>
+    <!-- Aliens -->
+    <script src="src/aliens/alienPlant.js"></script>
+    <script src="src/aliens/nest.js"></script>
+    <script src="src/aliens/alienFortress.js"></script>
+    <script src="src/aliens/alien.js"></script>
+    <script src="src/aliens/hunter.js"></script>
+    <script src="src/aliens/zapper.js"></script>
+    <script src="src/aliens/destroyer.js"></script>
+    <script src="src/aliens/alienWorm.js"></script>
+    <script src="src/aliens/alienQueen.js"></script>
+    <script src="src/aliens/alienKing.js"></script>
+    <!-- Weather and disasters -->
+    <script src="src/weather/meteor.js"></script>
+    <script src="src/weather/diamondRain.js"></script>
+    <script src="src/weather/quakes.js"></script>
+    <script src="src/weather/blizzards.js"></script>
+    <script src="src/weather/windStorm.js"></script>
+    <script src="src/weather/magneticStorm.js"></script>
+    <script src="src/weather/quantumStorm.js"></script>
+    <script src="src/weather/eclipse.js"></script>
+    <script src="src/weather/rainbowRain.js"></script>
+    <script src="src/weather/lightningStorm.js"></script>
+    <!-- Missions -->
+    <script src="src/missions/mission.js"></script>
+    <script src="src/missions/alienArtifactMission.js"></script>
+    <script src="src/missions/supplyRunMission.js"></script>
+    <script src="src/missions/baseDefenseMission.js"></script>
+    <script src="src/missions/drillMission.js"></script>
+    <script src="src/missions/earthDefenseMission.js"></script>
+    <script src="src/missions/alienPlantInfestation.js"></script>
+    <script src="src/missions/wormHuntMission.js"></script>
+    <script src="src/missions/buildBaseMission.js"></script>
+    <script src="src/missions/artifactRecoveryMission.js"></script>
+    <script src="src/missions/rescueMission.js"></script>
+    <script src="src/missions/noFlyZoneMission.js"></script>
+    <script src="src/missions/attackMission.js"></script>
+    <script src="src/missions/missionControl.js"></script>
+    <!-- The 3D look -->
+    <script src="src/render3d/models3d.js"></script>
+    <script src="src/render3d/objects3d.js"></script>
+    <script src="src/render3d/weather3d.js"></script>
+    <script src="src/render3d/effects3d.js"></script>
+    <script src="src/render3d/bosses3d.js"></script>
+    <script src="src/render3d/stage3d.js"></script>
+    <script src="src/render3d/scene3d.js"></script>
+    <!-- Screens -->
+    <script src="src/ui/menus.js"></script>
+    <script src="src/ui/view.js"></script>
+    <script src="src/ui/hud.js"></script>
+    <script src="src/ui/versionManager.js"></script>
+    <!-- Running the game -->
+    <script src="src/game/savedThings.js"></script>
+    <script src="src/game/saveGame.js"></script>
+    <script src="src/game/reset.js"></script>
+    <script src="src/game/update.js"></script>
+    <script src="src/game/input.js"></script>
+    <script src="src/main.js"></script>
   </body>
 </html>

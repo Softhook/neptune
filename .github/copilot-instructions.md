@@ -6,31 +6,29 @@ Neptune is a space-based action game built with p5.js featuring ship and astrona
 ## Core Architecture
 
 ### File Structure & Responsibilities
-- `sketch.js` - Main game loop, draw order, input handling, and game state management
-- `world.js` - The looping world: wrapping positions, distances the short way round, and changing the ground
-- `freeflight/` - Separate prototype of flying freely in full 3D. Shares only `three.min.js`, `models3d.js` and `assets/` with the game
-- `menus.js` - Every screen outside play, plus the upgrade menu (drawing only)
-- `scene3d.js` - 3D renderer: terrain, sky, lights, the ship, and drawing many copies of a model at once
-- `models3d.js` - Low-poly models, built in code
-- `objects3d.js` - Which game objects use which model, and where
-- `weather3d.js` - Weather, disasters and mission items in 3D, and how weather changes the light
-- `bosses3d.js` - The Queen and King in 3D
-- `stage3d.js` - 3D scene behind the title and victory screens, and the solid lettering
-- `flora.js` - Wind reeds
-- `classes.js` - Core entity classes (Ship, Astronaut, Aliens, Weapons, etc.) using class-based inheritance
-- `aliens.js` - Alien ecosystem (AlienPlant → Nest conversion, various alien types)
-- `gamestate.js` - Complete save/load system with serialization for all game entities
-- `missions.js` - Dynamic mission system with timer-based objectives
-- `weather.js` - Environmental effects (meteors, storms, magnetic anomalies)
-- `narrative.js` - Story elements and announcements
-- `boss.js` - Boss entity behaviors (AlienQueen, AlienKing)
+The game is plain scripts that share one global scope, listed in `index.htm` in the order they load. There is no build step.
+
+- `src/main.js` - `setup()`, `draw()` and `stepSimulation()`, and loading
+- `src/core/` - `state.js` (the shared variables of the game being played), `timer.js` (game time), `entity.js`, `debug.js`
+- `src/world/` - the looping world and its distances (`loop.js`), the ground, the sky, reeds and place names
+- `src/game/` - one step of play (`update.js`), starting again (`reset.js`), keys (`input.js`), saving (`saveGame.js`, `savedThings.js`)
+- `src/player/`, `src/bases/`, `src/aliens/`, `src/weather/`, `src/missions/` - a file for each kind of thing
+- `src/effects/` - explosions, particles, freezing bursts, and `createSprite()` for pictures that are painted once
+- `src/audio/` - sound effects, music, wind, spoken announcements and the story they tell
+- `src/ui/` - `view.js` (camera and draw order), `hud.js`, `menus.js` (every screen outside play, drawing only)
+- `src/render3d/` - the 3D look: `scene3d.js` (renderer, terrain, lights), `models3d.js` (models built in code), `objects3d.js` (which thing uses which model), `weather3d.js`, `effects3d.js`, `bosses3d.js`, `stage3d.js` (title and victory screens)
+- `lib/` - p5.js and Three.js
+- `tests/` - see Testing below
+- `freeflight/` - Separate prototype of flying freely in full 3D. Shares only `lib/three.min.js`, `src/render3d/models3d.js` and `assets/` with the game
+
+A variable used by several files belongs in `core/state.js`. Put a new file in `index.htm` as well: `npm test` checks that nothing is missing.
 
 ### Simulation and Rendering
 - `stepSimulation()` runs exactly 60 times per second of play, whatever the frame rate. Count time in steps (`gameFrame`) or with `GameTimer`, never `frameCount`.
 - **Draw code never changes game state**, and 3D code never calls p5's `random()` or `noise()`, which would alter the simulation.
 - The view is always 960 units tall (`VIEW_HEIGHT`) and scaled to the window. Don't use `windowWidth` or `windowHeight` in game logic.
 - Play happens on the plane z = 0, where a 3D position lands on exactly the same pixel as its 2D position. In 3D, y is flipped: `VIEW_HEIGHT - pos.y`.
-- The world is a loop, `worldWidth` units round. Positions can be any number. Never compare them with 0 or `worldWidth`: use `wrapDx`, `worldDist` and `vectorTo` from `world.js`, and add new kinds of object to `wrapWorld()`.
+- The world is a loop, `worldWidth` units round. Positions can be any number. Never compare them with 0 or `worldWidth`: use `wrapDx`, `worldDist` and `vectorTo` from `world/loop.js`, and add new kinds of object to `wrapWorld()`.
 - When `Scene3D.active` is false (no WebGL, or switched off with V), the original 2D `draw()` methods are used. Keep both working.
 
 To give a new entity a 3D look, add a model to `models3d.js` and an entry to the table in `objects3d.js`, and skip its 2D drawing when `Scene3D.active` is true.
@@ -44,7 +42,8 @@ All game entities inherit from `Entity` base class with `pos`, `vel`, `size` pro
 ### Game State Architecture
 - Global variables for core state: `energy`, `money`, `level`, `gameState`, `ship`, `astronaut`, `pod`
 - Dual player modes: `isWalking` toggles between ship and astronaut control
-- `GameStateManager` provides complete save/load with validation and error recovery
+- `GameStateManager` saves and loads. `SAVED_KINDS` in `savedThings.js` lists, for each kind of thing, how to make one and which fields to save
+- What happens when the game is won or lost is in `endGame()`
 
 ### Control System
 **Ship mode**: Left/Right=steer, Up=thrust, Space=shoot, Down=bomb, A=parachute, D=deploy base
@@ -57,9 +56,10 @@ All game entities inherit from `Entity` base class with `pos`, `vel`, `size` pro
 When adding entities:
 1. Inherit from `Entity` class
 2. Add to appropriate static collection (`EntityType.entities = []`)
-3. Implement in `EntitySerializer` for save/load support
-4. Add update/draw calls to main game loop
-5. Handle cleanup in `resetGame()`
+3. To save it, describe it in `SAVED_KINDS` and add its list to `SAVED_LISTS`
+4. Add update calls to `updateGame()` and draw calls to `ui/view.js`
+5. Empty its collection in `clearWorld()`, and add it to `wrapWorld()`
+6. Loop over a copy (`[...list]`) if updating one may remove it from its list
 
 ### Game Balance & Upgrades
 Upgradeable properties use static defaults:
@@ -72,53 +72,57 @@ Bomb.defaultExplosionRadius = 30;  // Applied to new instances
 ### Performance Optimization
 - **View culling**: Use `isInView(pos, size)` before expensive draw operations
 - **Terrain caching**: Use `getCachedSurfaceYAtX()` instead of `getSurfaceYAtX()` for frequent surface queries
-- **Timer management**: `GameTimer` class handles all delayed actions (healing, spawning, mission timeouts)
+- **Timer management**: `GameTimer` runs in game time and is saved. Use `GameTimer.create(name, ...)`, or `GameTimer.after(ms, ...)` for small things that need not be saved. Never use `setTimeout` for anything in the game
 
 ## Mission System Integration
 
 ### Mission Lifecycle
 1. `MissionControl.startRandomMission()` triggers based on probability
-2. Each mission class has `startMission()`, `update()`, `completeMission(success)` methods
-3. Use `GameTimer` for time-limited objectives
-4. Mission state persists through save/load via `MissionSerializer`
+2. Each mission extends `Mission`, and has `startMission()`, `update()`, `completeMission(success)` and `resetMission()`
+3. `startTimer()` begins the time limit, and `timeUp()` is called at its end
+4. `savedValues` and `savedThings` name what a saved game must hold
 
 ### Adding New Missions
 ```javascript
-class MyMission {
-  static isActive = false;
+class MyMission extends Mission {
   static missionTimerKey = 'myMission';
-  
+  static missionDuration = 300000;
+  static savedValues = ['collected'];
+
   static startMission() {
     this.isActive = true;
-    announcer.speak("Mission briefing...");
-    GameTimer.create(this.missionTimerKey, () => this.completeMission(false), 300000);
+    this.collected = 0;
+    announcer.speak('Mission briefing...', 1, 2);
+    this.startTimer();
   }
 }
+// Then add it to MissionControl.missions
 ```
 
 ## Terrain & Physics Integration
 
 ### Surface Modification
 Many entities modify `moonSurface[]` array (bombs, meteors). Always:
-1. Call `clearTerrainCache()` after terrain changes
-2. Update affected entity positions with `getCachedSurfaceYAtX()`
+1. Use `digCrater()` or `reshapeSurface()`, or call `surfaceChanged()` after changing it yourself
+2. Call `settleOnSurface()` to put everything back on the ground
 3. Use smooth crater edges to prevent visual artifacts
 
 ### Collision Patterns
 - **Bullet collisions**: Check entity type, apply damage, handle destruction
-- **Surface collisions**: Use `distToSegment()` helper for line-surface intersections  
+- **Surface collisions**: Use `touchesSurface(pos, radius)`
+- **Between things**: Use `overlaps(a, b)` or `isWithin(a, b, reach)`, and `Bullet.hitFirst()` for bullets
 - **Explosion damage**: Radius-based damage with falloff patterns
 
 ## Audio & Narrative Systems
 
 ### Sound Management
-`SoundManager` handles all audio with preloading. Key patterns:
+`SoundManager.SOUNDS` lists the sound files with their priority and volume. All sound shares one audio context (`getAudioContext()`). Key patterns:
 - `soundManager.play('eventName')` for one-shots
 - `soundManager.loopIfNotPlaying('continuous')` for engine sounds
 - Conditional audio based on game state (warnings, ambient)
 
 ### Dynamic Announcements
-`announcer.speak(text, voice, pitch, delay)` provides contextual narration. Use for:
+`announcer.speak(text, voice, priority, delay)` provides contextual narration. Use for:
 - Mission briefings and status updates
 - Environmental changes (wind, storms)
 - Player achievements and warnings
@@ -126,25 +130,27 @@ Many entities modify `moonSurface[]` array (bombs, meteors). Always:
 ## Development Environment
 
 ### Running the Game
-Simple p5.js browser-based game - open `index.htm` directly in browser. No build process required.
+The game needs a web server, as browsers do not let a page opened as a file load its sounds: `npm start`, or any other.
 
 **Steps to run:**
-1. Open `index.htm` in a modern web browser (Chrome/Edge recommended for best performance)
+1. Open the address in a modern web browser (Chrome/Edge recommended for best performance)
 2. The game will load automatically
 3. Press ENTER at the title screen to start
 4. Press `[` key during gameplay to enable debug mode and see FPS counter
 
 **Script loading order** (critical for dependencies):
-see `index.htm`. The 3D files come after `sketch.js` and depend on each other in this order: `models3d.js`, `objects3d.js`, `weather3d.js`, `bosses3d.js`, `stage3d.js`, `scene3d.js`. None of them may use `THREE` while loading, so that the game still runs without it.
+see `index.htm`. The 3D files depend on each other in this order: `models3d.js`, `objects3d.js`, `weather3d.js`, `bosses3d.js`, `stage3d.js`, `scene3d.js`. None of them may use `THREE` while loading, so that the game still runs without it.
 
-### Code Quality & Validation
+### Testing
+Install once with `npm install`. The tests need Chrome, and play the game in it without a window.
 
-**Syntax validation:**
-```bash
-for f in *.js; do node -c "$f"; done
-```
+- `npm test` - everything, in about a minute
+- `node --test tests/missions.test.js` - one file
+- `npm run lint` - misspelt and unused names
+- `npm run compare` - plays 91 scenarios in the last commit and in this folder, with the same random numbers, and reports the first difference in each. Use it after a change that should not alter the game
+- `npm run bench -- main` - speed, next to a branch or commit
 
-**Always validate syntax after making changes** - The game has no automated tests, so syntax checking is critical.
+Tests run their code inside the page, where `Lab` (`tests/support/in-page.js`) moves the game on step by step. Add new situations to `tests/support/scenarios.js`: drawing, speed and comparison all use them.
 
 ### Browser Developer Tools
 Use browser DevTools for debugging and performance profiling:
@@ -156,7 +162,7 @@ Use browser DevTools for debugging and performance profiling:
 ## Common Gotchas
 - **Energy bounds**: Always check `energy = Math.min(energy, maxEnergy)` after modifications
 - **Entity cleanup**: Remove from static arrays AND clear timers in `resetGame()`
-- **Serialization**: New properties need explicit handling in EntitySerializer
+- **Saving**: New properties must be added to `fields` in `SAVED_KINDS`
 - **P5.js vectors**: Use `.copy()` when storing references to avoid mutation bugs
 - **Performance**: Large entity counts require view culling and object pooling
 - **KeyCode constants**: Use specific keyCodes (90='z', 116=F5, 117=F6, 219='[', 221=']')
@@ -175,28 +181,10 @@ Use browser DevTools for debugging and performance profiling:
 debug = Debug.getInstance();  // Singleton pattern
 debug.log("message");         // Timestamped console logging
 debug.error("error");         // Error tracking with history
-debug.setVisualDebug(key, value);  // On-screen debug display
 ```
 
-### Testing Utilities
-- `TestUtility.testEnergyLevelAfterLoad()` validates save/load system
-- `GameTimer.getActiveTimers()` debug timer leaks
 - FPS monitoring appears when debug enabled
 - Global error handler resets game on unhandled exceptions
-
-### Critical Testing Patterns
-- Always test save/load after entity changes (serialization is complex)
-- Use `debug.measureExecutionTime(func, label)` for performance analysis
-- Verify `energy = Math.min(energy, maxEnergy)` bounds after modifications
-
-### Manual Testing Checklist
-After making code changes, verify:
-1. **Syntax validation** with `node -c <filename>.js`
-2. **Visual output** - Open game in browser, check rendering is correct
-3. **Gameplay** - Test affected features work as expected
-4. **Save/Load** - Use F5/F6 to verify state persistence (if entities modified)
-5. **Performance** - Enable debug mode with `[` key, monitor FPS
-6. **Console errors** - Check browser console for JavaScript errors
 
 ## Code Modification Guidelines
 
@@ -204,7 +192,7 @@ After making code changes, verify:
 - **Minimal changes**: Only modify what's necessary to implement the feature
 - **Preserve existing behavior**: Don't break unrelated functionality
 - **Follow patterns**: Use existing code patterns (Entity inheritance, static collections, etc.)
-- **Test thoroughly**: Manual testing is essential since there are no automated tests
+- **Test**: Add a test, run `npm test`, and look at the result in both the 2D and 3D look
 
 ### When Fixing Bugs
 - **Identify root cause**: Understand why the bug occurs before fixing
@@ -232,3 +220,4 @@ Older notes and reports are in `docs/`. They describe the 2D renderer:
 - **PERFORMANCE_TESTS.md** - Testing methodology and validation procedures
 - **PERFORMANCE_README.md** - Quick start guide for FPS monitoring and benchmarks
 - **SUMMARY.md** - High-level overview and performance metrics
+- **performance-benchmarks.js** - Older snippets for the browser console. `npm run bench` replaces them

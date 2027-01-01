@@ -1,0 +1,16 @@
+{
+  "name": "neptune",
+  "private": true,
+  "description": "Tests and tools for Neptune. The game itself has no build step and no dependencies",
+  "scripts": {
+    "start": "node tests/support/server.js",
+    "test": "node --test --test-concurrency=1 'tests/*.test.js'",
+    "lint": "eslint src tests eslint.config.js",
+    "compare": "node tests/tools/compare.js",
+    "bench": "node tests/tools/bench.js"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "playwright-core": "^1.50.0"
+  }
+}
