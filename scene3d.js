@@ -18,7 +18,6 @@ const Scene3D = (() => {
   const FAR = 5200;
 
   const COL_STEP = 10;        // Matches TERRAIN_CACHE_RESOLUTION, so the mesh is the collision surface
-  const EDGE_COLS = 40;       // Extra columns beyond each end of the world
   const SMOOTH_COLS = 9;      // Columns either side used to tell hills from spikes
   const ROWS = [66, 36, 12, 0, -12, -36, -66]; // z of each row of the ridge you can hit
   const SLOPE_COLS = 6;       // The slopes either side use one large facet for this many columns
@@ -43,6 +42,7 @@ const Scene3D = (() => {
   let ready = false;
   let enabled = true;
   let renderer, scene, camera, fog, sun, hemi, engineLight, blastLight, boltLight;
+  let land = [], landWidth = 0; // Every piece of ground, and the world width it was built for
   let slopeMeshes = [], nearMesh, nearHeights = [], nearSmooth = [];
   let terrainDirty = true, repaint = false;
   let shipModel, earthModel, moonModel;
@@ -55,10 +55,11 @@ const Scene3D = (() => {
   const mixColor = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-  const valueNoise = (x, y) => {
+  // Smooth noise that repeats after `period` whole steps of x, so it can go round the world
+  const valueNoise = (x, y, period) => {
     const i = Math.floor(x), j = Math.floor(y);
     const u = smooth(0, 1, x - i), v = smooth(0, 1, y - j);
-    const h = (a, b) => hash(a * 1.7 + b * 57.3);
+    const h = (a, b) => hash((a % period) * 1.7 + b * 57.3);
     return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), v);
   };
   const css = (c, a = 1) => `rgba(${c.map(Math.round).join()},${a})`;
@@ -85,16 +86,16 @@ const Scene3D = (() => {
 
   function updateStains() {
     const centers = AlienPlant.clusterCenters;
-    const key = centers.map(c => `${Math.round(c.x)}:${c.color.levels.join()}`).join('|');
+    const key = centers.map(c => `${Math.round(longitude(c.x))}:${c.color.levels.join()}`).join('|');
     if (key === stainKey) return;
     stainKey = key;
-    stains = centers.map(c => ({ x: c.x, color: c.color.levels.slice(0, 3) }));
+    stains = centers.map(c => ({ x: longitude(c.x), color: c.color.levels.slice(0, 3) }));
     terrainDirty = repaint = true;
   }
 
   function stained(color, x, z) {
     for (const stain of stains) {
-      const d = Math.hypot(x - stain.x, z);
+      const d = Math.hypot(wrapDx(x - stain.x), z);
       if (d < STAIN_RADIUS) color = mixColor(color, stain.color, 0.75 * smooth(STAIN_RADIUS, 30, d));
     }
     return color;
@@ -130,42 +131,58 @@ const Scene3D = (() => {
     return mesh;
   }
 
-  const worldCols = () => Math.round(worldWidth / COL_STEP);
-  const columnX = i => (i - EDGE_COLS) * COL_STEP;
-
-  // Surface height at every column, resampled from moonSurface in one pass
-  function sampleHeights() {
-    const heights = [];
-    const last = worldCols();
-    let k = 0;
-    for (let i = 0; i <= last; i++) {
-      const x = i * COL_STEP;
-      while (k < moonSurface.length - 2 && moonSurface[k + 1].x <= x) k++;
-      const a = moonSurface[k], b = moonSurface[k + 1];
-      const t = b.x > a.x ? clamp((x - a.x) / (b.x - a.x), 0, 1) : 0;
-      heights.push(VIEW_HEIGHT - mix(a.y, b.y, t));
-    }
-    const result = [];
-    for (let i = 0; i <= last + EDGE_COLS * 2; i++) {
-      const w = i - EDGE_COLS;
-      const past = w < 0 ? -w : Math.max(0, w - last);
-      const wobble = (valueNoise(w * 0.12, 3) - 0.5) * 60 * Math.min(1, past / 12);
-      result.push(heights[clamp(w, 0, last)] + wobble);
-    }
-    return result;
+  // The ground is built once, for x from 0 to worldWidth. Copies a lap to either side let it carry on
+  // round the loop. `reach` is how far from the middle of the screen it can be seen
+  function addLand(mesh, reach) {
+    const copies = [mesh, mesh.clone(), mesh.clone()];
+    scene.add(...copies);
+    land.push({ copies, reach });
+    return mesh;
   }
+
+  function poseLand() {
+    const middle = cameraOffset + width / 2, lap = Math.floor(middle / worldWidth);
+    for (const { copies, reach } of land) {
+      copies.forEach((copy, i) => {
+        copy.position.x = (lap + i - 1) * worldWidth;
+        copy.visible = Math.abs(copy.position.x + worldWidth / 2 - middle) < worldWidth / 2 + reach;
+      });
+    }
+  }
+
+  // Starts the land again when the world changes size, as older saves have a smaller one
+  function buildLand() {
+    for (const { copies } of land) {
+      scene.remove(...copies);
+      copies[0].geometry.dispose();
+      copies[0].material.dispose();
+    }
+    land = [];
+    slopeMeshes = [];
+    nearMesh = undefined;
+    landWidth = worldWidth;
+    terrainDirty = true;
+    buildFarTerrain();
+    buildCrystals();
+  }
+
+  const columnX = i => i * COL_STEP;
+  const ring = (list, i) => list[((i % list.length) + list.length) % list.length];
+
+  // Surface height at every column. The first column is also the one after the last
+  const sampleHeights = () => Array.from({ length: Math.round(worldWidth / COL_STEP) },
+    (_, i) => VIEW_HEIGHT - getSurfaceYAtX(columnX(i)));
 
   // The general lie of the land without its spikes: a local median, then an average
   function smoothHeights(h) {
-    const at = (list, i) => list[clamp(i, 0, list.length - 1)];
     const median = h.map((_, i) => {
       const w = [];
-      for (let k = -SMOOTH_COLS; k <= SMOOTH_COLS; k++) w.push(at(h, i + k));
+      for (let k = -SMOOTH_COLS; k <= SMOOTH_COLS; k++) w.push(ring(h, i + k));
       return w.sort((a, b) => a - b)[SMOOTH_COLS];
     });
     return median.map((_, i) => {
       let sum = 0;
-      for (let k = -4; k <= 4; k++) sum += at(median, i + k);
+      for (let k = -4; k <= 4; k++) sum += ring(median, i + k);
       return sum / 9;
     });
   }
@@ -175,31 +192,30 @@ const Scene3D = (() => {
   // through, so their floor is never hidden behind their edges.
   function nearPoint(i, row) {
     const z = ROWS[row];
-    const x = columnX(i);
-    if (row === PLAY_ROW) return [x, nearHeights[i], 0];
+    const x = columnX(i), height = ring(nearHeights, i), level = ring(nearSmooth, i);
+    if (row === PLAY_ROW) return [x, height, 0];
     const away = Math.abs(z);
-    const offset = nearHeights[i] - nearSmooth[i];
+    const offset = height - level;
     // Spikes are thin from front to back, so seen from an angle they don't cover the gaps beside them
     const spike = offset > 0 ? offset * Math.exp(-((away / 9) ** 2)) : offset;
     // The outer edge dives under the slopes, which hides the join
     const fall = away * 0.6 + (away > 60 ? 160 : 0);
-    const rough = (hash(i * 3.1 + row * 17.7) - 0.5) * Math.min(12, away * 0.3);
-    return [x, nearSmooth[i] + spike - fall + rough, z];
+    const rough = (hash((i % nearHeights.length) * 3.1 + row * 17.7) - 0.5) * Math.min(12, away * 0.3);
+    return [x, level + spike - fall + rough, z];
   }
 
   // Large facets running down from the ridge, towards the camera and into the valley behind
   function slopePoint(col, rows, row) {
     const z = rows[row], away = Math.abs(z);
-    const i = clamp(col * SLOPE_COLS, 0, nearSmooth.length - 1);
-    const y = nearSmooth[i];
+    const i = col * SLOPE_COLS, same = i % nearSmooth.length; // The last column matches the first
+    const y = nearSmooth[same];
     let floor = Infinity; // Lowest ground nearby
     for (let k = -SLOPE_COLS; k <= SLOPE_COLS; k++) {
-      const n = clamp(i + k, 0, nearSmooth.length - 1);
-      floor = Math.min(floor, nearHeights[n], nearSmooth[n]);
+      floor = Math.min(floor, ring(nearHeights, i + k), ring(nearSmooth, i + k));
     }
     if (away < 60) return [columnX(i), floor - away * 0.6 - 8, z];
-    const jitter = hash(col * 5.3 + z * 0.37) - 0.5;
-    const rough = (hash(col * 3.1 + z * 0.71) - 0.5) * Math.min(80, away * 0.4);
+    const jitter = hash(same / SLOPE_COLS * 5.3 + z * 0.37) - 0.5;
+    const rough = (hash(same / SLOPE_COLS * 3.1 + z * 0.71) - 0.5) * Math.min(80, away * 0.4);
     const slope = y - away * (z > 0 ? 0.8 : 0.9) + rough;
     // In front, never rise high enough to cover a pit in the ridge
     const limit = z > 0 && z < 250 ? floor - 8 : Infinity;
@@ -207,13 +223,13 @@ const Scene3D = (() => {
   }
 
   function updateSlopes() {
-    const cols = Math.ceil((nearSmooth.length - 1) / SLOPE_COLS);
+    const cols = nearSmooth.length / SLOPE_COLS;
     SLOPES.forEach((rows, side) => {
       let mesh = slopeMeshes[side];
       if (!mesh) {
         mesh = slopeMeshes[side] = makeMesh(cols * (rows.length - 1) * 18);
         mesh.castShadow = true;
-        scene.add(mesh);
+        addLand(mesh, 2000);
       }
       fillGrid(mesh, cols, rows.length - 1, (i, j) => slopePoint(i, rows, j), side === 0 ? 0.7 : 1); // Darker in front, so the ridge stands out
     });
@@ -239,18 +255,18 @@ const Scene3D = (() => {
     terrainDirty = false;
     const heights = sampleHeights();
     const smoothed = smoothHeights(heights);
-    const cols = heights.length - 1, rows = ROWS.length - 1;
+    const cols = heights.length, rows = ROWS.length - 1;
     const strip = rows * 18; // Floats in one column: two triangles of three points per row
     const rebuild = !nearMesh || repaint;
     repaint = false;
     if (!nearMesh) {
       nearMesh = makeMesh(cols * strip);
       nearMesh.castShadow = true;
-      scene.add(nearMesh);
+      addLand(nearMesh, 2000);
     }
     const changed = i => rebuild || heights[i] !== nearHeights[i] || smoothed[i] !== nearSmooth[i];
     const dirty = [];
-    for (let i = 0; i < cols; i++) if (changed(i) || changed(i + 1)) dirty.push(i);
+    for (let i = 0; i < cols; i++) if (changed(i) || changed((i + 1) % cols)) dirty.push(i);
     nearHeights = heights;
     nearSmooth = smoothed;
     if (!dirty.length) return;
@@ -277,27 +293,29 @@ const Scene3D = (() => {
   // Distant hills. Scenery only, so they never change
   function farHeight(x, z) {
     const back = smooth(150, 900, -z), far = smooth(900, 2600, -z);
-    const rolling = valueNoise(x * 0.0026 + 3, z * 0.003) * 260;
-    const peaks = Math.max(0, valueNoise(x * 0.0058, z * 0.006 + 30) - 0.52) * 680;
+    const along = longitude(x) / worldWidth;
+    const wide = Math.round(worldWidth * 0.0026), narrow = Math.round(worldWidth * 0.0058); // Hills per lap
+    const rolling = valueNoise(along * wide, z * 0.003, wide) * 260;
+    const peaks = Math.max(0, valueNoise(along * narrow, z * 0.006 + 30, narrow) - 0.52) * 680;
     return -40 + back * (rolling * (0.55 + far * 0.6) + peaks * (0.45 + far * 0.45));
   }
 
   function buildFarTerrain() {
-    const X = [], Z = [-90, -170, -260, -360, -470, -590, -720, -870, -1030, -1210, -1410, -1640, -1900, -2200, -2550, -2950];
-    for (let x = -3200; x <= worldWidth + 3200; x += 46) X.push(x);
+    const cols = Math.round(worldWidth / 46), Z = [-90, -170, -260, -360, -470, -590, -720, -870, -1030, -1210, -1410, -1640, -1900, -2200, -2550, -2950];
     const point = (i, j) => {
-      const x = X[i] + (hash(i * 3.1 + j * 17) - 0.5) * 30;
-      const z = Z[j] + (hash(i * 5.3 + j * 11) - 0.5) * 60;
+      const same = i % cols; // The last column matches the first
+      const x = i * worldWidth / cols + (hash(same * 3.1 + j * 17) - 0.5) * 30;
+      const z = Z[j] + (hash(same * 5.3 + j * 11) - 0.5) * 60;
       return [x, farHeight(x, z), z];
     };
-    const mesh = makeMesh((X.length - 1) * (Z.length - 1) * 18);
-    fillGrid(mesh, X.length - 1, Z.length - 1, point);
-    scene.add(mesh);
+    const mesh = makeMesh(cols * (Z.length - 1) * 18);
+    fillGrid(mesh, cols, Z.length - 1, point);
+    addLand(mesh, 3500);
   }
 
   // Ice crystals on the distant hills. None near the play plane, where they could be mistaken for spikes
   function buildCrystals() {
-    const count = 190;
+    const count = Math.round(worldWidth / 200) * 5;
     const geometry = new THREE.ConeGeometry(0.3, 1, 5);
     geometry.translate(0, 0.42, 0);
     const material = new THREE.MeshStandardMaterial({
@@ -307,7 +325,7 @@ const Scene3D = (() => {
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion();
     for (let i = 0; i < count; i++) {
       const cluster = Math.floor(i / 5);
-      const x = -900 + hash(cluster + 301) * (worldWidth + 1800) + (hash(i + 11) - 0.5) * 80;
+      const x = hash(cluster + 301) * worldWidth + (hash(i + 11) - 0.5) * 80;
       const z = -420 - hash(cluster + 81) * 1100 + (hash(i + 13) - 0.5) * 70;
       const size = 26 + hash(i + 17) * 60;
       turn.setFromEuler(new THREE.Euler((hash(i + 19) - 0.5) * 0.8, 0, (hash(i + 23) - 0.5) * 0.8));
@@ -315,7 +333,7 @@ const Scene3D = (() => {
       mesh.setMatrixAt(i, matrix);
     }
     mesh.frustumCulled = false;
-    scene.add(mesh);
+    addLand(mesh, 3500);
   }
 
   // --- Ship. Its nose points along +x, and its top along +y ---
@@ -400,13 +418,18 @@ const Scene3D = (() => {
     earthModel.visible = atEarth;
     if (!atEarth) return;
     const away = (LENS - EARTH_Z) / LENS; // Things this far off look this many times smaller
-    earthModel.position.set(worldWidth / 2, EYE_HEIGHT + 95 * away, EARTH_Z);
+    earthModel.position.set(wrapX(worldWidth / 2), EYE_HEIGHT + 95 * away, EARTH_Z);
     earthModel.scale.setScalar(EARTH_RADIUS * away);
     earthModel.rotation.set(0.35, gameFrame * 0.0012, 0.2);
   }
 
   // --- Neptune's moon ---
-  const moonSpot = () => ({ x: width * 0.78 - cameraOffset * 0.045 + 60, y: 175, r: 62 }); // On screen
+  // Where it is on screen. It drifts out of one side and back in at the other
+  function moonSpot() {
+    const margin = 210, span = width + margin * 2;
+    const x = width * 0.78 - cameraOffset * 0.045 + 60 + margin;
+    return { x: ((x % span) + span) % span - margin, y: 175, r: 62 };
+  }
   const moonColor = horizon => mixColor(horizon, [245, 240, 235], 0.55);
 
   function buildMoon() {
@@ -652,8 +675,7 @@ const Scene3D = (() => {
       light.layers.enable(SHIP_LAYER);
     }
 
-    buildFarTerrain();
-    buildCrystals();
+    buildLand();
     shipModel = buildShip();
     scene.add(shipModel);
     Stage3D.build(partMaterial, buildShip());
@@ -713,7 +735,7 @@ const Scene3D = (() => {
 
     if (!atEarth) { // Neptune's rings and its moon Triton
       ctx.save();
-      ctx.translate(viewWidth * 0.55 - scroll * 0.02, 1080);
+      ctx.translate(viewWidth * 0.55 - 30 * Math.sin(scroll / worldWidth * TWO_PI), 1080); // Sways once per lap
       [[3, 0.28], [9, 0.14], [4, 0.4], [16, 0.12]].forEach(([thickness, alpha], i) => {
         ctx.strokeStyle = css(mixColor(horizon, [255, 255, 255], 0.5), alpha);
         ctx.lineWidth = thickness;
@@ -755,8 +777,10 @@ const Scene3D = (() => {
 
     // Hills, with the ship's shadow and lights falling on them
     drawTerrain(shakeX = 0, shakeY = 0) {
+      if (landWidth !== worldWidth) buildLand();
       updateStains();
       if (terrainDirty) updateNearTerrain();
+      poseLand();
       matchCanvasSize();
       updateLights();
       poseShip();

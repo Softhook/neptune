@@ -129,7 +129,7 @@ class AlienPlant extends Entity {
 
 static isInCluster(pos) {
   for (let center of AlienPlant.clusterCenters) {
-    if (pos.dist(createVector(center.x, center.y)) < 200) {
+    if (worldDist(pos, center) < 200) {
       return true;
     }
   }
@@ -189,17 +189,14 @@ static isInCluster(pos) {
       }
 
       // Helper for wrapped horizontal distance
-      const horizDist = (ax, bx) => {
-        const d = Math.abs(ax - bx);
-        return Math.min(d, worldWidth - d);
-      };
+      const horizDist = (ax, bx) => Math.abs(wrapDx(ax - bx));
 
       // 1) Primary: tip within an expanded radius from the cluster center
       const R = (WindReed.CLUSTER_RADIUS || 100) * 3; // expanded to handle tip height
       const tipRadiusReeds = WindReed.reeds.filter(r => {
         if (anchoredTo.has(r.id)) return false;
         const tip = r.getTipPosition();
-        const dx = tip.x - clusterCenter.x;
+        const dx = wrapDx(tip.x - clusterCenter.x);
         const dy = tip.y - clusterCenter.y;
         return (dx*dx + dy*dy) < R * R;
       });
@@ -250,14 +247,10 @@ static isInCluster(pos) {
     }
     // Fallback ground spawn
     let pos = createVector(clusterCenter.x + random(-100, 100), 0);
-    // Wrap x coordinate to stay within world bounds
-    pos.x = ((pos.x % worldWidth) + worldWidth) % worldWidth;
     pos.y = getCachedSurfaceYAtX(pos.x) - size;
     let attempts = 0;
     while (attempts < 5 && pos.y < clusterCenter.y - size) {
       pos.x = clusterCenter.x + random(-100, 100);
-      // Wrap x coordinate to stay within world bounds
-      pos.x = ((pos.x % worldWidth) + worldWidth) % worldWidth;
       pos.y = getCachedSurfaceYAtX(pos.x) - size;
       attempts++;
     }
@@ -311,7 +304,7 @@ static isInCluster(pos) {
   static checkCollisionWithAstronaut(astronaut) {
     for (let plant of AlienPlant.plants) {
       // Use squared distance to avoid sqrt
-      const dx = plant.pos.x - astronaut.pos.x;
+      const dx = wrapDx(plant.pos.x - astronaut.pos.x);
       const dy = plant.pos.y - astronaut.pos.y;
       const minDist = plant.currentSize / 2 + astronaut.size / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -325,7 +318,7 @@ static isInCluster(pos) {
     for (let i = AlienPlant.plants.length - 1; i >= 0; i--) {
       let plant = AlienPlant.plants[i];
       // Use squared distance to avoid sqrt
-      const dx = plant.pos.x - bullet.pos.x;
+      const dx = wrapDx(plant.pos.x - bullet.pos.x);
       const dy = plant.pos.y - bullet.pos.y;
       const minDist = plant.currentSize / 2 + bullet.size / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -342,7 +335,7 @@ static isInCluster(pos) {
     for (let i = AlienPlant.plants.length - 1; i >= 0; i--) {
       let plant = AlienPlant.plants[i];
       // Use squared distance to avoid sqrt
-      const dx = plant.pos.x - bomb.pos.x;
+      const dx = wrapDx(plant.pos.x - bomb.pos.x);
       const dy = plant.pos.y - bomb.pos.y;
       const minDist = bomb.explosionRadius + plant.currentSize / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -463,8 +456,8 @@ class Nest extends Entity {
       this.currentBurstFrame--;
     }
 
-  let distToPlayer = dist(this.pos.x, this.pos.y, ship.pos.x, ship.pos.y);
-  let distToAstronaut = isWalking && !astronaut.isInShip ? dist(this.pos.x, this.pos.y, astronaut.pos.x, astronaut.pos.y) : Infinity;
+  let distToPlayer = worldDist(this.pos, ship.pos);
+  let distToAstronaut = isWalking && !astronaut.isInShip ? worldDist(this.pos, astronaut.pos) : Infinity;
 
   if (distToPlayer < 500 || distToAstronaut < 500) {
     this.shoot();
@@ -481,7 +474,7 @@ class Nest extends Entity {
     this.burstDefenseCooldown = this.burstDefenseMaxCooldown;
     this.currentBurstFrame = this.burstDefenseAnimationFrames;
 
-    let awayVector = p5.Vector.sub(ship.pos, this.pos).normalize().mult(this.burstDefenseForce);
+    let awayVector = vectorTo(this.pos, ship.pos).normalize().mult(this.burstDefenseForce);
     ship.vel.add(awayVector);
 
     soundManager.play('nestBurstDefense');
@@ -496,13 +489,13 @@ class Nest extends Entity {
 shoot() {
   if (this.shootCooldown <= 0) {
     let target;
-    if (isWalking && !astronaut.isInShip && dist(this.pos.x, this.pos.y, astronaut.pos.x, astronaut.pos.y) < 500) {
+    if (isWalking && !astronaut.isInShip && worldDist(this.pos, astronaut.pos) < 500) {
       target = astronaut;
     } else {
       target = ship;
     }
 
-    let bulletVel = p5.Vector.sub(target.pos, this.pos).normalize().mult(this.bulletVelocity);
+    let bulletVel = vectorTo(this.pos, target.pos).normalize().mult(this.bulletVelocity);
     Bullet.addBullet(this.pos.copy(), bulletVel, this.bulletSize, false);
     this.shootCooldown = random(90, this.maxShootCooldown);
   }
@@ -550,15 +543,15 @@ static createNests(count) {
 
       // Only check distance for the first nest
       if (i === 0 && attempts < maxAttempts) {
-        let distanceOk = abs(nestPos.x - playerX) >= minDistanceFromPlayer;
+        let distanceOk = abs(wrapDx(nestPos.x - playerX)) >= minDistanceFromPlayer;
         let otherNestsOk = Nest.nests.every(nest =>
-          dist(nestPos.x, nestPos.y, nest.pos.x, nest.pos.y) >= 200
+          worldDist(nestPos, nest.pos) >= 200
         );
         if (distanceOk && otherNestsOk) break;
       } else if (attempts >= maxAttempts || i > 0) {
         // For subsequent nests or if max attempts reached, use original logic
         if (Nest.nests.every(nest =>
-          dist(nestPos.x, nestPos.y, nest.pos.x, nest.pos.y) >= 200
+          worldDist(nestPos, nest.pos) >= 200
         )) break;
       }
     } while (attempts < maxAttempts);
@@ -572,7 +565,7 @@ static createNests(count) {
     if (typeof WindReed !== 'undefined' && WindReed.reeds.length) {
       const nearest = WindReed.reeds.reduce((best, r) => {
         const tip = r.getTipPosition();
-        const dx = tip.x - nestPos.x; const dy = tip.y - nestPos.y;
+        const dx = wrapDx(tip.x - nestPos.x); const dy = tip.y - nestPos.y;
         const d2 = dx*dx + dy*dy;
         return d2 < best.d2 ? { r, d2, tip } : best;
       }, { r: null, d2: Infinity, tip: null });
@@ -675,13 +668,13 @@ class AlienFortress extends Nest {
   shoot() {
     if (this.shootCooldown <= 0) {
       let target;
-      if (isWalking && !astronaut.isInShip && dist(this.pos.x, this.pos.y, astronaut.pos.x, astronaut.pos.y) < 700) {
+      if (isWalking && !astronaut.isInShip && worldDist(this.pos, astronaut.pos) < 700) {
         target = astronaut;
       } else {
         target = ship;
       }
 
-      let bulletVel = p5.Vector.sub(target.pos, this.pos).normalize().mult(this.bulletVelocity);
+      let bulletVel = vectorTo(this.pos, target.pos).normalize().mult(this.bulletVelocity);
       // Create larger, more damaging bullet
       let bullet = Bullet.addBullet(this.pos.copy(), bulletVel, this.bulletSize, false);
       this.shootCooldown = random(90, this.maxShootCooldown);
@@ -815,11 +808,11 @@ class Alien extends Entity {
     const targetPos = this.determineTargetPosition();
     if (!targetPos) return;
 
-    let direction = p5.Vector.sub(targetPos, this.pos).normalize();
+    let direction = vectorTo(this.pos, targetPos).normalize();
 
     if (this.attackMode) {
       // Use squared distance to avoid sqrt
-      const dx = targetPos.x - this.pos.x;
+      const dx = wrapDx(targetPos.x - this.pos.x);
       const dy = targetPos.y - this.pos.y;
       const distanceToTargetSq = dx * dx + dy * dy;
       const desiredDistance = random(150, 220);
@@ -837,7 +830,7 @@ class Alien extends Entity {
     } else if (this.defensiveMode) {
       // Defensive behavior: orbit around assigned nest
       // Use squared distance to avoid sqrt
-      const dx = targetPos.x - this.pos.x;
+      const dx = wrapDx(targetPos.x - this.pos.x);
       const dy = targetPos.y - this.pos.y;
       const distanceToNestSq = dx * dx + dy * dy;
       const speedFactor = 0.4 * this.speed * moveFactor;
@@ -917,7 +910,7 @@ class Alien extends Entity {
 
     for (const bullet of Bullet.activeObjects) {
       // Use squared distance to avoid sqrt (first check)
-      const dx = this.pos.x - bullet.pos.x;
+      const dx = wrapDx(this.pos.x - bullet.pos.x);
       const dy = this.pos.y - bullet.pos.y;
       const distSq = dx * dx + dy * dy;
 
@@ -926,7 +919,7 @@ class Alien extends Entity {
         const distance = Math.sqrt(distSq);
         const timeToImpact = distance / bullet.vel.mag();
         const futurePos = p5.Vector.add(bullet.pos, p5.Vector.mult(bullet.vel, timeToImpact));
-        this.vel.add(p5.Vector.sub(this.pos, futurePos).normalize().mult(3 * moveFactor)).limit(this.speed * 2 * moveFactor);
+        this.vel.add(vectorTo(futurePos, this.pos).normalize().mult(3 * moveFactor)).limit(this.speed * 2 * moveFactor);
         this.lastDodgeTime = currentTime;
         return true;
       }
@@ -958,7 +951,7 @@ class Alien extends Entity {
   shoot(target) {
     if (this.shootCooldown <= 0 && this.isAboveSurface() && target && target.pos) {
       const predictedPos = this.predictTargetPosition(target);
-      const bulletVel = p5.Vector.sub(predictedPos, this.pos).normalize().mult(5);
+      const bulletVel = vectorTo(this.pos, predictedPos).normalize().mult(5);
       Bullet.addBullet(this.pos.copy(), bulletVel, 5, false);
       soundManager.play('alienShooting');
       this.shootCooldown = random(60, 120);
@@ -970,7 +963,7 @@ class Alien extends Entity {
       return this.pos.copy();
     }
     // Use squared distance and only take sqrt when we need it
-    const dx = target.pos.x - this.pos.x;
+    const dx = wrapDx(target.pos.x - this.pos.x);
     const dy = target.pos.y - this.pos.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
     const timeToReach = distance / 5;
@@ -985,7 +978,7 @@ class Alien extends Entity {
     return Nest.nests.reduce((nearest, nest) => {
       if (nest && nest.pos) {
         // Use squared distance for comparison
-        const dx = this.pos.x - nest.pos.x;
+        const dx = wrapDx(this.pos.x - nest.pos.x);
         const dy = this.pos.y - nest.pos.y;
         const dSq = dx * dx + dy * dy;
         return dSq < nearest.distSq ? { nest, distSq: dSq } : nearest;
@@ -999,7 +992,7 @@ class Alien extends Entity {
       this.randomTarget = createVector(random(worldWidth), random(height / 4, 3 * height / 4));
     } else {
       // Use squared distance for comparison
-      const dx = this.pos.x - this.randomTarget.x;
+      const dx = wrapDx(this.pos.x - this.randomTarget.x);
       const dy = this.pos.y - this.randomTarget.y;
       if (dx * dx + dy * dy < 2500) { // 50 * 50 = 2500
         this.randomTarget = createVector(random(worldWidth), random(height / 4, 3 * height / 4));
@@ -1022,7 +1015,7 @@ class Alien extends Entity {
 
     if (!this.hasGrabbedPod && !pod.isPickedUp()) {
       // Use squared distance to avoid sqrt
-      const dx = this.pos.x - pod.pos.x;
+      const dx = wrapDx(this.pos.x - pod.pos.x);
       const dy = this.pos.y - pod.pos.y;
       const minDist = (this.size + pod.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -1043,7 +1036,7 @@ class Alien extends Entity {
       if (!nest || !nest.pos) continue;
 
       // Use squared distance to avoid sqrt
-      const dx = this.pos.x - nest.pos.x;
+      const dx = wrapDx(this.pos.x - nest.pos.x);
       const dy = this.pos.y - nest.pos.y;
       const minDist = (this.size + nest.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -1079,7 +1072,7 @@ class Alien extends Entity {
     const checkTarget = (target) => {
       if (target && target.pos) {
         // Use squared distance to avoid sqrt
-        const dx = this.pos.x - target.pos.x;
+        const dx = wrapDx(this.pos.x - target.pos.x);
         const dy = this.pos.y - target.pos.y;
         const distanceSq = dx * dx + dy * dy;
         if (distanceSq < shootingRangeSq && distanceSq < nearestDistanceSq) {
@@ -1164,7 +1157,7 @@ class Alien extends Entity {
         // Use squared distance to avoid expensive sqrt calls
         const underThreat = Nest.nests.some(n => {
           if (!n?.pos) return false;
-          const dx = n.pos.x - playerEntity.pos.x;
+          const dx = wrapDx(n.pos.x - playerEntity.pos.x);
           const dy = n.pos.y - playerEntity.pos.y;
           return (dx * dx + dy * dy) < THREAT_RADIUS_SQ;
         });
@@ -1275,7 +1268,7 @@ class Alien extends Entity {
     if (!pod || !pod.pos) return null;
 
     return Alien.aliens.reduce((closest, alien) => {
-      const distance = alien.pos.dist(pod.pos);
+      const distance = worldDist(alien.pos, pod.pos);
       return distance < closest.distance ? { alien, distance } : closest;
     }, { alien: null, distance: Infinity }).alien;
   }
@@ -1286,7 +1279,7 @@ class Alien extends Entity {
       let pos;
       do {
         pos = createVector(random(worldWidth), random(height / 2));
-      } while (ship && ship.pos && p5.Vector.dist(pos, ship.pos) < 400);
+      } while (ship && ship.pos && worldDist(pos, ship.pos) < 400);
 
       const vel = p5.Vector.random2D().mult(2 + (level - 1) * 0.5);
       Alien.aliens.push(new Alien(pos, vel, 30, 300, color));
@@ -1347,14 +1340,14 @@ update() {
 
   this.updateTarget();
   // Use squared distance for comparison to avoid sqrt
-  const dx = this.target.pos.x - this.pos.x;
+  const dx = wrapDx(this.target.pos.x - this.pos.x);
   const dy = this.target.pos.y - this.pos.y;
   const distSqToTarget = dx * dx + dy * dy;
   const circlingThresholdSq = (this.circlingRadius * 1.2) * (this.circlingRadius * 1.2);
 
   if (distSqToTarget > circlingThresholdSq) {
     this.state = 'chase';
-    let direction = p5.Vector.sub(this.target.pos, this.pos).normalize().mult(0.7 * moveFactor);
+    let direction = vectorTo(this.pos, this.target.pos).normalize().mult(0.7 * moveFactor);
     this.vel.add(direction).limit(this.maxSpeed * moveFactor);
   } else {
     this.state = 'circle';
@@ -1365,12 +1358,11 @@ update() {
       p5.Vector.fromAngle(this.circlingAngle).mult(this.circlingRadius)
     );
 
-    let direction = p5.Vector.sub(targetPos, this.pos).normalize().mult(0.7 * moveFactor);
+    let direction = vectorTo(this.pos, targetPos).normalize().mult(0.7 * moveFactor);
     this.vel.add(direction).limit(this.maxSpeed * 0.8 * moveFactor);
   }
 
     this.pos.add(this.vel);
-    this.pos.x = (this.pos.x + worldWidth) % worldWidth;
     this.pos.y = constrain(this.pos.y, 0, height);
     this.pulsePhase = (this.pulsePhase + this.pulseSpeed) % TWO_PI;
     this.checkShootingOpportunity();
@@ -1398,7 +1390,7 @@ updateTarget() {
   }
 
 checkShootingOpportunity() {
-  if (this.shootCooldown <= 0 && p5.Vector.dist(this.pos, this.target.pos) < this.shootingRange) {
+  if (this.shootCooldown <= 0 && worldDist(this.pos, this.target.pos) < this.shootingRange) {
     this.shoot(this.target);
   }
   this.updateShootCooldown();
@@ -1406,7 +1398,7 @@ checkShootingOpportunity() {
 
   shoot(target) {
     if (this.shootCooldown <= 0 && this.isAboveSurface()) {
-      let bulletVel = p5.Vector.sub(target.pos, this.pos).normalize().mult(5);
+      let bulletVel = vectorTo(this.pos, target.pos).normalize().mult(5);
       Bullet.addBullet(this.pos.copy(), bulletVel, 8, false);
       soundManager.play('alienShooting');
       this.shootCooldown = random(60, 120);
@@ -1482,15 +1474,15 @@ class Zapper extends Hunter {
     if (this.zapCooldown > 0) {
       this.zapCooldown--;
       // Run away from the ship
-      let awayFromShip = p5.Vector.sub(this.pos, ship.pos).normalize().mult(this.runAwaySpeed * moveFactor);
+      let awayFromShip = vectorTo(ship.pos, this.pos).normalize().mult(this.runAwaySpeed * moveFactor);
       this.vel = awayFromShip;
     } else {
       // Move towards the ship when not on cooldown
-      let direction = p5.Vector.sub(ship.pos, this.pos).normalize().mult(0.5 * moveFactor);
+      let direction = vectorTo(this.pos, ship.pos).normalize().mult(0.5 * moveFactor);
       this.vel.add(direction).limit(2 * moveFactor);
 
       // Check if close enough to zap - use squared distance
-      const dx = this.pos.x - ship.pos.x;
+      const dx = wrapDx(this.pos.x - ship.pos.x);
       const dy = this.pos.y - ship.pos.y;
       if (dx * dx + dy * dy < this.zapRadius * this.zapRadius) {
         this.zap();
@@ -1501,8 +1493,6 @@ class Zapper extends Hunter {
       this.zapExplosionTimer--;
     }
 
-    // Ensure the Zapper stays within the game world
-    this.pos.x = constrain(this.pos.x, 0, worldWidth);
     this.pos.y = constrain(this.pos.y, 0, height);
   }
 
@@ -1624,7 +1614,7 @@ class Destroyer extends Hunter {
 
     if (this.target) {
       let targetPos = this.getTargetPosition();
-      let direction = p5.Vector.sub(targetPos, this.pos);
+      let direction = vectorTo(this.pos, targetPos);
       let distance = direction.mag();
 
       if (distance > 50) { // Not yet over target
@@ -1677,7 +1667,7 @@ class Destroyer extends Hunter {
     }
 
     return possibleTargets.reduce((closest, current) => {
-      let d = p5.Vector.dist(this.pos, current.pos);
+      let d = worldDist(this.pos, current.pos);
       return d < closest.dist ? { target: current, dist: d } : closest;
     }, { target: null, dist: Infinity }).target;
   }
@@ -1715,7 +1705,7 @@ class Destroyer extends Hunter {
 
   shoot(target) {
     let targetCenter = this.getTargetCenter();
-    let bulletVel = p5.Vector.sub(targetCenter, this.pos).normalize().mult(5);
+    let bulletVel = vectorTo(this.pos, targetCenter).normalize().mult(5);
     Bullet.addBullet(this.pos.copy(), bulletVel, 5, false);
     soundManager.play('alienShooting');
     this.shootCooldown = random(60, 120); // Keeping original shooting rate
@@ -1838,11 +1828,6 @@ class AlienWorm {
       }
     }
 
-    // Change direction if at world bounds
-    if (this.segments[0].pos.x <= 0 || this.segments[0].pos.x >= worldWidth) {
-      this.direction *= -1;
-    }
-
     // Update segment angles
     for (let i = 0; i < this.segments.length; i++) {
       if (i === 0) {
@@ -1921,8 +1906,7 @@ class AlienWorm {
     for (let base of MoonBase.moonBases) {
       for (let segment of this.segments) {
         // base.pos.x is now at center, so check if within half width on each side
-        if (segment.pos.x > base.pos.x - base.width / 2 &&
-            segment.pos.x < base.pos.x + base.width / 2 &&
+        if (Math.abs(wrapDx(segment.pos.x - base.pos.x)) < base.width / 2 &&
             Math.abs(segment.pos.y - base.pos.y) < segment.size / 2) {
           base.health -= 1;
           break; // Only damage the base once per frame
@@ -1934,7 +1918,7 @@ class AlienWorm {
     if (ship.isLanded) {
         if (!isWalking && !astronaut.ridingWalker) {
       for (let segment of this.segments) {
-        if (Math.abs(segment.pos.x - ship.pos.x) < segment.size / 2) {
+        if (Math.abs(wrapDx(segment.pos.x - ship.pos.x)) < segment.size / 2) {
           energy -= 800;
           break; // Only damage the ship once per frame
         }
@@ -1945,7 +1929,7 @@ class AlienWorm {
 // Check collision with astronaut
 if (isWalking && !astronaut.ridingWalker) {
   for (let segment of this.segments) {
-    let dx = Math.abs(segment.pos.x - astronaut.pos.x);
+    let dx = Math.abs(wrapDx(segment.pos.x - astronaut.pos.x));
     let dy = Math.abs(segment.pos.y - astronaut.pos.y);
     let combinedRadius = (segment.size + astronaut.size) / 2;
 
@@ -1960,7 +1944,7 @@ if (isWalking && !astronaut.ridingWalker) {
     if (RescueMission.isActive) {
         for (let segment of this.segments) {
           if (RescueMission.strandedAstronaut) {
-          if (Math.abs(segment.pos.x - RescueMission.strandedAstronaut.pos.x) < segment.size / 2) {
+          if (Math.abs(wrapDx(segment.pos.x - RescueMission.strandedAstronaut.pos.x)) < segment.size / 2) {
             RescueMission.strandedAstronaut.takeDamage(50);
             break;
           }
@@ -1971,7 +1955,7 @@ if (isWalking && !astronaut.ridingWalker) {
     // Check collision with pod
     if (!pod.isPickedUp()) {
       for (let segment of this.segments) {
-        if (Math.abs(segment.pos.x - pod.pos.x) < segment.size / 2) {
+        if (Math.abs(wrapDx(segment.pos.x - pod.pos.x)) < segment.size / 2) {
           this.collectPod();
           break;
         }
@@ -1981,7 +1965,7 @@ if (isWalking && !astronaut.ridingWalker) {
     // Check collision with turrets
     for (let turret of turrets) {
       for (let segment of this.segments) {
-        if (segment.pos.dist(turret.pos) < segment.size / 2 + turret.size / 2) {
+        if (worldDist(segment.pos, turret.pos) < segment.size / 2 + turret.size / 2) {
           if (this.damageTimer <= 0) {
             turret.health -= 1;
             this.damageTimer = 30; // Set cooldown
@@ -2051,7 +2035,7 @@ if (isWalking && !astronaut.ridingWalker) {
       }
 
       // Determine initial direction towards the player
-      let initialDirection = wormPos.x < playerPos ? 1 : -1;
+      let initialDirection = wrapDx(playerPos - wormPos.x) > 0 ? 1 : -1;
 
       debug.log(`Spawning worm at (${wormPos.x.toFixed(0)}, ${wormPos.y.toFixed(0)}). Player at ${playerPos.toFixed(0)}. Initial direction: ${initialDirection}`);
 

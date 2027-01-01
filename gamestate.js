@@ -1428,7 +1428,8 @@ class WorldSerializer {
 
   static deserialize(world) {
     moonSurface = this.deserializeMoonSurface(world.moonSurface);
-    if (typeof clearTerrainCache === 'function') clearTerrainCache();
+    worldWidth = moonSurface[moonSurface.length - 1].x; // Older saves have a smaller world
+    joinSurfaceEnds(); // In older saves the ends don't meet
     backgroundStars = world.backgroundStars;
     wind = EntitySerializer.deserializeVector(world.wind);
     AlienPlant.clusterCenters = world.alienPlantClusters.map(center => ({

@@ -37,7 +37,7 @@ class AlienArtifactMission {
     let x, y;
     let attempts = 0;
     do {
-      x = random(100, worldWidth - 100);
+      x = random(worldWidth);
   y = getCachedSurfaceYAtX(x) - 25; // Slightly above the surface
       attempts++;
       if (attempts > 100) break; // Prevent infinite loop
@@ -68,7 +68,7 @@ class AlienArtifactMission {
 
       // Only player bullets can damage the artifact
       if (bullet.isPlayerBullet && bullet.active && this.artifact && !this.artifact.isDestroyed) {
-        const dx = bullet.pos.x - this.artifact.pos.x;
+        const dx = wrapDx(bullet.pos.x - this.artifact.pos.x);
         const dy = bullet.pos.y - this.artifact.pos.y;
         const distSq = dx * dx + dy * dy;
         const minDist = bullet.size / 2 + this.artifact.size;
@@ -297,7 +297,7 @@ class SupplyRunMission {
   }
 
   static generateRandomSupplyPosition() {
-    let x = random(100, worldWidth - 100); // Avoid spawning too close to edges
+    let x = random(worldWidth);
   let y = getCachedSurfaceYAtX(x) - 30; // Slightly above the surface
     return createVector(x, y);
   }
@@ -310,7 +310,7 @@ class SupplyRunMission {
       if (!supply.isCollected) {
         supply.update();
         // Check for collision with the ship (squared distance)
-        const dx = ship.pos.x - supply.pos.x;
+        const dx = wrapDx(ship.pos.x - supply.pos.x);
         const dy = ship.pos.y - supply.pos.y;
         const minDist = ship.size / 2 + supply.size / 2;
         if (dx * dx + dy * dy < minDist * minDist) {
@@ -336,7 +336,7 @@ class SupplyRunMission {
       this.deliveredSupplies >= this.requiredSupplies &&
       this.targetMoonBase
     ) {
-      const dx = ship.pos.x - this.targetMoonBase.pos.x;
+      const dx = wrapDx(ship.pos.x - this.targetMoonBase.pos.x);
       const dy = ship.pos.y - this.targetMoonBase.pos.y;
       const minDist = ship.size / 2 + this.targetMoonBase.size / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -635,7 +635,7 @@ class EarthDefenseMission {
       // Apply the fade effect
       fill(255, this.fadeAlpha);
       noStroke();
-      rect(0, 0, worldWidth, height);
+      rect(viewLeft - 50, 0, width + 100, height);
     }
   }
 }
@@ -820,13 +820,13 @@ class BuildBaseMission {
     const newBases = MoonBase.moonBases.filter(base => !this.missionStartBaseIds.includes(base.id));
     if (newBases.length < this.requiredBases) return false;
 
-    newBases.sort((a, b) => a.pos.x - b.pos.x);
+    newBases.sort((a, b) => longitude(a.pos.x) - longitude(b.pos.x));
     const idealSpacing = worldWidth / (this.requiredBases + 1);
     const tolerance = idealSpacing * 0.3; // 30% tolerance
 
     for (let i = 0; i < newBases.length; i++) {
       const idealPosition = idealSpacing * (i + 1);
-      const actualPosition = newBases[i].pos.x;
+      const actualPosition = longitude(newBases[i].pos.x);
       if (Math.abs(actualPosition - idealPosition) > tolerance) {
         return false;
       }
@@ -869,7 +869,7 @@ class BuildBaseMission {
     stroke(0, 255, 0, 100);
     strokeWeight(2);
     for (let i = 1; i <= this.requiredBases; i++) {
-      const x = idealSpacing * i;
+      const x = wrapX(idealSpacing * i);
       line(x, 0, x, height);
     }
     pop();
@@ -977,7 +977,7 @@ class ArtifactRecoveryMission {
   }
 
   static checkShipCollision(artifact) {
-    const dx = ship.pos.x - artifact.pos.x;
+    const dx = wrapDx(ship.pos.x - artifact.pos.x);
     const dy = ship.pos.y - artifact.pos.y;
     const minDist = ship.size / 2 + artifact.size / 2;
     return dx * dx + dy * dy < minDist * minDist;
@@ -985,7 +985,7 @@ class ArtifactRecoveryMission {
 
   static checkAstronautCollision(artifact) {
     if (!isWalking || astronaut.isInShip) return false;
-    const dx = astronaut.pos.x - artifact.pos.x;
+    const dx = wrapDx(astronaut.pos.x - artifact.pos.x);
     const dy = astronaut.pos.y - artifact.pos.y;
     const minDist = astronaut.size / 2 + artifact.size / 2;
     return dx * dx + dy * dy < minDist * minDist;
@@ -1067,26 +1067,8 @@ class RescueMission {
       playerPos = ship.pos.x;
     }
 
-    // Calculate the farthest point from the player
-    let crashPos = createVector(0, 0);
-    let maxDistance = 0;
-
-    for (let x = 0; x < worldWidth; x += 100) {  // Check every 100 pixels
-      let distance = Math.min(
-        Math.abs(x - playerPos),
-        worldWidth - Math.abs(x - playerPos)
-      );
-
-      if (distance > maxDistance) {
-        maxDistance = distance;
-        crashPos.x = x;
-      }
-    }
-
-    // Add some randomness to the exact crash location
-    crashPos.x += random(-50, 50);
-    crashPos.x = (crashPos.x + worldWidth) % worldWidth;  // Ensure it's within world bounds
-
+    // On the far side of the world, give or take
+    let crashPos = createVector(playerPos + worldWidth / 2 + random(-50, 50), 0);
   crashPos.y = getCachedSurfaceYAtX(crashPos.x) - 20;
     this.crashedShip = new RuinedShip(crashPos, 20);
     if (!RuinedShip.ruinedShips.includes(this.crashedShip)) {
@@ -1120,7 +1102,7 @@ class RescueMission {
 
     // Check if ship is close enough (squared distance)
     if (ship.isLanded) {
-      const dx1 = ship.pos.x - this.strandedAstronaut.pos.x;
+      const dx1 = wrapDx(ship.pos.x - this.strandedAstronaut.pos.x);
       const dy1 = ship.pos.y - this.strandedAstronaut.pos.y;
       const minDist1 = ship.size + this.strandedAstronaut.size;
       if (dx1 * dx1 + dy1 * dy1 < minDist1 * minDist1) {
@@ -1130,7 +1112,7 @@ class RescueMission {
 
     // Check if astronaut is close enough (squared distance)
     if (isWalking && !astronaut.isInShip) {
-      const dx2 = astronaut.pos.x - this.strandedAstronaut.pos.x;
+      const dx2 = wrapDx(astronaut.pos.x - this.strandedAstronaut.pos.x);
       const dy2 = astronaut.pos.y - this.strandedAstronaut.pos.y;
       const minDist2 = astronaut.size + this.strandedAstronaut.size;
       if (dx2 * dx2 + dy2 * dy2 < minDist2 * minDist2) {
@@ -1192,9 +1174,9 @@ class StrandedAstronaut extends Astronaut {
 
     let rescuer = this.findClosestRescuer();
     if (rescuer) {
-      let direction = p5.Vector.sub(rescuer.pos, this.pos).normalize();
+      let direction = vectorTo(this.pos, rescuer.pos).normalize();
       this.pos.add(direction.mult(this.moveSpeed));
-      const dx = this.pos.x - rescuer.pos.x;
+      const dx = wrapDx(this.pos.x - rescuer.pos.x);
       const dy = this.pos.y - rescuer.pos.y;
       const minDist = this.size + rescuer.size;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -1212,13 +1194,13 @@ class StrandedAstronaut extends Astronaut {
     let astronautDistSq = Infinity;
 
     if (ship.isLanded) {
-      const dx1 = this.pos.x - ship.pos.x;
+      const dx1 = wrapDx(this.pos.x - ship.pos.x);
       const dy1 = this.pos.y - ship.pos.y;
       shipDistSq = dx1 * dx1 + dy1 * dy1;
     }
 
     if (isWalking && !astronaut.isInShip) {
-      const dx2 = this.pos.x - astronaut.pos.x;
+      const dx2 = wrapDx(this.pos.x - astronaut.pos.x);
       const dy2 = this.pos.y - astronaut.pos.y;
       astronautDistSq = dx2 * dx2 + dy2 * dy2;
     }

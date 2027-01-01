@@ -8,7 +8,6 @@ class Entity {
 
   update() {
     this.pos.add(this.vel);
-    this.pos.x = (this.pos.x + worldWidth) % worldWidth;
   }
 
   draw() {
@@ -308,9 +307,7 @@ class MapLabel {
   }
 
   static _wrapDx(ax, bx) {
-    const dx = Math.abs(ax - bx);
-    if (typeof worldWidth !== 'number') return dx;
-    return Math.min(dx, worldWidth - dx);
+    return Math.abs(wrapDx(ax - bx));
   }
 
   // Helper to clamp label bounds within screen with edge padding
@@ -1070,7 +1067,6 @@ class Astronaut extends Entity {
     }
 
  super.update();
-    this.pos.x = (this.pos.x + worldWidth) % worldWidth; // Wrap around the world
 
     // Check for landing
   let surfaceY = getCachedSurfaceYAtX(this.pos.x);
@@ -1145,9 +1141,6 @@ class Astronaut extends Entity {
   }
 
   constrainToWorld() {
-    // Constrain horizontal position (wrapping is handled elsewhere)
-    this.pos.x = constrain(this.pos.x, 0, worldWidth);
-
     // Constrain vertical position and reset velocity when hitting boundaries
     if (this.pos.y < this.size / 2) {
       this.pos.y = this.size / 2;
@@ -1176,7 +1169,7 @@ class Astronaut extends Entity {
 
     for (let walker of WalkerRobot.walkers) {
       // Use squared distance to avoid sqrt
-      const dx = this.pos.x - walker.pos.x;
+      const dx = wrapDx(this.pos.x - walker.pos.x);
       const dy = this.pos.y - walker.pos.y;
       const distSq = dx * dx + dy * dy;
       if (distSq < minDistance * minDistance) {
@@ -1189,7 +1182,7 @@ class Astronaut extends Entity {
   }
 
   isCloseToWalker(walker) {
-    const dx = this.pos.x - walker.pos.x;
+    const dx = wrapDx(this.pos.x - walker.pos.x);
     const dy = this.pos.y - walker.pos.y;
     const distSq = dx * dx + dy * dy;
     const threshold = this.size + walker.size;
@@ -1322,7 +1315,7 @@ class Astronaut extends Entity {
 
   isNearPod() {
     if (!pod) return false;
-    return dist(this.pos.x, this.pos.y, pod.pos.x, pod.pos.y) < this.size / 2 + pod.size / 2;
+    return worldDist(this.pos, pod.pos) < this.size / 2 + pod.size / 2;
   }
 
   grabPod() {
@@ -1345,8 +1338,7 @@ class Astronaut extends Entity {
 
   isOverBase(base) {
     // base.pos.x is now at center, so check if within half width on each side
-    return this.pos.x > base.pos.x - base.width / 2 &&
-           this.pos.x < base.pos.x + base.width / 2 &&
+    return Math.abs(wrapDx(this.pos.x - base.pos.x)) < base.width / 2 &&
            Math.abs(this.pos.y - (base.pos.y - this.size / 2)) < 20;
   }
 
@@ -1386,7 +1378,7 @@ class Astronaut extends Entity {
   }
 
   isCloseToShip() {
-    return dist(this.pos.x, this.pos.y, ship.pos.x, ship.pos.y) < this.size + ship.size;
+    return worldDist(this.pos, ship.pos) < this.size + ship.size;
   }
 }
 
@@ -1480,7 +1472,6 @@ class Ship extends Entity {
   }
 
   constrainToWorld() {
-    this.pos.x = constrain(this.pos.x, 0, worldWidth);
     this.pos.y = constrain(this.pos.y, 20, height);
   }
 
@@ -1575,7 +1566,7 @@ class Ship extends Entity {
 
   isNearPod() {
     if (!pod) return false;
-    return dist(this.pos.x, this.pos.y, pod.pos.x, pod.pos.y) < this.size / 2 + pod.size / 2;
+    return worldDist(this.pos, pod.pos) < this.size / 2 + pod.size / 2;
   }
 
   grabPod() {
@@ -1620,7 +1611,7 @@ class Ship extends Entity {
   isOverBase() {
     for (const base of MoonBase.moonBases) {
       // base.pos.x is now at center, so check if within half width on each side
-      if (this.pos.x > base.pos.x - base.width / 2 && this.pos.x < base.pos.x + base.width / 2 && Math.abs(this.pos.y - (base.pos.y - this.size / 2)) < 5) {
+      if (Math.abs(wrapDx(this.pos.x - base.pos.x)) < base.width / 2 && Math.abs(this.pos.y - (base.pos.y - this.size / 2)) < 5) {
         return true;
       }
     }
@@ -1630,7 +1621,7 @@ class Ship extends Entity {
   findBaseUnder() {
     for (const base of MoonBase.moonBases) {
       // base.pos.x is now at center, so check if within half width on each side
-      if (this.pos.x > base.pos.x - base.width / 2 && this.pos.x < base.pos.x + base.width / 2) {
+      if (Math.abs(wrapDx(this.pos.x - base.pos.x)) < base.width / 2) {
         return base;
       }
     }
@@ -1660,7 +1651,7 @@ class Ship extends Entity {
     let shortestDistance = Infinity;
     for (const base of MoonBase.moonBases) {
       // base.pos.x is now at center, so no need to add width / 2
-      const distance = dist(this.pos.x, this.pos.y, base.pos.x, base.pos.y);
+      const distance = worldDist(this.pos, base.pos);
       if (distance < shortestDistance) {
         shortestDistance = distance;
         nearestBase = base;
@@ -1956,6 +1947,7 @@ class Bullet extends Entity {
   constructor(pos, vel, size, isPlayerBullet) {
     super(pos, vel, size);
     this.isPlayerBullet = isPlayerBullet;
+    this.travelled = 0;
     this.active = false;
   }
 
@@ -1988,6 +1980,7 @@ class Bullet extends Entity {
     this.vel.set(vel.x, vel.y);
     this.size = size;
     this.isPlayerBullet = isPlayerBullet;
+    this.travelled = 0;
     this.active = true;
   }
 
@@ -1996,8 +1989,9 @@ class Bullet extends Entity {
 
     this.pos.add(this.vel);
 
-    // Check world boundaries
-    if (this.pos.x < 0 || this.pos.x > worldWidth || this.pos.y < 0 || this.pos.y > height) {
+    // Bullets stop halfway round the world, or they could circle it for ever
+    this.travelled += Math.abs(this.vel.x);
+    if (this.travelled > worldWidth / 2 || this.pos.y < 0 || this.pos.y > height) {
       this.active = false;
       return;
     }
@@ -2016,13 +2010,7 @@ class Bullet extends Entity {
   }
 
   checkCollisionWithSurface() {
-    const thresholdSq = (this.size / 2) * (this.size / 2);
-    for (let i = 0; i < moonSurface.length - 1; i++) {
-      if (distToSegmentSq(this.pos, moonSurface[i], moonSurface[i + 1]) < thresholdSq) {
-        return true;
-      }
-    }
-    return false;
+    return touchesSurface(this.pos, this.size / 2);
   }
 
   checkCollisions() {
@@ -2060,7 +2048,7 @@ class Bullet extends Entity {
 
 checkCollisionWithEntities(entities) {
   for (let entity of entities) {
-    const dx = this.pos.x - entity.pos.x;
+    const dx = wrapDx(this.pos.x - entity.pos.x);
     const dy = this.pos.y - entity.pos.y;
     const minDist = (entity.size + this.size) / 2;
     const minDistSq = minDist * minDist;
@@ -2077,7 +2065,7 @@ checkCollisionWithEntities(entities) {
   checkCollisionWithBarrageBalloons() {
     for (let base of MoonBase.moonBases) {
       for (let balloon of base.balloons) {
-        const dx = this.pos.x - balloon.pos.x;
+        const dx = wrapDx(this.pos.x - balloon.pos.x);
         const dy = this.pos.y - balloon.pos.y;
         const minDist = (balloon.size + this.size) / 2;
         const minDistSq = minDist * minDist;
@@ -2094,7 +2082,7 @@ checkCollisionWithEntities(entities) {
   checkCollisionWithDrones() {
     // Check collision with player's active drone
     if (activeDrone && activeDrone.active) {
-      const dx = this.pos.x - activeDrone.pos.x;
+      const dx = wrapDx(this.pos.x - activeDrone.pos.x);
       const dy = this.pos.y - activeDrone.pos.y;
       const minDist = (activeDrone.size + this.size) / 2;
       const minDistSq = minDist * minDist;
@@ -2108,7 +2096,7 @@ checkCollisionWithEntities(entities) {
     // Check collision with base drones
     for (let base of MoonBase.moonBases) {
       if (base.drone && base.drone.active) {
-        const dx = this.pos.x - base.drone.pos.x;
+        const dx = wrapDx(this.pos.x - base.drone.pos.x);
         const dy = this.pos.y - base.drone.pos.y;
         const minDist = (base.drone.size + this.size) / 2;
         const minDistSq = minDist * minDist;
@@ -2125,7 +2113,7 @@ checkCollisionWithEntities(entities) {
   checkCollisionWithWorms() {
     for (let worm of AlienWorm.worms) {
       for (let segment of worm.segments) {
-        const dx = this.pos.x - segment.pos.x;
+        const dx = wrapDx(this.pos.x - segment.pos.x);
         const dy = this.pos.y - segment.pos.y;
         const minDist = (segment.size + this.size) / 2;
         const minDistSq = minDist * minDist;
@@ -2143,7 +2131,7 @@ checkCollisionWithEntities(entities) {
 
   checkCollisionWithQueen() {
     if (alienQueen) {
-      const dx = this.pos.x - alienQueen.pos.x;
+      const dx = wrapDx(this.pos.x - alienQueen.pos.x);
       const dy = this.pos.y - alienQueen.pos.y;
       const minDist = (alienQueen.size + this.size) / 2;
       const minDistSq = minDist * minDist;
@@ -2159,7 +2147,7 @@ checkCollisionWithEntities(entities) {
 
   checkCollisionWithKing() {
     if (alienKing) {
-      const dx = this.pos.x - alienKing.pos.x;
+      const dx = wrapDx(this.pos.x - alienKing.pos.x);
       const dy = this.pos.y - alienKing.pos.y;
       const minDist = (alienKing.size + this.size) / 2;
       const minDistSq = minDist * minDist;
@@ -2176,7 +2164,7 @@ checkCollisionWithEntities(entities) {
 checkCollisionWithNests() {
   for (let nest of Nest.nests) {
     const centerY = nest.pos.y + 10; // match draw translate offset
-    const dx = this.pos.x - nest.pos.x;
+    const dx = wrapDx(this.pos.x - nest.pos.x);
     const dy = this.pos.y - centerY;
     const minDist = (nest.size + this.size) / 2;
     const minDistSq = minDist * minDist;
@@ -2193,7 +2181,7 @@ checkCollisionWithNests() {
 checkCollisionWithFortresses() {
   for (let fortress of AlienFortress.fortresses) {
     const centerY = fortress.pos.y + 10; // match draw translate offset
-    const dx = this.pos.x - fortress.pos.x;
+    const dx = wrapDx(this.pos.x - fortress.pos.x);
     const dy = this.pos.y - centerY;
     const minDist = (fortress.size + this.size) / 2;
     const minDistSq = minDist * minDist;
@@ -2209,7 +2197,7 @@ checkCollisionWithFortresses() {
 
   checkCollisionWithShip() {
   if (!isWalking && !astronaut.ridingWalker) {
-    const dx = this.pos.x - ship.pos.x;
+    const dx = wrapDx(this.pos.x - ship.pos.x);
     const dy = this.pos.y - ship.pos.y;
     const minDist = (ship.size + this.size) / 2;
     const minDistSq = minDist * minDist;
@@ -2230,7 +2218,7 @@ checkCollisionWithFortresses() {
 checkCollisionWithWingmen() {
   for (let wingman of Wingman.wingmen) {
     if (wingman.isActive) {
-      const dx = this.pos.x - wingman.pos.x;
+      const dx = wrapDx(this.pos.x - wingman.pos.x);
       const dy = this.pos.y - wingman.pos.y;
       const minDist = (wingman.size + this.size) / 2;
       const minDistSq = minDist * minDist;
@@ -2246,7 +2234,7 @@ checkCollisionWithWingmen() {
 
   checkCollisionWithAstronaut() {
     if (isWalking && !astronaut.isInShip && !astronaut.ridingWalker) {
-      const dx = this.pos.x - astronaut.pos.x;
+      const dx = wrapDx(this.pos.x - astronaut.pos.x);
       const dy = this.pos.y - astronaut.pos.y;
       const minDist = (astronaut.size + this.size) / 2;
       const minDistSq = minDist * minDist;
@@ -2263,7 +2251,7 @@ checkCollisionWithWingmen() {
   checkCollisionWithMoonBases() {
     for (let base of MoonBase.moonBases) {
       // base.pos.x is now at center, so check if within half width on each side
-      if (this.pos.x > base.pos.x - base.width / 2 && this.pos.x < base.pos.x + base.width / 2 &&
+      if (Math.abs(wrapDx(this.pos.x - base.pos.x)) < base.width / 2 &&
           this.pos.y > base.pos.y && this.pos.y < base.pos.y + base.height) {
         base.health -= 10;
         return true;
@@ -2274,7 +2262,7 @@ checkCollisionWithWingmen() {
 
   checkCollisionWithTurrets() {
     for (let turret of turrets) {
-      const dx = this.pos.x - turret.pos.x;
+      const dx = wrapDx(this.pos.x - turret.pos.x);
       const dy = this.pos.y - turret.pos.y;
       const minDist = (turret.size + this.size) / 2;
       const minDistSq = minDist * minDist;
@@ -2289,7 +2277,7 @@ checkCollisionWithWingmen() {
 
   checkCollisionWithShields() {
     for (let shield of Shield.shields) {
-      const dx = this.pos.x - shield.pos.x;
+      const dx = wrapDx(this.pos.x - shield.pos.x);
       const dy = this.pos.y - shield.pos.y;
       const radiusSq = shield.radius * shield.radius;
 
@@ -2410,21 +2398,12 @@ class Bomb extends Entity {
   }
 
   checkCollision() {
-    const thresholdSq = (this.size / 2) * (this.size / 2);
-    for (let i = 0; i < moonSurface.length - 1; i++) {
-      let start = moonSurface[i];
-      let end = moonSurface[i + 1];
-
-      if (distToSegmentSq(this.pos, start, end) < thresholdSq) {
-        return true;
-      }
-    }
-    return false;
+    return touchesSurface(this.pos, this.size / 2);
   }
 
 checkAlienCollision() {
   for (let nest of Nest.nests) {
-    const dx = this.pos.x - nest.pos.x;
+    const dx = wrapDx(this.pos.x - nest.pos.x);
     const dy = this.pos.y - nest.pos.y;
     const minDist = (this.size + nest.size) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2434,7 +2413,7 @@ checkAlienCollision() {
 
   // Check collision with fortresses
   for (let fortress of AlienFortress.fortresses) {
-    const dx = this.pos.x - fortress.pos.x;
+    const dx = wrapDx(this.pos.x - fortress.pos.x);
     const dy = this.pos.y - fortress.pos.y;
     const minDist = (this.size + fortress.size) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2444,7 +2423,7 @@ checkAlienCollision() {
 
   // Check collision with plants (both ground and reed-anchored)
   for (let plant of AlienPlant.plants) {
-    const dx = this.pos.x - plant.pos.x;
+    const dx = wrapDx(this.pos.x - plant.pos.x);
     const dy = this.pos.y - plant.pos.y;
     const minDist = (this.size + (plant.currentSize || plant.size)) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2454,7 +2433,7 @@ checkAlienCollision() {
 
   // Check collision with regular aliens
   for (let alien of Alien.aliens) {
-    const dx = this.pos.x - alien.pos.x;
+    const dx = wrapDx(this.pos.x - alien.pos.x);
     const dy = this.pos.y - alien.pos.y;
     const minDist = (this.size + alien.size) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2464,7 +2443,7 @@ checkAlienCollision() {
 
   // Check collision with hunters
   for (let hunter of Hunter.hunters) {
-    const dx = this.pos.x - hunter.pos.x;
+    const dx = wrapDx(this.pos.x - hunter.pos.x);
     const dy = this.pos.y - hunter.pos.y;
     const minDist = (this.size + hunter.size) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2474,7 +2453,7 @@ checkAlienCollision() {
 
   // Check collision with zappers
   for (let zapper of Zapper.zappers) {
-    const dx = this.pos.x - zapper.pos.x;
+    const dx = wrapDx(this.pos.x - zapper.pos.x);
     const dy = this.pos.y - zapper.pos.y;
     const minDist = (this.size + zapper.size) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2484,7 +2463,7 @@ checkAlienCollision() {
 
   // Check collision with destroyers
   for (let destroyer of Destroyer.destroyers) {
-    const dx = this.pos.x - destroyer.pos.x;
+    const dx = wrapDx(this.pos.x - destroyer.pos.x);
     const dy = this.pos.y - destroyer.pos.y;
     const minDist = (this.size + destroyer.size) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2494,7 +2473,7 @@ checkAlienCollision() {
 
   // Check collision with Queen, adjusting for her size
   if (alienQueen) {
-    const dx = this.pos.x - alienQueen.pos.x;
+    const dx = wrapDx(this.pos.x - alienQueen.pos.x);
     const dy = this.pos.y - alienQueen.pos.y;
     const minDist = (this.size + alienQueen.size) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2503,7 +2482,7 @@ checkAlienCollision() {
   }
 
   if (alienKing) {
-    const dx = this.pos.x - alienKing.pos.x;
+    const dx = wrapDx(this.pos.x - alienKing.pos.x);
     const dy = this.pos.y - alienKing.pos.y;
     const minDist = (this.size + alienKing.size) / 2;
     if (dx * dx + dy * dy < minDist * minDist) {
@@ -2514,7 +2493,7 @@ checkAlienCollision() {
   // Check collision with worms
   for (let worm of AlienWorm.worms) {
     for (let segment of worm.segments) {
-      const dx = this.pos.x - segment.pos.x;
+      const dx = wrapDx(this.pos.x - segment.pos.x);
       const dy = this.pos.y - segment.pos.y;
       const minDist = (this.size + segment.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -2550,60 +2529,8 @@ checkAlienCollision() {
   }
 
 reshapeMoonSurface() {
-  let impactPoint = this.pos.x;
-  let craterLeft = max(0, impactPoint - this.craterWidth / 2);
-  let craterRight = min(worldWidth, impactPoint + this.craterWidth / 2);
-  const minHeight = height; // Minimum height for the surface
-
-  // Find the index range of affected surface points
-  let startIndex = moonSurface.findIndex(point => point.x >= craterLeft);
-  let endIndex = moonSurface.findIndex(point => point.x > craterRight);
-  if (endIndex === -1) endIndex = moonSurface.length;
-
-  // Create new surface points for the crater
-  let newSurfacePoints = [];
-  for (let i = startIndex; i < endIndex; i++) {
-    let point = moonSurface[i];
-    let distanceFromImpact = abs(point.x - impactPoint);
-    let depthFactor = 1 - (distanceFromImpact / (this.craterWidth / 2));
-    depthFactor = max(0, depthFactor); // Ensure non-negative
-    let craterDepthAtPoint = this.craterDepth * depthFactor;
-
-    // Apply a smooth curve to the crater shape
-    craterDepthAtPoint *= sin((distanceFromImpact / (this.craterWidth / 2)) * PI);
-
-    // Ensure the new point is not below minHeight
-    point.y = min(point.y + craterDepthAtPoint, minHeight);
-    newSurfacePoints.push(point);
-  }
-
-  // Replace the affected portion of moonSurface with new points
-  moonSurface.splice(startIndex, endIndex - startIndex, ...newSurfacePoints);
-
-  // Ensure the crater edges blend smoothly with existing terrain
-  this.smoothCraterEdges(startIndex, newSurfacePoints.length);
-  // Terrain changed by explosion; clear cached heights
-  if (typeof clearTerrainCache === 'function') clearTerrainCache();
+  digCrater(this.pos.x, this.craterWidth, this.craterDepth, 3);
 }
-
-  smoothCraterEdges(startIndex, newPointsCount) {
-    let smoothingRange = 3; // Number of points to smooth on each side
-
-    for (let i = 0; i < smoothingRange; i++) {
-      let leftIndex = startIndex - smoothingRange + i;
-      let rightIndex = startIndex + newPointsCount + i;
-
-      if (leftIndex >= 0 && leftIndex < moonSurface.length - 1) {
-        let weight = i / smoothingRange;
-        moonSurface[leftIndex].y = lerp(moonSurface[leftIndex].y, moonSurface[leftIndex + 1].y, weight);
-      }
-
-      if (rightIndex >= 0 && rightIndex < moonSurface.length - 1) {
-        let weight = 1 - (i / smoothingRange);
-        moonSurface[rightIndex].y = lerp(moonSurface[rightIndex].y, moonSurface[rightIndex - 1].y, weight);
-      }
-    }
-  }
 
   adjustGameObjectPositions() {
     this.adjustMoonBases();
@@ -2672,19 +2599,13 @@ adjustAlienPlants() {
 }
 
   getNewSurfaceY(x) {
-    for (let i = 0; i < moonSurface.length - 1; i++) {
-      if (x >= moonSurface[i].x && x < moonSurface[i + 1].x) {
-        let t = (x - moonSurface[i].x) / (moonSurface[i + 1].x - moonSurface[i].x);
-        return lerp(moonSurface[i].y, moonSurface[i + 1].y, t);
-      }
-    }
-    return height; // Default to bottom of screen if not found
+    return getSurfaceYAtX(x);
   }
 
   damageAliens() {
     for (let i = Alien.aliens.length - 1; i >= 0; i--) {
       let alien = Alien.aliens[i];
-      let d = dist(this.pos.x, this.pos.y, alien.pos.x, alien.pos.y);
+      let d = worldDist(this.pos, alien.pos);
       let adjustedRadius = this.explosionRadius + alien.size / 2; // Include alien size
       if (d < adjustedRadius) {
         alien.health -= this.bombDamage;
@@ -2695,7 +2616,7 @@ adjustAlienPlants() {
   damageNests() {
     for (let i = Nest.nests.length - 1; i >= 0; i--) {
       let nest = Nest.nests[i];
-      let d = dist(this.pos.x, this.pos.y, nest.pos.x, nest.pos.y);
+      let d = worldDist(this.pos, nest.pos);
       let adjustedRadius = this.explosionRadius + nest.size / 2; // Include nest size
       if (d < adjustedRadius) {
         nest.health -= this.bombDamage;
@@ -2706,7 +2627,7 @@ adjustAlienPlants() {
   damageFortresses() {
     for (let i = AlienFortress.fortresses.length - 1; i >= 0; i--) {
       let fortress = AlienFortress.fortresses[i];
-      let d = dist(this.pos.x, this.pos.y, fortress.pos.x, fortress.pos.y);
+      let d = worldDist(this.pos, fortress.pos);
       let adjustedRadius = this.explosionRadius + fortress.size / 2; // Include fortress size
       if (d < adjustedRadius) {
         fortress.health -= this.bombDamage;
@@ -2717,7 +2638,7 @@ adjustAlienPlants() {
   damageDestroyers() {
     for (let i = Destroyer.destroyers.length - 1; i >= 0; i--) {
       let destroyer = Destroyer.destroyers[i];
-      let d = dist(this.pos.x, this.pos.y, destroyer.pos.x, destroyer.pos.y);
+      let d = worldDist(this.pos, destroyer.pos);
       let adjustedRadius = this.explosionRadius + destroyer.size / 2; // Include destroyer size
       if (d < adjustedRadius) {
         destroyer.health -= this.bombDamage;
@@ -2728,7 +2649,7 @@ adjustAlienPlants() {
   damageHunters() {
     for (let i = Hunter.hunters.length - 1; i >= 0; i--) {
       let hunter = Hunter.hunters[i];
-      let d = dist(this.pos.x, this.pos.y, hunter.pos.x, hunter.pos.y);
+      let d = worldDist(this.pos, hunter.pos);
       let adjustedRadius = this.explosionRadius + hunter.size / 2; // Include hunter size
       if (d < adjustedRadius) {
         hunter.health -= this.bombDamage;
@@ -2738,7 +2659,7 @@ adjustAlienPlants() {
 
 damageQueen() {
   if (alienQueen) {
-    let d = dist(this.pos.x, this.pos.y, alienQueen.pos.x, alienQueen.pos.y);
+    let d = worldDist(this.pos, alienQueen.pos);
     let adjustedRadius = this.explosionRadius + alienQueen.size / 2; // Include AlienQueen's size
     if (d < adjustedRadius) {
       alienQueen.takeDamage(this.bombDamage);
@@ -2747,7 +2668,7 @@ damageQueen() {
 }
   damageKing() {
   if (alienKing) {
-    let d = dist(this.pos.x, this.pos.y, alienKing.pos.x, alienKing.pos.y);
+    let d = worldDist(this.pos, alienKing.pos);
     let adjustedRadius = this.explosionRadius + alienKing.size / 2; // Include alienKing's size
     if (d < adjustedRadius) {
       alienKing.takeDamage(this.bombDamage);
@@ -2759,7 +2680,7 @@ damageQueen() {
     for (let worm of AlienWorm.worms) {
       let damaged = false;
       for (let segment of worm.segments) {
-        if (dist(this.pos.x, this.pos.y, segment.pos.x, segment.pos.y) < this.explosionRadius) {
+        if (worldDist(this.pos, segment.pos) < this.explosionRadius) {
           damaged = true;
           break;
         }
@@ -2833,7 +2754,7 @@ class Turret extends Entity {
       // Ensure the target has a valid position
       let targetPos = this.getTargetPosition(closestTarget);
       if (targetPos) {
-        this.angle = p5.Vector.sub(targetPos, this.pos).heading();
+        this.angle = vectorTo(this.pos, targetPos).heading();
         if (this.shootCooldown <= 0) {
           this.shoot(closestTarget);
         }
@@ -2875,7 +2796,7 @@ activateBurstDefense() {
 
   // Apply freeze effect to all aliens within range
   for (let alien of allAliens) {
-    let d = dist(this.pos.x, this.pos.y, alien.pos.x, alien.pos.y);
+    let d = worldDist(this.pos, alien.pos);
     if (d < this.burstDefenseRadius) {
       alien.freeze(this.freezeDuration);
     }
@@ -2885,7 +2806,7 @@ activateBurstDefense() {
   for (let worm of AlienWorm.worms) {
     if (worm && worm.segments && worm.segments.length > 0) {
       let head = worm.segments[0]; // Head segment
-      let d = dist(this.pos.x, this.pos.y, head.pos.x, head.pos.y);
+      let d = worldDist(this.pos, head.pos);
       if (d < this.burstDefenseRadius) {
         worm.freeze(this.freezeDuration);
       }
@@ -2901,7 +2822,7 @@ activateBurstDefense() {
 
     const checkEntity = (entity) => {
       if (entity && entity.pos) {
-        let d = dist(this.pos.x, this.pos.y, entity.pos.x, entity.pos.y);
+        let d = worldDist(this.pos, entity.pos);
         if (d < closestDist && d < this.range) {
           closestTarget = entity;
           closestDist = d;
@@ -2953,7 +2874,7 @@ getTargetPosition(target) {
     let targetPos = this.getTargetPosition(target);
     if (!targetPos) return;
 
-    let bulletVel = p5.Vector.sub(targetPos, this.pos).normalize().mult(6);
+    let bulletVel = vectorTo(this.pos, targetPos).normalize().mult(6);
 
     // Add randomness to bullet direction
     let randomAngle = random(-PI * this.accuracy, PI * this.accuracy);
@@ -3457,32 +3378,17 @@ class Missile extends Entity {
   }
 
   isBelowMoonSurface() {
-    // Assuming moonSurface is an array of points defining the moon's surface
-    for (let i = 0; i < moonSurface.length - 1; i++) {
-      let p1 = moonSurface[i];
-      let p2 = moonSurface[i + 1];
-      if (this.pos.x >= p1.x && this.pos.x <= p2.x) {
-        let surfaceY = map(this.pos.x, p1.x, p2.x, p1.y, p2.y);
-        if (this.pos.y > surfaceY) {
-          return true;
-        }
-      }
-    }
-    return false;
+    return this.pos.y > getSurfaceYAtX(this.pos.x);
   }
 
   checkCollision() {
     // Check collision with moon surface
-    for (let i = 0; i < moonSurface.length - 1; i++) {
-      if (distToSegment(this.pos, moonSurface[i], moonSurface[i + 1]) < this.size / 2) {
-        return true;
-      }
-    }
+    if (touchesSurface(this.pos, this.size / 2)) return true;
     // Check collision with aliens, nests, etc. - use squared distance
     let targets = [...(alienKing ? [alienKing] : []),...(alienQueen ? [alienQueen] : []), ...Alien.aliens, ...Nest.nests, ...AlienFortress.fortresses, ...Hunter.hunters, ...Destroyer.destroyers, ...Zapper.zappers];
     const halfSizePlusThreshold = this.size / 2;
     for (let target of targets) {
-      const dx = this.pos.x - target.pos.x;
+      const dx = wrapDx(this.pos.x - target.pos.x);
       const dy = this.pos.y - target.pos.y;
       const minDist = halfSizePlusThreshold + target.size / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -3491,7 +3397,7 @@ class Missile extends Entity {
     }
     // Check collision with plants (use currentSize for precision)
     for (let plant of AlienPlant.plants) {
-      const dx = this.pos.x - plant.pos.x;
+      const dx = wrapDx(this.pos.x - plant.pos.x);
       const dy = this.pos.y - plant.pos.y;
       const minDist = halfSizePlusThreshold + (plant.currentSize || plant.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -3517,7 +3423,7 @@ damageNearbyEntities() {
 
   for (let target of targets) {
     // Use squared distance to avoid sqrt until needed for damage calculation
-    const dx = this.pos.x - target.pos.x;
+    const dx = wrapDx(this.pos.x - target.pos.x);
     const dy = this.pos.y - target.pos.y;
     const distSq = dx * dx + dy * dy;
     const adjustedRadius = this.explosionRadius + target.size / 2;
@@ -3542,7 +3448,7 @@ damageNearbyEntities() {
   // Damage AlienWorms
   for (let worm of AlienWorm.worms) {
     if (worm && worm.segments && worm.segments.length > 0) {
-      const dx = this.pos.x - worm.segments[0].pos.x;
+      const dx = wrapDx(this.pos.x - worm.segments[0].pos.x);
       const dy = this.pos.y - worm.segments[0].pos.y;
       const explosionRadiusSq = this.explosionRadius * this.explosionRadius;
       if (dx * dx + dy * dy < explosionRadiusSq) {
@@ -3575,9 +3481,6 @@ damageNearbyEntities() {
     if (activeMissile) {
       if (activeMissile.active) {
         activeMissile.update();
-        if (cameraFollowsMissile) {
-          cameraOffset = constrain(activeMissile.pos.x - width / 2, 0, worldWidth - width);
-        }
       } else {
         activeMissile = null;
         cameraFollowsMissile = false;
@@ -3613,11 +3516,6 @@ class Drone extends Entity {
     this.applyWind();
     this.handleInput();
     super.update();
-
-    // Handle camera follow
-    if (cameraFollowsDrone) {
-      cameraOffset = constrain(this.pos.x - width / 2, 0, worldWidth - width);
-    }
 
     // Handle bomb timer
     this.bombTimer = max(0, this.bombTimer - 1);
@@ -3665,16 +3563,11 @@ applyWind() {
 
   checkCollision() {
     // Check for collision with moon surface or enemies
-    const thresholdSq = (this.size / 2) * (this.size / 2);
-    for (let i = 0; i < moonSurface.length - 1; i++) {
-      let start = moonSurface[i];
-      let end = moonSurface[i + 1];
-      if (distToSegmentSq(this.pos, start, end) < thresholdSq) return true;
-    }
+    if (touchesSurface(this.pos, this.size / 2)) return true;
 
     let entities = [...Nest.nests, ...AlienFortress.fortresses, ...Alien.aliens, ...Hunter.hunters, ...Zapper.zappers, ...Destroyer.destroyers];
     for (let entity of entities) {
-      const dx = this.pos.x - entity.pos.x;
+      const dx = wrapDx(this.pos.x - entity.pos.x);
       const dy = this.pos.y - entity.pos.y;
       const minDist = (this.size + entity.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -3740,7 +3633,7 @@ applyWind() {
 
     // Apply freeze effect to all aliens within range
     for (let alien of allAliens) {
-      let d = dist(this.pos.x, this.pos.y, alien.pos.x, alien.pos.y);
+      let d = worldDist(this.pos, alien.pos);
       if (d < this.burstDefenseRadius) {
         alien.freeze(this.freezeDuration);
       }
@@ -3750,7 +3643,7 @@ applyWind() {
     for (let worm of AlienWorm.worms) {
       if (worm && worm.segments && worm.segments.length > 0) {
         let head = worm.segments[0]; // Head segment
-        let d = dist(this.pos.x, this.pos.y, head.pos.x, head.pos.y);
+        let d = worldDist(this.pos, head.pos);
         if (d < this.burstDefenseRadius) {
           worm.freeze(this.freezeDuration);
         }
@@ -3772,7 +3665,7 @@ applyWind() {
       if (!entity || !entity.pos) {
         return false;
       }
-      return dist(this.pos.x, this.pos.y, entity.pos.x, entity.pos.y) < radius;
+      return worldDist(this.pos, entity.pos) < radius;
     };
 
     if (
@@ -3849,7 +3742,6 @@ class BaseDrone extends Drone {
 
     // Update position (Entity.update() without Drone input handling)
     this.pos.add(this.vel);
-    this.pos.x = (this.pos.x + worldWidth) % worldWidth;
 
     // Handle bomb timer
     this.bombTimer = max(0, this.bombTimer - 1);
@@ -3897,7 +3789,7 @@ class BaseDrone extends Drone {
 
     const checkEntity = (entity) => {
       if (entity && entity.pos) {
-        let d = dist(this.pos.x, this.pos.y, entity.pos.x, entity.pos.y);
+        let d = worldDist(this.pos, entity.pos);
         if (d < closestDist && d < this.targetAcquisitionRange) {
           closestTarget = entity;
           closestDist = d;
@@ -3923,7 +3815,7 @@ class BaseDrone extends Drone {
     // Hover above target
     targetPos.y -= 50;
 
-    let direction = p5.Vector.sub(targetPos, this.pos);
+    let direction = vectorTo(this.pos, targetPos);
     direction.limit(this.speed);
     this.vel.add(direction).limit(this.speed);
   }
@@ -3931,7 +3823,7 @@ class BaseDrone extends Drone {
   isAboveTarget() {
     if (!this.currentTarget || !this.currentTarget.pos) return false;
 
-    let horizontalDist = abs(this.pos.x - this.currentTarget.pos.x);
+    let horizontalDist = abs(wrapDx(this.pos.x - this.currentTarget.pos.x));
     let verticalDist = this.currentTarget.pos.y - this.pos.y;
 
     return horizontalDist < 30 && verticalDist > 0 && verticalDist < 200;
@@ -3951,7 +3843,7 @@ class BaseDrone extends Drone {
       baseCenter.y + sin(this.patrolAngle) * (this.patrolRadius * 0.3)
     );
 
-    let direction = p5.Vector.sub(targetPatrolPos, this.pos);
+    let direction = vectorTo(this.pos, targetPatrolPos);
     direction.limit(this.speed * 0.5);
     this.vel.add(direction).limit(this.speed * 0.5);
   }
@@ -3964,13 +3856,13 @@ class BaseDrone extends Drone {
     );
 
     // Use squared distance to avoid sqrt
-    const dx = this.pos.x - baseCenter.x;
+    const dx = wrapDx(this.pos.x - baseCenter.x);
     const dy = this.pos.y - baseCenter.y;
     const distFromBaseSq = dx * dx + dy * dy;
     const patrolRadiusSq = this.patrolRadius * this.patrolRadius;
 
     if (distFromBaseSq > patrolRadiusSq) {
-      let direction = p5.Vector.sub(baseCenter, this.pos);
+      let direction = vectorTo(this.pos, baseCenter);
       direction.setMag(this.speed);
       this.vel = direction;
     }
@@ -4052,8 +3944,6 @@ class BarrageBalloon extends Bomb {
       this.pos = p5.Vector.sub(anchorPos, toAnchor);
     }
 
-    // Keep within world bounds
-    this.pos.x = constrain(this.pos.x, 0, worldWidth);
     this.pos.y = constrain(this.pos.y, 0, height);
 
     return this.checkAlienCollision();
@@ -4088,7 +3978,7 @@ checkAlienCollision() {
     for (let i = alienGroup.length - 1; i >= 0; i--) {
       let alien = alienGroup[i];
       // Use squared distance to avoid sqrt
-      const dx = this.pos.x - alien.pos.x;
+      const dx = wrapDx(this.pos.x - alien.pos.x);
       const dy = this.pos.y - alien.pos.y;
       const minDist = (this.size + alien.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -4109,7 +3999,7 @@ checkAlienCollision() {
     let worm = AlienWorm.worms[i];
     for (let segment of worm.segments) {
       // Use squared distance to avoid sqrt
-      const dx = this.pos.x - segment.pos.x;
+      const dx = wrapDx(this.pos.x - segment.pos.x);
       const dy = this.pos.y - segment.pos.y;
       const minDist = (this.size + segment.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -4742,12 +4632,12 @@ handleInput() {}
     } else {
       const nearestEnemy = this.findNearestEnemy();
       // Use squared distance for comparisons to avoid sqrt
-      const dx = this.pos.x - playerPos.x;
+      const dx = wrapDx(this.pos.x - playerPos.x);
       const dy = this.pos.y - playerPos.y;
       const distSqToPlayer = dx * dx + dy * dy;
 
       if (nearestEnemy) {
-        const dxEnemy = this.pos.x - nearestEnemy.pos.x;
+        const dxEnemy = wrapDx(this.pos.x - nearestEnemy.pos.x);
         const dyEnemy = this.pos.y - nearestEnemy.pos.y;
         const distSqToEnemy = dxEnemy * dxEnemy + dyEnemy * dyEnemy;
         const attackRangeSq = this.attackRange * this.attackRange;
@@ -4779,7 +4669,7 @@ handleInput() {}
     }
 
   if (this.currentTarget) {
-    let angleToTarget = p5.Vector.sub(this.currentTarget.pos, this.pos).heading();
+    let angleToTarget = vectorTo(this.pos, this.currentTarget.pos).heading();
     let angleDifference = angleToTarget - this.angle;
     angleDifference = (angleDifference + PI) % TWO_PI - PI; // Normalize to -PI to PI
     this.angle += angleDifference * 0.1; // Gradually turn towards target
@@ -4791,7 +4681,7 @@ handleInput() {}
   updateTargeting() {
     this.currentTarget = this.findNearestEnemy();
     if (this.currentTarget) {
-      let targetDirection = p5.Vector.sub(this.currentTarget.pos, this.pos);
+      let targetDirection = vectorTo(this.pos, this.currentTarget.pos);
       this.targetAngle = targetDirection.heading();
     } else {
       this.targetAngle = this.state === 'hover' ? this.angle : this.vel.heading();
@@ -4850,7 +4740,7 @@ applyBehaviors() {
   }
 
   hover(target) {
-    let desired = p5.Vector.sub(target, this.pos);
+    let desired = vectorTo(this.pos, target);
     let d = desired.mag();
 
     if (d < this.arrivalThreshold) {
@@ -4865,7 +4755,7 @@ applyBehaviors() {
   }
 
   seek(target) {
-    let desired = p5.Vector.sub(target, this.pos);
+    let desired = vectorTo(this.pos, target);
     let d = desired.mag();
 
     if (d < this.arrivalThreshold) {
@@ -4890,13 +4780,13 @@ applyBehaviors() {
 
     for (let other of [...Alien.aliens, ...Hunter.hunters, ...Zapper.zappers, ...Destroyer.destroyers]) {
       // Use squared distance for performance (avoids expensive sqrt)
-      let dx = this.pos.x - other.pos.x;
+      let dx = wrapDx(this.pos.x - other.pos.x);
       let dy = this.pos.y - other.pos.y;
       let distSq = dx * dx + dy * dy;
 
       if (distSq > 0 && distSq < separationSq) {
         let d = Math.sqrt(distSq); // Only calculate sqrt when needed
-        let diff = p5.Vector.sub(this.pos, other.pos);
+        let diff = vectorTo(other.pos, this.pos);
         diff.normalize();
         diff.div(d);
         sum.add(diff);
@@ -4943,12 +4833,12 @@ canShootTarget() {
   }
 
   // Use squared distance to avoid sqrt
-  const dx = this.currentTarget.pos.x - this.pos.x;
+  const dx = wrapDx(this.currentTarget.pos.x - this.pos.x);
   const dy = this.currentTarget.pos.y - this.pos.y;
   const distanceToTargetSq = dx * dx + dy * dy;
   const attackRangeSq = this.attackRange * this.attackRange;
 
-  let angleToTarget = p5.Vector.sub(this.currentTarget.pos, this.pos).heading();
+  let angleToTarget = vectorTo(this.pos, this.currentTarget.pos).heading();
   let angleDifference = (angleToTarget - this.angle + TWO_PI) % TWO_PI;
   if (angleDifference > PI) angleDifference = TWO_PI - angleDifference;
 
@@ -4970,7 +4860,7 @@ canShootTarget() {
       targetPos.x += random(-20, 20);
       targetPos.y += random(-20, 20);
 
-      let bulletVel = p5.Vector.sub(targetPos, bulletSpawnPos).normalize().mult(this.bulletSpeed);
+      let bulletVel = vectorTo(bulletSpawnPos, targetPos).normalize().mult(this.bulletSpeed);
       Bullet.addBullet(bulletSpawnPos, bulletVel, 5, true);
     }
   }
@@ -4995,7 +4885,7 @@ canShootTarget() {
   checkCollisions() {
     for (let alien of Alien.aliens) {
       // Use squared distance to avoid sqrt
-      const dx = this.pos.x - alien.pos.x;
+      const dx = wrapDx(this.pos.x - alien.pos.x);
       const dy = this.pos.y - alien.pos.y;
       const minDist = (this.size + alien.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
@@ -5098,7 +4988,7 @@ canShootTarget() {
 
     for (let enemy of enemies) {
       // Use squared distance to avoid sqrt
-      const dx = this.pos.x - enemy.pos.x;
+      const dx = wrapDx(this.pos.x - enemy.pos.x);
       const dy = this.pos.y - enemy.pos.y;
       const distSq = dx * dx + dy * dy;
       if (distSq < minDistSq && distSq < attackRangeSq) {
@@ -5119,7 +5009,7 @@ canShootTarget() {
     for (let target of targets) {
       let targetPos = target instanceof AlienWorm ? target.segments[1].pos : target.pos;
       // Use squared distance to avoid sqrt
-      const dx = this.pos.x - targetPos.x;
+      const dx = wrapDx(this.pos.x - targetPos.x);
       const dy = this.pos.y - targetPos.y;
       const distSq = dx * dx + dy * dy;
       if (distSq < minDistSq && distSq < attackRangeSq) {
@@ -5325,7 +5215,7 @@ draw() {
     for (let worm of AlienWorm.worms) {
       for (let segment of worm.segments) {
         // Use squared distance to avoid sqrt
-        const dx = this.pos.x - segment.pos.x;
+        const dx = wrapDx(this.pos.x - segment.pos.x);
         const dy = this.pos.y - segment.pos.y;
         const minDist = (this.size + segment.size) / 2;
         if (dx * dx + dy * dy < minDist * minDist) {
@@ -5339,7 +5229,7 @@ draw() {
     for (let bullet of Bullet.activeObjects) {
       if (!bullet.isPlayerBullet) {
         // Use squared distance to avoid sqrt
-        const dx = this.pos.x - bullet.pos.x;
+        const dx = wrapDx(this.pos.x - bullet.pos.x);
         const dy = this.pos.y - bullet.pos.y;
         const minDist = (this.size + bullet.size) / 2;
         if (dx * dx + dy * dy < minDist * minDist) {
@@ -5470,13 +5360,6 @@ move() {
     let moveAmount = this.speed * this.direction;
     let newX = this.pos.x + moveAmount;
 
-    // Handle world wrapping
-    if (newX < 0) {
-        newX = worldWidth;
-    } else if (newX > worldWidth) {
-        newX = 0;
-    }
-
     // Get surface points for new position
     this.updateSurfacePoints(newX);
 
@@ -5490,8 +5373,6 @@ move() {
     if (slope > 12) { // If slope is too steep
         this.direction *= -1;
         newX = this.pos.x + (this.speed * this.direction);
-        if (newX < 0) newX = worldWidth;
-        if (newX > worldWidth) newX = 0;
         this.updateSurfacePoints(newX);
         newY = this.calculateNewYPosition(newX);
     }
@@ -5508,7 +5389,7 @@ move() {
   updateSurfacePoints(centerX) {
     this.surfacePoints = [];
     for (let i = -30; i <= 30; i += 10) {
-      let x = (centerX + i + worldWidth) % worldWidth;
+      let x = centerX + i;
   this.surfacePoints.push({x: x, y: getCachedSurfaceYAtX(x)});
     }
   }
@@ -5570,7 +5451,7 @@ move() {
 
   // Apply freeze effect to all aliens within range
   for (let alien of allAliens) {
-    let d = dist(this.pos.x, this.pos.y, alien.pos.x, alien.pos.y);
+    let d = worldDist(this.pos, alien.pos);
     if (d < this.burstDefenseRadius) {
       alien.freeze(this.freezeDuration);
     }
@@ -5580,7 +5461,7 @@ move() {
   for (let worm of AlienWorm.worms) {
     if (worm && worm.segments && worm.segments.length > 0) {
       let head = worm.segments[0]; // Head segment
-      let d = dist(this.pos.x, this.pos.y, head.pos.x, head.pos.y);
+      let d = worldDist(this.pos, head.pos);
       if (d < this.burstDefenseRadius) {
         worm.freeze(this.freezeDuration);
       }
@@ -5597,8 +5478,8 @@ move() {
     }
 
     let target = this.findTarget();
-    if (target && target.pos && ((target.pos.x - this.pos.x) * this.direction > 0)) {
-      let bulletVel = p5.Vector.sub(target.pos, this.pos).normalize().mult(8);
+    if (target && target.pos && (wrapDx(target.pos.x - this.pos.x) * this.direction > 0)) {
+      let bulletVel = vectorTo(this.pos, target.pos).normalize().mult(8);
       Bullet.addBullet(this.pos.copy(), bulletVel, 5, true);
       this.shootCooldown = WalkerRobot.SHOOT_SPEED;
       soundManager.play('walkerShoot');
@@ -5628,7 +5509,7 @@ move() {
     for (let target of targets) {
       if (target && target.pos) {
         // Use squared distance to avoid sqrt
-        const dx = this.pos.x - target.pos.x;
+        const dx = wrapDx(this.pos.x - target.pos.x);
         const dy = this.pos.y - target.pos.y;
         const distanceSq = dx * dx + dy * dy;
         if (distanceSq < closestDistanceSq) {
@@ -5764,7 +5645,7 @@ move() {
     for (let bullet of Bullet.activeObjects) {
       if (!bullet.isPlayerBullet) {
         // Use squared distance to avoid sqrt
-        const dx = this.pos.x - bullet.pos.x;
+        const dx = wrapDx(this.pos.x - bullet.pos.x);
         const dy = this.pos.y - bullet.pos.y;
         const minDist = (this.size + bullet.size) / 2;
         if (dx * dx + dy * dy < minDist * minDist) {

@@ -26,7 +26,7 @@ let money;
 let gameState;
 let moonSurface;
 let cameraOffset = 0;
-let worldWidth = 6000;
+let worldWidth = 9000; // Distance once round the world. A multiple of 10. See world.js
 let astronaut;
 let isWalking = false;
 
@@ -337,7 +337,8 @@ function updateCamera() {
   } else if (cameraFollowsDrone && activeDrone && activeDrone.active) {
     target = activeDrone;
   }
-  cameraOffset = constrain(target.pos.x - width / 2, 0, worldWidth - width);
+  cameraOffset = target.pos.x - width / 2;
+  wrapWorld();
 }
 
 function updateViewBoundaries() {
@@ -357,16 +358,12 @@ function drawSurface(shakeX = 0, shakeY = 0) {
   const surfaceColor = getMoonSurfaceColor();
   fill(surfaceColor);
   beginShape();
-  vertex(max(0, viewLeft), height); // Clamp to visible area
-
-  for (let point of moonSurface) {
-    // Only include points within the view boundaries (plus small buffer)
-    if (point.x >= viewLeft - 50 && point.x <= viewRight + 50) {
-      vertex(point.x, point.y);
-    }
+  const step = surfaceStep(), last = Math.ceil((viewRight + 50) / step);
+  vertex(viewLeft - 50, height);
+  for (let i = Math.floor((viewLeft - 50) / step); i <= last; i++) {
+    vertex(i * step, surfacePoint(i).y);
   }
-
-  vertex(min(worldWidth, viewRight), height); // Clamp to visible area
+  vertex(viewRight + 50, height);
   endShape();
 }
 
@@ -1126,8 +1123,6 @@ function initializeWind() {
 
 function generateMoonSurface() {
   moonSurface = [];
-  // Terrain regenerated: clear cached height lookups
-  if (typeof clearTerrainCache === 'function') clearTerrainCache();
   let x = 0;
   let smoothness = 0;
   const minHeight = height; // Minimum height for the surface
@@ -1152,6 +1147,7 @@ function generateMoonSurface() {
     x += 10;
   }
   moonSurface.push(createVector(worldWidth, min(random(height / 2, height - 50), minHeight)));
+  joinSurfaceEnds();
 }
 
 function createMoonBase() {
@@ -1177,7 +1173,7 @@ function placePodOnSurface() {
     podX = random(worldWidth);
   podY = Math.max(15, getCachedSurfaceYAtX(podX) - 15);
     attempts++;
-  } while (abs(podX - playerX) < minDistanceFromPlayer && attempts < maxAttempts);
+  } while (abs(wrapDx(podX - playerX)) < minDistanceFromPlayer && attempts < maxAttempts);
 
   if (attempts >= maxAttempts) {
     debug.warn("Couldn't find a suitable position for the pod after maximum attempts.");
@@ -1347,8 +1343,9 @@ function drawFlatSky() {
     fill(255, starBrightness);
     for (const star of backgroundStars) {
       // Only draw stars within view bounds for performance
-      if (star.x >= viewLeft && star.x <= viewRight) {
-        ellipse(star.x, star.y, star.size);
+      const x = wrapX(star.x);
+      if (x >= viewLeft && x <= viewRight) {
+        ellipse(x, star.y, star.size);
       }
     }
   }
@@ -1357,7 +1354,7 @@ function drawFlatSky() {
 function drawRotatingEarth() {
   push();
   imageMode(CENTER);
-  translate(worldWidth / 2, 600); // Translate to the top-right corner
+  translate(wrapX(worldWidth / 2), 600);
   rotate(gameFrame * 0.0005); // Slow rotation
   image(earthImage, 0, 0); // Draw the image at the rotation center
   pop();
@@ -1585,15 +1582,6 @@ function displayLevelTransition() {
 
 //helper functions
 
-function distToSegment(p, v, w) {
-  let l2 = p5.Vector.sub(w, v).magSq();
-  if (l2 == 0) return p5.Vector.dist(p, v);
-  let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
-  t = constrain(t, 0, 1);
-  let proj = p5.Vector.add(v, p5.Vector.sub(w, v).mult(t));
-  return p5.Vector.dist(p, proj);
-}
-
 // Optimized version that returns squared distance (avoids sqrt)
 // Use when comparing distance to threshold: distToSegmentSq(p,v,w) < threshold*threshold
 function distToSegmentSq(p, v, w) {
@@ -1619,18 +1607,8 @@ function distToSegmentSq(p, v, w) {
 }
 
 function getSurfaceYAtX(x) {
-  // Ensure x is within world bounds
-  x = ((x % worldWidth) + worldWidth) % worldWidth;
-
-  for (let i = 0; i < moonSurface.length - 1; i++) {
-    let start = moonSurface[i];
-    let end = moonSurface[i + 1];
-    if (x >= start.x && x < end.x) {
-      let t = (x - start.x) / (end.x - start.x);
-      return lerp(start.y, end.y, t);
-    }
-  }
-  return height;
+  const along = x / surfaceStep(), i = Math.floor(along);
+  return lerp(surfacePoint(i).y, surfacePoint(i + 1).y, along - i);
 }
 
 // --- Terrain height caching layer ---
@@ -1644,8 +1622,7 @@ const terrainCache = new Map();
 function getCachedSurfaceYAtX(x) {
   if (x == null || isNaN(x)) return height;
 
-  // Ensure x is within world bounds
-  x = ((x % worldWidth) + worldWidth) % worldWidth;
+  x = longitude(x);
 
   // Identify surrounding cache buckets for interpolation
   const baseBucket = Math.floor(x / TERRAIN_CACHE_RESOLUTION) * TERRAIN_CACHE_RESOLUTION;

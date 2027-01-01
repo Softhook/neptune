@@ -7,6 +7,7 @@ Neptune is a space-based action game built with p5.js featuring ship and astrona
 
 ### File Structure & Responsibilities
 - `sketch.js` - Main game loop, draw order, input handling, and game state management
+- `world.js` - The looping world: wrapping positions, distances the short way round, and changing the ground
 - `menus.js` - Every screen outside play, plus the upgrade menu (drawing only)
 - `scene3d.js` - 3D renderer: terrain, sky, lights, the ship, and drawing many copies of a model at once
 - `models3d.js` - Low-poly models, built in code
@@ -28,6 +29,7 @@ Neptune is a space-based action game built with p5.js featuring ship and astrona
 - **Draw code never changes game state**, and 3D code never calls p5's `random()` or `noise()`, which would alter the simulation.
 - The view is always 960 units tall (`VIEW_HEIGHT`) and scaled to the window. Don't use `windowWidth` or `windowHeight` in game logic.
 - Play happens on the plane z = 0, where a 3D position lands on exactly the same pixel as its 2D position. In 3D, y is flipped: `VIEW_HEIGHT - pos.y`.
+- The world is a loop, `worldWidth` units round. Positions can be any number. Never compare them with 0 or `worldWidth`: use `wrapDx`, `worldDist` and `vectorTo` from `world.js`, and add new kinds of object to `wrapWorld()`.
 - When `Scene3D.active` is false (no WebGL, or switched off with V), the original 2D `draw()` methods are used. Keep both working.
 
 To give a new entity a 3D look, add a model to `models3d.js` and an entry to the table in `objects3d.js`, and skip its 2D drawing when `Scene3D.active` is true.

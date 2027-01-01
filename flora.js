@@ -68,7 +68,7 @@ class WindReed extends Entity {
   }
 
   static spawnOneDistributed(rawX) {
-    const baseX = ((rawX % worldWidth) + worldWidth) % worldWidth;
+    const baseX = wrapX(rawX);
     let baseY = getCachedSurfaceYAtX(baseX);
     const subterranean = random() < 0.18;
     if (subterranean) baseY += random(6,14);
@@ -84,7 +84,7 @@ class WindReed extends Entity {
       const groupSize = floor(random(WindReed.GROUP_SIZE_RANGE[0], WindReed.GROUP_SIZE_RANGE[1]+1));
       for (let i=0;i<groupSize && WindReed.reeds.length < WindReed.MAX_REEDS;i++) {
         const offsetX = random(-25,25);
-        const gx = (baseX + offsetX + worldWidth) % worldWidth;
+        const gx = baseX + offsetX;
         let gy = getCachedSurfaceYAtX(gx);
         if (random()<0.15) gy += random(6,14); // subterranean occasional
         const v2 = random()<0.3?2:1;
@@ -100,7 +100,7 @@ class WindReed extends Entity {
     let bestDistSq = Infinity;
     for (let i=0;i<AlienPlant.clusterCenters.length;i++) {
       const c = AlienPlant.clusterCenters[i];
-      const dx = c.x - x;
+      const dx = wrapDx(c.x - x);
       const dy = c.y - y;
       const d2 = dx*dx + dy*dy;
       if (d2 < bestDistSq) { bestDistSq = d2; nearest = c; }
@@ -112,7 +112,7 @@ class WindReed extends Entity {
     if (!AlienPlant || !AlienPlant.clusterCenters || !AlienPlant.clusterCenters.length) return false;
     for (let i=0;i<AlienPlant.clusterCenters.length;i++) {
       const c = AlienPlant.clusterCenters[i];
-      const dx = c.x - x;
+      const dx = wrapDx(c.x - x);
       const dy = c.y - y;
       if (dx*dx + dy*dy < WindReed.CLUSTER_RADIUS * WindReed.CLUSTER_RADIUS) return true;
     }
@@ -153,7 +153,7 @@ class WindReed extends Entity {
     if (WindReed.reeds.length < WindReed.MAX_REEDS && random() < 0.0009) {
       const cc = random(AlienPlant.clusterCenters);
       const spread = 180;
-      const dirX = (cc.x + random(-spread, spread) + worldWidth) % worldWidth;
+      const dirX = cc.x + random(-spread, spread);
       WindReed.spawnOneDistributed(dirX);
     }
     for (let i = 0; i < WindReed.reeds.length; i++) WindReed.reeds[i].update();

@@ -68,9 +68,6 @@ class AlienQueen extends Entity {
 updateShape() {
   let totalForce = createVector(0, 0);
 
-  let leftmostX = Infinity;
-  let rightmostX = -Infinity;
-
   for (let corner of this.corners) {
     corner.applyForce(gravity);
     let windForce = wind.copy();
@@ -90,25 +87,6 @@ updateShape() {
       let rollForce = createVector(cos(surfaceAngle), sin(surfaceAngle));
       rollForce.mult(this.rollingSensitivity * (1 + random(-0.1, 0.1))); // Add small random factor
       totalForce.add(rollForce);
-    }
-
-    leftmostX = min(leftmostX, corner.pos.x);
-    rightmostX = max(rightmostX, corner.pos.x);
-  }
-
-  // Gradually slow down as approaching edges
-  let edgeProximity = min(leftmostX, worldWidth - rightmostX) / (this.size / 2);
-  if (edgeProximity < 1) {
-    totalForce.mult(edgeProximity);
-  }
-
-  // Handle world edges
-  if (leftmostX <= 0 || rightmostX >= worldWidth) {
-    this.direction *= -1; // Reverse direction
-    // Move all corners away from the edge
-    let adjustment = this.direction * this.size / 4; // Reduced adjustment for smoother transition
-    for (let corner of this.corners) {
-      corner.pos.x += adjustment;
     }
   }
 
@@ -174,7 +152,7 @@ updateShape() {
     this.currentBurstFrame = this.burstDefenseAnimationFrames;
 
     let playerPos = isWalking ? astronaut.pos : ship.pos;
-    let awayVector = p5.Vector.sub(playerPos, this.pos).normalize().mult(this.burstDefenseForce);
+    let awayVector = vectorTo(this.pos, playerPos).normalize().mult(this.burstDefenseForce);
 
     if (isWalking) {
       astronaut.vel.add(awayVector);
@@ -201,7 +179,7 @@ updateShape() {
 
   getDistanceToPlayerSq() {
     let playerPos = isWalking ? astronaut.pos : ship.pos;
-    const dx = this.pos.x - playerPos.x;
+    const dx = wrapDx(this.pos.x - playerPos.x);
     const dy = this.pos.y - playerPos.y;
     return dx * dx + dy * dy;
   }
@@ -478,7 +456,7 @@ fireLaser() {
 
     return targets.reduce((closest, current) => {
       if (!current || !current.pos) return closest;
-      const dx = current.pos.x - this.pos.x;
+      const dx = wrapDx(current.pos.x - this.pos.x);
       const dy = current.pos.y - this.pos.y;
       const dSq = dx * dx + dy * dy;
       const shootingRangeSq = this.shootingRange * this.shootingRange;
@@ -522,13 +500,13 @@ fireLaser() {
     let newPos, dx, dy;
     const minDistSq = 500 * 500;
     do {
-      newPos = createVector(random(600,worldWidth-600), random(height / 2)); //the 600 is to stop it getting too close to the edge
-      dx = newPos.x - this.pos.x;
+      newPos = createVector(random(worldWidth), random(height / 2));
+      dx = wrapDx(newPos.x - this.pos.x);
       dy = newPos.y - this.pos.y;
     } while (dx * dx + dy * dy < minDistSq || !this.isValidPosition(newPos));
 
-    let displacement = p5.Vector.sub(newPos, this.pos);
-    this.pos = newPos;
+    let displacement = vectorTo(this.pos, newPos);
+    this.pos.add(displacement);
 
     for (let corner of this.corners) {
       corner.pos.add(displacement);
@@ -548,7 +526,7 @@ fireLaser() {
   }
 
   isValidPosition(pos) {
-    return pos.y > 0 && pos.y < height && pos.x > 0 && pos.x < worldWidth;
+    return pos.y > 0 && pos.y < height;
   }
 
   spawnMinion() {
@@ -858,7 +836,7 @@ leavePlanet() {
   }
 
   static create() {
-    let kingPos = createVector(random(600,worldWidth-600), -300);
+    let kingPos = createVector(random(worldWidth), -300);
     let king = new AlienKing(kingPos, 500);
     return king;
   }

@@ -14,7 +14,7 @@ const Weather3D = (() => {
   const mix = (a, b, t) => a + (b - a) * t;
   const mixColor = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
   const wrap = (v, span) => ((v % span) + span) % span;
-  const groundAt = x => getCachedSurfaceYAtX(clamp(x, 0, worldWidth - 1));
+  const groundAt = x => getCachedSurfaceYAtX(x);
 
   // Hue in degrees, the others 0 to 1. Returns [r, g, b] from 0 to 255
   function hsl(hue, saturation, lightness) {
@@ -244,7 +244,6 @@ const Weather3D = (() => {
     for (let slot = start; slot <= end; slot++) {
       const clock = gameFrame / 46 + hash(slot), round = Math.floor(clock), age = clock - round;
       const seed = slot * 31 + round * 7, x = (slot + hash(seed)) * 34;
-      if (x < 0 || x > worldWidth) continue;
       const jump = 30 + hash(seed + 1) * 80, stone = slot % 2 === 0;
       list.push({
         pos: { x: x + (hash(seed + 2) - 0.5) * 70 * age, y: groundAt(x) - (stone ? jump * 4 * age * (1 - age) : jump * 0.6 * age) },
@@ -269,7 +268,7 @@ const Weather3D = (() => {
 
   // Arrows dropping towards each spot where a base is wanted, and a ring on the ground
   const baseSpots = () => (BuildBaseMission.isActive
-    ? Array.from({ length: BuildBaseMission.requiredBases }, (_, i) => worldWidth / (BuildBaseMission.requiredBases + 1) * (i + 1)) : []);
+    ? Array.from({ length: BuildBaseMission.requiredBases }, (_, i) => wrapX(worldWidth / (BuildBaseMission.requiredBases + 1) * (i + 1))) : []);
   const arrows = () => baseSpots().flatMap(x => {
     const ground = groundAt(x), count = 9;
     return Array.from({ length: count }, (_, i) => {
