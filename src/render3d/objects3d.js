@@ -1,7 +1,7 @@
 // Connects game objects to their 3D models: what to draw, where, and at what size.
 //
 // Each entry has:
-//   model   a name from models3d.js
+//   model   a name from models3d.js, or parts: () => the parts themselves
 //   list    () => the items to draw. An item needs pos and size; it is usually the game object itself
 //   scale   model size relative to the item's radius (default 1)
 //   place   optional (object3D, item, time) => void, to turn, shift or resize the model
@@ -11,6 +11,7 @@
 //   shadow  false for things too small or bright to cast one
 //   withShip  true to draw again together with the ship, for things wrapped around it
 //   wet     true for a slimy shine
+//   clean   true for something without dirt on it
 //   fog     false for things in the sky that haze must not hide
 // Reads game state only. Nothing here may change it.
 const Objects3D = (() => {
@@ -123,42 +124,31 @@ const Objects3D = (() => {
     return list;
   }
 
+  const bought = name => upgrades.availableUpgrades[name].level;
+
   const SUIT_COLORS = { 2: [255, 255, 255], 3: [255, 255, 200], 4: [255, 200, 200] }; // By walking speed
   const suitColor = person => (person === astronaut ? SUIT_COLORS[person.walkSpeed] || [150, 255, 150] : [255, 90, 80]);
 
   const balloons = () => MoonBase.moonBases.flatMap(base => base.balloons);
   const drones = () => [activeDrone, ...MoonBase.moonBases.map(base => base.drone)].filter(drone => drone && drone.active);
 
-  // Chunks thrown out by an explosion
-  const SHARDS = 11;
+  // Chunks thrown out by an explosion, which fall as they go. The fire and smoke are in blasts3d.js
   function shards() {
     const list = [];
     for (const explosion of explosions) {
-      const life = clamp(explosion.lifetime / 30, 0, 1), reach = explosion.currentSize / 2, seed = seedOf(explosion);
-      const heat = Math.max(0, life * 2 - 1);
-      const warm = c => c.map(v => v + (255 - v) * heat * 0.7);
-      for (let i = 0; i < SHARDS; i++) {
-        const angle = (i + hash(seed + i) * 0.8) / SHARDS * Math.PI * 2, far = reach * (0.45 + hash(seed * 3 + i) * 0.65);
+      const age = 30 - explosion.lifetime, left = clamp(explosion.lifetime / 30, 0, 1), seed = seedOf(explosion);
+      const count = clamp(Math.round(explosion.maxSize / 9), 4, 16), hot = left > 0.35;
+      for (let i = 0; i < count; i++) {
+        const angle = (i + hash(seed + i) * 0.8) / count * Math.PI * 2, far = explosion.maxSize * (0.3 + 0.55 * hash(seed * 3 + i)) * (1 - left ** 1.8);
         list.push({
-          pos: { x: explosion.pos.x + Math.cos(angle) * far, y: explosion.pos.y + Math.sin(angle) * far },
-          size: explosion.maxSize * (0.18 + hash(seed + i * 5) * 0.2) * life + 1, seed: seed + i,
-          rgb: warm(dull((i % 2 ? explosion.outerColor : explosion.innerColor).levels.slice(0, 3), 0.55, 0.6))
+          pos: { x: explosion.pos.x + Math.cos(angle) * far, y: explosion.pos.y + Math.sin(angle) * far + age * age * 0.035 },
+          size: (1.5 + Math.sqrt(explosion.maxSize) * 0.55 * hash(seed + i * 5)) * (0.4 + 0.6 * left), seed: seed + i,
+          rgb: i % 3 ? [30, 27, 26] : dull(explosion.outerColor.levels.slice(0, 3), 0.7, hot ? 1 : 0.45)
         });
       }
     }
     return list;
   }
-
-  const fireballs = () => explosions.map(explosion => {
-    const life = clamp(explosion.lifetime / 30, 0, 1), heat = Math.max(0, life * 2 - 0.9);
-    return {
-      pos: explosion.pos, seed: seedOf(explosion),
-      size: explosion.maxSize * 1.1 * Math.sin(Math.PI * Math.sqrt(Math.sqrt(1 - life))) + 1,
-      rgb: mixColor(dull(explosion.outerColor.levels.slice(0, 3), 0.55, 0.75), [255, 214, 150], heat * 0.8)
-    };
-  });
-
-  const smoke = () => Particle.activeParticles.filter(particle => particle.active);
 
   const WRECK = '#4d5068';
 
@@ -172,10 +162,6 @@ const Objects3D = (() => {
         o.position.y += 6;
         o.rotation.z = (hash(seedOf(base)) - 0.5) * 0.35;
       }
-    },
-    {
-      model: 'wingman', list: () => RuinedShip.ruinedShips, scale: 1.4, paint: (wreck, part) => (part.glow ? '#23253a' : WRECK),
-      place: (o, wreck) => face(o, wreck.angle)
     },
     { model: 'turret', list: () => turrets },
     { model: 'nest', list: () => Nest.nests, wet: true, tint: fleshOf, place: lowerBy(6) },
@@ -213,32 +199,21 @@ const Objects3D = (() => {
       }
     },
     { model: 'walker', list: () => WalkerRobot.walkers, front: true, place: turnWalker },
-    { model: 'wingman', list: () => Wingman.wingmen.filter(w => w.isActive), scale: 1.4, place: (o, w) => face(o, w.angle), front: true },
-    { model: 'missile', list: () => (activeMissile && activeMissile.active ? [activeMissile] : []), scale: 1.9, place: (o, m) => face(o, along(m)), front: true },
+    { model: 'missile', list: () => (activeMissile && activeMissile.active ? [activeMissile] : []),
+      place: (o, m) => { face(o, along(m)); o.scale.multiplyScalar(1.9 * (1 + 0.1 * bought('cruiseMissile'))); }, front: true },
     { model: 'drone', list: drones, scale: 2.2, place: hover, tint: d => (d === activeDrone ? [255, 255, 255] : [140, 170, 255]), front: true },
     { model: 'balloon', list: balloons, front: true },
 
     // Shots and effects
-    { model: 'bomb', list: () => bombs, scale: 1.2, place: (o, b) => { o.rotation.z = -along(b); }, tint: () => Bomb.bombColour, front: true },
+    { model: 'bomb', list: () => bombs, place: (o, b) => { o.rotation.z = -along(b); o.scale.multiplyScalar(1.1 + 0.17 * bought('bombDamage')); }, tint: () => Bomb.bombColour, front: true },
     {
       model: 'bullet', list: () => Bullet.activeObjects, front: true, shadow: false,
       tint: b => (b.isPlayerBullet ? Bullet.playerBulletColour : [176, 214, 92]),
       place: (o, b) => {
         o.rotation.z = -along(b);
-        o.scale.set(b.size * 1.5, b.size * 0.6, b.size * 0.6);
+        const big = b.isPlayerBullet ? 1 + 0.22 * bought('bulletDamage') : 1;
+        o.scale.set(b.size * 1.5 * big, b.size * 0.6 * big, b.size * 0.6 * big);
       }
-    },
-    {
-      model: 'puff', list: smoke, front: true, shadow: false, tint: p => p.color.levels.map(v => v * 0.8),
-      place: (o, p) => {
-        o.scale.setScalar(Math.max(0.01, p.size * 0.6 * Math.sqrt(clamp(p.lifetime / p.maxLifetime, 0, 1))));
-        o.rotation.set(p.lifetime * 0.1, p.lifetime * 0.07, 0);
-        o.position.z = -10;
-      }
-    },
-    {
-      model: 'fireball', list: fireballs, front: true, shadow: false, tint: ball => ball.rgb,
-      place: (o, ball) => { o.rotation.set(ball.seed, ball.seed * 2 + gameFrame * 0.05, 0); }
     },
     {
       model: 'shard', list: shards, front: true, shadow: false, tint: chunk => chunk.rgb,
@@ -246,5 +221,5 @@ const Objects3D = (() => {
     }
   ];
 
-  return { types, seedOf, rollFor, walkerYaw, turnWalker };
+  return { types, seedOf, rollFor, face, walkerYaw, turnWalker };
 })();

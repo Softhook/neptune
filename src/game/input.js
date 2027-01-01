@@ -115,6 +115,11 @@ function handlePlayingState() {
     Scene3D.toggle();
   }
 
+  // Another design for the ship, which only the 3D look shows
+  if (key === 'c' && Scene3D.active) {
+    announce(`Ship: ${Ships3D.next()}`);
+  }
+
   // Always allow missile launch
   if (key === 'w') {
     Missile.launchMissile();

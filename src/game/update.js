@@ -157,6 +157,19 @@ function startNewLevel() {
   );
 }
 
+// The hole a ship makes when it is destroyed on the ground, deeper the faster it came down. A base takes the blow itself
+function digImpactCrater() {
+  const ground = getCachedSurfaceYAtX(ship.pos.x);
+  if (isWalking || ship.findBaseUnder() || ship.pos.y + ship.size / 2 < ground - 4) return;
+  const speed = Math.min(ship.vel.mag(), 10), soft = submersion(ship) ? 0.5 : 1; // Water breaks the fall
+  digCrater(ship.pos.x, 140 + speed * 12, (62 + speed * 7) * soft);
+  settleOnSurface();
+  for (let i = 0; i < 46 * soft; i++) { // Earth thrown out of it
+    const vel = p5.Vector.fromAngle(-HALF_PI + random(-0.95, 0.95), random(1, 4.2));
+    Particle.create(createVector(ship.pos.x + random(-25, 25), ground - 4), vel, random(6, 22), random(35, 95), color(random(52, 92)));
+  }
+}
+
 // For looks only: everything else has stopped by now, so nothing can be hurt
 function blowUpPlayer() {
   gameOverAt = gameFrame;
@@ -184,7 +197,10 @@ function endGame() {
     pod.carrierKilled(ship.pos.copy());
     ship.hasGrabbedPod = false;
   }
-  if (gameState === 'gameOver') blowUpPlayer();
+  if (gameState === 'gameOver') {
+    blowUpPlayer();
+    digImpactCrater(); // The wreck then falls into it
+  }
   RuinedShip.createFromShip(ship);
   soundManager.stop('shipThrust');
   soundManager.stop('warning');

@@ -490,7 +490,7 @@
   // Draws many copies of one model. place(object, item) turns and sizes each one
   function makeSwarm(model, capacity, place, tint, shadow = true) {
     const phases = new THREE.InstancedBufferAttribute(Float32Array.from({ length: capacity }, (_, i) => i * 1.7), 1);
-    const parts = Models3D[model]().map(part => {
+    const parts = Models3D[model]().filter(part => !part.when).map(part => { // Nothing is bought here
       part.geometry.setAttribute('phase', phases);
       const mesh = new THREE.InstancedMesh(part.geometry, partMaterial(part.glow), capacity);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3);

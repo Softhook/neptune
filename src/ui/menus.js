@@ -187,6 +187,7 @@ const Menus = (() => {
       [['L'], 'LAUNCH DRONE'],
       [['E'], 'LAUNCH WALKER ROBOT'],
       [['V'], 'SWITCH 3D ON OR OFF'],
+      [['C'], 'CHANGE SHIP DESIGN'],
       [['F5'], 'SAVE GAME, OR SHIFT + S'],
       [['F6'], 'LOAD GAME, OR SHIFT + L']
     ]]

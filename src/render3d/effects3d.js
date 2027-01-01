@@ -4,7 +4,7 @@
 // Effects3D.types has the same form as the table in objects3d.js.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
 const Effects3D = (() => {
-  const { clamp, smooth, hash, dull } = Maths3D;
+  const { clamp, smooth, hash } = Maths3D;
   const TAU = Math.PI * 2;
   let along; // The x axis. Made on first use, so that this file loads without Three.js
 
@@ -72,16 +72,6 @@ const Effects3D = (() => {
       const left = zapper.zapExplosionTimer / zapper.zapExplosionDuration;
       ring(list, zapper.pos, zapper.zapRadius * (1 - left) + 1, 5 * left + 0.5, ZAP, 0.09);
     }
-    for (const explosion of explosions) { // A skirt of hot gas, flying out past the fireball
-      const left = clamp(explosion.lifetime / 30, 0, 1), radius = explosion.maxSize * 0.85 * Math.sqrt(1 - left);
-      const rgb = dull(explosion.outerColor.levels.slice(0, 3), 0.5, 0.8).map(v => v + (255 - v) * left * 0.35);
-      const count = clamp(Math.round(explosion.maxSize * 0.35), 10, 26);
-      const spot = i => {
-        const angle = i / count * TAU;
-        return { x: explosion.pos.x + Math.cos(angle) * radius, y: explosion.pos.y + Math.sin(angle) * radius * 0.3, z: Math.sin(angle) * radius * 0.9 };
-      };
-      for (let i = 0; i < count; i++) list.push(rod(spot(i), spot(i + 0.65), 4 * left + 0.4, rgb));
-    }
     return list;
   }
 
@@ -131,7 +121,7 @@ const Effects3D = (() => {
 
   const types = [
     {
-      model: 'parachute', list: chutes, front: true, withShip: true,
+      model: 'parachute', list: chutes, front: true, withShip: true, clean: true,
       place: (o, craft, time) => {
         o.scale.setScalar(1);
         o.rotation.set(0.3, 0.25 * Math.sin(time * 0.9), chute.lean + 0.05 * Math.sin(time * 1.7));

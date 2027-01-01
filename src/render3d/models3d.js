@@ -8,10 +8,13 @@
 //   tinted    true if the part takes the object's own colour
 //   pose      optional (object3D, item, time) => void, for parts that move on their own
 //   color     optional (item) => '#rrggbb', to recolour a part according to the item's state
+//   when      optional (item) => whether it has this part. What has been bought shows up this way
 // Tentacles sway in the vertex shader, driven by the `sway` attribute.
 const Models3D = (() => {
   const TAU = Math.PI * 2;
   const { hash } = Maths3D;
+  const bought = name => upgrades.availableUpgrades[name].level; // Only for use in pose, color and when
+  const upTo = most => Array.from({ length: most }, (_, i) => i + 1); // Levels, from 1
 
   // Collects shapes into one geometry
   class Builder {
@@ -396,9 +399,59 @@ const Models3D = (() => {
     for (const x of [-37, -31, -25]) lights.add(new THREE.BoxGeometry(3.8, 2.2, 1), '#ffffff', at(x, 9.5, -16.4));
     return [
       { geometry: pad.build() },
-      { geometry: dish.build(), pose: (o, e) => { o.position.set(45, 30, -4); o.rotation.y = e.radarAngle || 0; } },
-      { geometry: lights.build(), glow: true, color: e => (e.health < e.maxHealth * 0.5 ? '#e0402a' : '#e2b66a') }
+      { geometry: dish.build(), pose: (o, e) => { o.position.set(45, 30, -4); o.rotation.y = e.radarAngle || 0; o.scale.setScalar(1 + baseArmour(e) * 0.08); } },
+      { geometry: lights.build(), glow: true, color: e => (e.health < e.maxHealth * 0.5 ? '#e0402a' : '#e2b66a') },
+      ...baseUpgrades()
     ];
+  }
+
+  // Each base keeps the armour it was given, and new ones start without
+  const baseArmour = e => Math.round(((e.maxHealth || 100) - 100) / 50);
+
+  function baseUpgrades() {
+    const parts = [], working = e => e instanceof MoonBase; // Ruins have lost it all
+    const part = (when, make, more = {}) => {
+      const shape = new Builder();
+      make((w, h, d, color, x, y, z, turn = [0, 0, 0]) => shape.add(new THREE.BoxGeometry(w, h, d), color, o => { o.position.set(x, y, z); o.rotation.set(...turn); }), shape);
+      parts.push({ geometry: shape.build(), when: e => working(e) && when(e), ...more });
+    };
+
+    // Armour: plates along the front edge, then the ends, the bunker, the tower and the legs
+    const armour = [
+      box => { for (const x of [-37, -12.5, 12.5, 37]) box(22, 9, 3, '#9a9c98', x, -5.5, 33, [-0.22, 0, 0]); },
+      box => { for (const side of [-1, 1]) { box(4, 13, 50, '#8a8d8c', side * 52, -4, -3, [0, 0, side * 0.2]); box(5, 3, 46, '#b0622e', side * 51, 3, -3); } },
+      box => { box(36, 11, 3, '#9a9c98', -28, 7, -13.5, [-0.2, 0, 0]); box(38, 4, 19, '#74787a', -28, 18, -23); for (const x of [-42, -14]) box(3, 15, 16, '#8a8d8c', x, 8, -22); },
+      box => { box(9, 22, 9, '#8a8d8c', 45, 11, -4); box(11, 3, 11, '#b0622e', 45, 22, -4); box(24, 15, 3, '#9a9c98', 7, 8, -14, [-0.15, 0, 0]); },
+      box => { box(102, 9, 4, '#7d8180', 0, -14, 29); for (const x of [-46, -23, 0, 23, 46]) box(5, 17, 6, '#9a9c98', x, -9, 31); box(104, 3, 4, '#b0622e', 0, -0.5, 34); }
+    ];
+    armour.forEach((make, i) => part(e => baseArmour(e) > i, make));
+
+    for (const level of upTo(8)) { // A winch for each barrage balloon
+      const x = -45 + (level - 1) * 12.8;
+      part(() => MoonBase.maxBalloons >= level, (box, shape) => {
+        shape.add(new THREE.CylinderGeometry(2.6, 2.6, 5, 8), '#c8b23a', o => { o.position.set(x, 3.4, 24); o.rotation.z = Math.PI / 2; });
+        for (const side of [-1, 1]) box(1, 6, 5, '#4d5056', x + side * 3, 3, 24);
+      });
+    }
+    for (const level of upTo(6)) { // A tall field generator for each extra shield, along the back
+      const x = -46 + (level - 1) * 10;
+      part(() => bought('shieldNumber') >= level, box => { box(3.4, 30, 3.4, '#5b6167', x, 15, -32); for (const y of [14, 20, 26]) box(6, 1.6, 6, '#8d9aa4', x, y, -32); });
+      part(() => bought('shieldNumber') >= level, (box, shape) => shape.add(new THREE.OctahedronGeometry(2.8, 0), '#7fb4d0', at(x, 34, -32)), { glow: true });
+    }
+    for (const level of upTo(3)) { // A cradle for each wingman, empty while it is flying
+      const x = -5 + level * 15;
+      part(() => Wingman.MAX_WINGMEN >= level, box => { box(11, 2, 11, '#4a6d92', x, 1, 10); for (const side of [-1, 1]) box(1.4, 7, 2, '#5b6167', x + side * 5, 4, 10); });
+      part(() => Wingman.MAX_WINGMEN >= level && Wingman.wingmen.length < level, (box, shape) => {
+        shape.add(new THREE.CylinderGeometry(1, 2.6, 13, 6), '#a3adb3', at(x, 9, 10));
+        for (const side of [-1, 1]) { box(3.4, 7, 1.4, '#4a78a0', x + side * 3.2, 6.5, 10, [0, 0, side * 0.3]); }
+      });
+    }
+    for (const level of upTo(4)) { // A bay for each walker, folded up inside until it is sent out
+      const x = -41 + (level - 1) * 9.5;
+      part(() => WalkerRobot.MAX_WALKERS >= level, box => { box(8.4, 11, 2, '#3a3e42', x, 5.5, 3); box(9, 1.6, 9, '#b0622e', x, 11.5, 0); for (const side of [-1, 1]) box(1, 11, 8, '#74787a', x + side * 4.2, 5.5, 0); });
+      part(() => WalkerRobot.MAX_WALKERS >= level && WalkerRobot.walkers.length < level, box => { box(5, 4, 3, '#9aa6b4', x, 7, 4.5); box(1.4, 6, 1.4, '#6c7884', x - 2, 3, 5); box(1.4, 6, 1.4, '#6c7884', x + 2, 3, 5); });
+    }
+    return parts;
   }
 
   function pod() {
@@ -414,6 +467,37 @@ const Models3D = (() => {
     ];
   }
 
+  // Each turret keeps the level it was built at, which shows in its range
+  const turretLevel = e => Math.round((e.range - 200) / 100);
+  const aim = (o, e) => { o.position.y = 0.15; o.rotation.z = -e.angle; };
+
+  function turretUpgrades() {
+    const skirt = new Builder(), second = new Builder(), sight = new Builder(), crown = new Builder();
+    for (let i = 0; i < 6; i++) { // Armour round the foot
+      const a = (i + 0.5) * TAU / 6;
+      skirt.add(new THREE.BoxGeometry(0.85, 0.75, 0.14), '#a3a69e', o => { o.position.set(Math.sin(a) * 0.98, -0.6, Math.cos(a) * 0.98); o.rotation.set(-0.3, a, 0, 'YXZ'); });
+    }
+    const tube = (builder, r, length, color, x, y, z) => {
+      const shape = new THREE.CylinderGeometry(r, r, length, 6);
+      shape.rotateZ(-Math.PI / 2);
+      builder.add(shape, color, at(x, y, z));
+    };
+    for (const side of [-1, 1]) {
+      tube(second, 0.14, 1.9, '#d9783e', 1.05, 0.34, side * 0.24); // Two more barrels
+      tube(second, 0.2, 0.3, '#5b6167', 1.95, 0.34, side * 0.24);
+      crown.add(new THREE.BoxGeometry(0.95, 0.8, 0.14), '#a3a69e', at(0.15, 0.1, side * 0.72)); // Shields beside the guns, and a longer pair
+      tube(crown, 0.19, 2.3, '#8d9095', 1.2, 0, side * 0.24);
+    }
+    sight.add(new THREE.CylinderGeometry(0.05, 0.05, 1, 4), '#8d9095', at(-0.4, 1, 0));
+    sight.add(new THREE.BoxGeometry(0.16, 0.5, 0.95), '#c8502a', at(-0.35, 1.45, 0));
+    return [
+      { geometry: skirt.build(), when: e => turretLevel(e) >= 1 },
+      { geometry: second.build(), pose: aim, when: e => turretLevel(e) >= 2 },
+      { geometry: sight.build(), pose: (o, e, t) => { o.rotation.y = Math.sin(t * 0.8) * 1.2; }, when: e => turretLevel(e) >= 3 },
+      { geometry: crown.build(), pose: aim, when: e => turretLevel(e) >= 4 }
+    ];
+  }
+
   function turret() {
     const stand = new Builder();
     stand.add(new THREE.CylinderGeometry(0.55, 1.05, 0.9, 6), '#8f9bb8', at(0, -0.55, 0));
@@ -426,7 +510,8 @@ const Models3D = (() => {
     }
     return [
       { geometry: stand.build() },
-      { geometry: gun.build(), pose: (o, e) => { o.position.y = 0.15; o.rotation.z = -e.angle; } }
+      { geometry: gun.build(), pose: aim },
+      ...turretUpgrades()
     ];
   }
 
@@ -452,6 +537,26 @@ const Models3D = (() => {
       {
         geometry: new Builder().add(fuel, '#b8452e').build(), glow: true,
         pose: (o, e) => { o.position.set(-0.62, -0.7, 0); o.scale.y = Math.max(0.02, e.energyGenerated / 100); }
+      },
+      ...rigUpgrades()
+    ];
+  }
+
+  // A second tank, then a taller derrick, then a flare stack burning off gas
+  function rigUpgrades() {
+    const tank = new Builder(), derrick = new Builder(), stack = new Builder();
+    tank.add(new THREE.CylinderGeometry(0.34, 0.34, 1.3, 8), '#9a6a3c', at(-1.2, -0.2, -0.3)).add(new THREE.CylinderGeometry(0.37, 0.37, 0.12, 8), '#5b6167', at(-1.2, 0.1, -0.3));
+    tank.add(new THREE.BoxGeometry(0.9, 0.1, 0.1), '#5b6167', at(-0.75, 0.25, -0.2));
+    for (const side of [-1, 1]) derrick.add(new THREE.CylinderGeometry(0.07, 0.1, 1.9, 4), '#c9ccd0', o => { o.position.set(0.3 + side * 0.24, 1.75, 0); o.rotation.z = side * 0.1; });
+    for (const y of [1.35, 1.8, 2.25]) derrick.add(new THREE.BoxGeometry(0.66 - y * 0.1, 0.08, 0.2), '#c8502a', at(0.3, y, 0));
+    derrick.add(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 8), '#5b6167', o => { o.position.set(0.3, 2.65, 0); o.rotation.x = Math.PI / 2; });
+    stack.add(new THREE.CylinderGeometry(0.09, 0.13, 2.5, 6), '#6b6660', at(1.15, 0.4, 0)).add(new THREE.BoxGeometry(0.7, 0.3, 0.7), '#8a8d8c', at(1.15, -0.75, 0));
+    const level = most => () => bought('drillRig') >= most;
+    return [
+      { geometry: tank.build(), when: level(1) }, { geometry: derrick.build(), when: level(2) }, { geometry: stack.build(), when: level(3) },
+      {
+        geometry: new Builder().add(new THREE.ConeGeometry(0.17, 0.75, 6), '#f08a3a', at(0, 0.36, 0)).build(), glow: true, when: level(3),
+        pose: (o, e, t) => { o.position.set(1.15, 1.65, 0); o.rotation.z = 0.12 * Math.sin(t * 7); o.scale.y = 0.8 + 0.35 * hash(Math.floor(t * 12)); }
       }
     ];
   }
@@ -497,7 +602,26 @@ const Models3D = (() => {
       { geometry: body.build(), tinted: true },
       { geometry: new Builder().add(new THREE.SphereGeometry(0.42, 8, 6), '#b08a4a', at(0.3, 1.02, 0)).build(), glow: true },
       swinging(leg, '#c4ccdc', -0.28, 0.23, 0.6, 1.4), swinging(leg, '#c4ccdc', -0.28, -0.23, -0.6, 1.4),
-      swinging(arm, '#dfe5f2', 0.42, 0.55, -0.5, 1), swinging(arm, '#dfe5f2', 0.42, -0.55, 0.5, 1)
+      swinging(arm, '#dfe5f2', 0.42, 0.55, -0.5, 1), swinging(arm, '#dfe5f2', 0.42, -0.55, 0.5, 1),
+      ...suitUpgrades(swinging)
+    ];
+  }
+
+  // Powered braces on the legs and chest, then a jet pack
+  function suitUpgrades(swinging) {
+    const brace = new THREE.BoxGeometry(0.12, 0.95, 0.14), knee = new THREE.BoxGeometry(0.46, 0.2, 0.42), chest = new Builder(), jets = new Builder();
+    brace.translate(0, -0.35, 0);
+    knee.translate(0, -0.35, 0);
+    const suited = level => e => e.uniqueId === 'astronaut-main' && bought('astronautSpeed') >= level; // Nobody else's
+    chest.add(new THREE.BoxGeometry(0.7, 0.3, 0.95), '#c8502a', at(0, 0.18, 0)).add(new THREE.BoxGeometry(0.72, 0.16, 0.92), '#5b6167', at(0, -0.3, 0));
+    for (const side of [-1, 1]) {
+      jets.add(new THREE.CylinderGeometry(0.2, 0.24, 1.25, 7), '#c8502a', at(-0.72, 0.35, side * 0.28));
+      jets.add(new THREE.ConeGeometry(0.2, 0.3, 7), '#d4d4cc', at(-0.72, 1.12, side * 0.28)).add(new THREE.CylinderGeometry(0.1, 0.22, 0.25, 7), '#3d4247', at(-0.72, -0.38, side * 0.28));
+    }
+    const leg = (shape, color, side) => ({ ...swinging(shape, color, -0.28, side * 0.34, side * 0.6, 1.4), tinted: false, when: suited(1) });
+    return [
+      { geometry: chest.build(), when: suited(1) }, { geometry: jets.build(), when: suited(2) },
+      ...[-1, 1].flatMap(side => [leg(brace.clone(), '#5b6167', side), leg(knee.clone(), '#c8502a', side)])
     ];
   }
 
@@ -536,8 +660,14 @@ const Models3D = (() => {
     const flame = new THREE.ConeGeometry(0.26, 1.2, 6);
     flame.rotateZ(Math.PI / 2);
     flame.translate(-1.75, 0, 0);
+    const stripe = level => { // One for each level
+      const band = new THREE.CylinderGeometry(0.36, 0.36, 0.13, 7);
+      band.rotateZ(-Math.PI / 2);
+      return { geometry: new Builder().add(band, '#f0441f', at(1.05 - level * 0.27, 0, 0)).build(), when: () => bought('cruiseMissile') >= level };
+    };
     return [
       { geometry: body.build() },
+      ...upTo(5).map(stripe),
       {
         geometry: new Builder().add(flame, '#ffc14a').build(), glow: true,
         pose: (o, e) => o.scale.setScalar(e.fuel > 0 && keyIsDown(UP_ARROW) ? 1 : 0.0001)
@@ -588,8 +718,26 @@ const Models3D = (() => {
     return [
       { geometry: body.build() },
       { geometry: window.build(), glow: true },
+      ...walkerUpgrades(),
       ...WalkerRobot.LEGS.flatMap(leg => [bone(shapes[0].clone(), leg, 'hip', 'knee'), bone(shapes[1].clone(), leg, 'knee', 'foot'), pad(shapes[2].clone(), leg)])
     ];
+  }
+
+  // Armour, a second gun, rockets, and then a longer pair of guns
+  function walkerUpgrades() {
+    const plates = new Builder(), gun = new Builder(), rockets = new Builder(), heavy = new Builder();
+    const barrel = (builder, r, length, x, y, z) => builder.add(new THREE.CylinderGeometry(r, r, length, 6), '#5d646c', o => { o.position.set(x, y, z); o.rotation.z = -Math.PI / 2; });
+    for (const side of [-1, 1]) {
+      plates.add(new THREE.BoxGeometry(0.85, 0.34, 0.07), '#a8aaa2', o => { o.position.set(0, 0.34, side * 0.56); o.rotation.x = side * -0.2; });
+      plates.add(new THREE.BoxGeometry(0.24, 0.36, 0.08), '#c8502a', o => { o.position.set(0, 0.34, side * 0.59); o.rotation.x = side * -0.2; });
+      barrel(gun, 0.07, 0.75, 0.66, 0.3, side * 0.34);
+      barrel(heavy, 0.085, 1.15, 0.85, 0.56, side * 0.3);
+      barrel(heavy, 0.13, 0.16, 1.4, 0.56, side * 0.3);
+      rockets.add(new THREE.BoxGeometry(0.46, 0.3, 0.26), '#7d8180', at(-0.15, 0.8, side * 0.5));
+      for (const y of [0.73, 0.87]) rockets.add(new THREE.BoxGeometry(0.06, 0.09, 0.2), '#c8452a', at(0.1, y, side * 0.5));
+    }
+    plates.add(new THREE.BoxGeometry(0.08, 0.34, 0.6), '#a8aaa2', at(0.62, 0.3, 0));
+    return [plates, gun, rockets, heavy].map((builder, i) => ({ geometry: builder.build(), when: () => bought('walkerRobot') >= i + 1 }));
   }
 
   function drone() {
@@ -725,8 +873,8 @@ const Models3D = (() => {
       return shape;
     };
     for (let i = 0; i < GORES; i++) {
-      canopy.add(gore(i, 1), i % 2 ? '#f0441f' : '#f4f7ff');
-      canopy.add(gore(i, 0.97), i % 2 ? '#8d93b8' : '#8c2a20', o => { o.scale.x = -1; }); // Mirrored, which makes it face inwards
+      canopy.add(gore(i, 1), i % 2 ? '#cf4a28' : '#e6e2d6');
+      canopy.add(gore(i, 0.97), i % 2 ? '#a19d94' : '#7c2d20', o => { o.scale.x = -1; }); // Mirrored, which makes it face inwards
       const a = i * WIDE, rim = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), ship = new THREE.Vector3(0, -1, 0);
       const line = new THREE.CylinderGeometry(0.018, 0.018, rim.distanceTo(ship), 3);
       cords.add(line, '#dfe5f5', o => {
@@ -735,16 +883,27 @@ const Models3D = (() => {
       });
     }
     canopy.add(new THREE.CylinderGeometry(0.1, 0.14, 0.06, GORES), '#ffc14a', at(0, 0.66, 0));
-    const size = craft => craft.parachuteSize * 0.62, drop = craft => craft.size * 2.5;
+    const size = craft => craft.parachuteSize * 0.62 * (1 + 0.14 * bought('parachute')), drop = craft => craft.size * (2.5 + 0.3 * bought('parachute'));
+    const spread = (o, e) => {
+      const { full, out } = Effects3D.parachute();
+      o.position.y = drop(e) * out;
+      o.scale.set(size(e) * full, size(e) * (1.35 - 0.35 * full) * out, size(e) * full);
+    };
+    const flap = level => { // A lower ring of cloth for each level, hanging under the one before
+      const skirt = new Builder(), top = 0.02 - (level - 1) * 0.15, wide = 1.02 - (level - 1) * 0.03;
+      for (let i = 0; i < GORES; i++) {
+        for (const inside of [false, true]) {
+          const cloth = new THREE.CylinderGeometry(wide, wide - 0.03, 0.12, 2, 1, true, i * WIDE, WIDE), color = (i + level) % 2 ? '#e6e2d6' : '#cf4a28';
+          skirt.add(cloth, inside ? '#8d8578' : color, o => { o.position.y = top - 0.07; if (inside) o.scale.set(-0.985, 1, 0.985); });
+        }
+      }
+      return { geometry: skirt.build(), pose: spread, when: () => bought('parachute') >= level };
+    };
     return [
       {
-        geometry: canopy.build(),
-        pose: (o, e) => {
-          const { full, out } = Effects3D.parachute();
-          o.position.y = drop(e) * out;
-          o.scale.set(size(e) * full, size(e) * (1.35 - 0.35 * full) * out, size(e) * full);
-        }
+        geometry: canopy.build(), pose: spread
       },
+      ...upTo(3).map(flap),
       {
         geometry: cords.build(),
         pose: (o, e) => {

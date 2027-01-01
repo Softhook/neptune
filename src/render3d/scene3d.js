@@ -34,7 +34,6 @@ const Scene3D = (() => {
   const FRONT_LAYER = 1;      // Creatures and shots are drawn again in front of the hills and bosses, and the ship in front of those
   const SHIP_LAYER = 2;
   const WATER_LAYER = 3;      // Last, so that it tints whatever is in the sea
-  const SHIP_SCALE = 15;
 
   // Sky colours from top to horizon, for night, dawn, day and dusk
   const SKY = [
@@ -130,17 +129,20 @@ const Scene3D = (() => {
 
   function updateStains() {
     const centers = AlienPlant.clusterCenters;
-    const key = JSON.stringify([centers.map(c => [Math.round(longitude(c.x)), c.color.levels]), landmarks]);
+    const wreck = gameState === 'gameOver' && !isWalking ? RuinedShip.ruinedShips[RuinedShip.ruinedShips.length - 1] : null;
+    const burnt = wreck ? Math.round(longitude(wreck.pos.x)) : null; // Where the player has just gone down
+    const key = JSON.stringify([centers.map(c => [Math.round(longitude(c.x)), c.color.levels]), landmarks, burnt]);
     if (key === stainKey) return;
     stainKey = key;
-    stains = centers.map(c => ({ x: longitude(c.x), color: c.color.levels.slice(0, 3) }));
+    stains = centers.map(c => ({ x: longitude(c.x), color: dull(c.color.levels.slice(0, 3), 0.6, 0.72) }));
+    if (wreck) stains.push({ x: burnt, color: [20, 18, 18] });
     terrainDirty = repaint = true;
   }
 
   function stained(color, x, z) {
     for (const stain of stains) {
       const d = Math.hypot(wrapDx(x - stain.x), z);
-      if (d < STAIN_RADIUS) color = mixColor(color, dull(stain.color, 0.6, 0.72), 0.75 * smooth(STAIN_RADIUS, 30, d));
+      if (d < STAIN_RADIUS) color = mixColor(color, stain.color, 0.75 * smooth(STAIN_RADIUS, 30, d));
     }
     return color;
   }
@@ -402,53 +404,7 @@ const Scene3D = (() => {
     addLand(mesh, 3500);
   }
 
-  // --- Ship. Its nose points along +x, and its top along +y ---
-  function buildShip() {
-    const group = new THREE.Group();
-    const hull = new THREE.Group();
-    hull.position.x = 0.43; // Puts the tail on the ground when the ship is landed
-    group.add(hull);
-    const paint = (color, glow = 0.16) => new THREE.MeshStandardMaterial({
-      color, flatShading: true, roughness: 0.55, metalness: 0.25, emissive: color, emissiveIntensity: glow
-    });
-    const add = (geometry, material, x, y, z) => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      hull.add(mesh);
-      return mesh;
-    };
-    const white = paint('#bec2c0'), orange = paint('#bb401e', 0.28);
-
-    add(new THREE.ConeGeometry(0.52, 2.7, 6), white, 0.25, 0, 0).rotation.z = -Math.PI / 2;
-    for (const side of [-1, 1]) {
-      const outline = new THREE.Shape();
-      outline.moveTo(0.6, 0);
-      outline.lineTo(-1.1, 1.3);
-      outline.lineTo(-0.85, 0);
-      const wing = new THREE.ExtrudeGeometry(outline, { depth: 0.12, bevelEnabled: false });
-      add(wing, orange, 0, 0, side * 0.2).rotation.x = side * Math.PI / 2;
-    }
-    add(new THREE.ConeGeometry(0.32, 1, 3), orange, -0.65, 0.42, 0).scale.z = 0.25;
-    add(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: '#9fc4c0' }), 0.55, 0.26, 0);
-
-    const flame = new THREE.Group();
-    flame.position.x = -1.1;
-    hull.add(flame);
-    for (const [radius, length, color, opacity] of [[0.3, 1.5, '#ffc14a', 0.6], [0.17, 0.95, '#fffbe0', 1]]) {
-      const geometry = new THREE.ConeGeometry(radius, length, 6);
-      geometry.rotateZ(Math.PI / 2);
-      geometry.translate(-length / 2, 0, 0);
-      flame.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-        color, opacity, transparent: opacity < 1, depthWrite: opacity === 1
-      })));
-    }
-    group.scale.setScalar(SHIP_SCALE);
-    group.userData.flame = flame;
-    group.traverse(part => part.layers.enable(SHIP_LAYER));
-    return group;
-  }
-
+  // --- Ship. Its model is in ships3d.js ---
   function poseShip() {
     shipModel.visible = gameState !== 'gameOver'; // By then it is a wreck
     const facing = Math.cos(ship.angle);
@@ -457,8 +413,7 @@ const Scene3D = (() => {
 
     const burning = Boolean(ship.isThrusting && !ship.isLanded && !ship.isZapped);
     const flicker = 0.8 + 0.35 * hash(gameFrame);
-    shipModel.userData.flame.visible = burning;
-    shipModel.userData.flame.scale.set(flicker, 1, 1);
+    Ships3D.pose(shipModel, burning ? flicker : 0);
     engineLight.intensity = burning ? 1.5 * flicker : 0;
     engineLight.position.set(
       ship.pos.x - facing * 34, VIEW_HEIGHT - ship.pos.y + Math.sin(ship.angle) * 34, 36
@@ -620,10 +575,10 @@ const Scene3D = (() => {
   }
 
   function buildSwarms() {
-    swarms = [...Objects3D.types, ...Weather3D.types, ...Effects3D.types, ...Bosses3D.types].map(type => {
-      const parts = Models3D[type.model](type.option).map(part => {
+    swarms = [...Objects3D.types, ...Weather3D.types, ...Effects3D.types, ...Bosses3D.types, ...Ships3D.types].map(type => {
+      const parts = (type.parts ? type.parts() : Models3D[type.model](type.option)).map(part => {
         part.geometry.computeBoundingSphere();
-        const material = partMaterial(part.glow, { size: part.geometry.boundingSphere.radius / 1.4, wet: type.wet, dirt: part.opacity ? 0 : 1 });
+        const material = partMaterial(part.glow, { size: part.geometry.boundingSphere.radius / 1.4, wet: type.wet, dirt: part.opacity || type.clean ? 0 : 1 });
         if (part.opacity) Object.assign(material, { transparent: true, opacity: part.opacity, depthWrite: false });
         return { ...part, material };
       });
@@ -647,6 +602,7 @@ const Scene3D = (() => {
       const near = swarm.list().filter(item => item.pos.x > cameraOffset - 250 && item.pos.x < cameraOffset + width + 250);
       if (near.length > swarm.capacity) makeSwarmMeshes(swarm, near.length * 2);
       swarm.visible = near.length;
+      for (const part of swarm.parts) part.count = 0;
 
       near.forEach((item, i) => {
         const offset = hash(Objects3D.seedOf(item)) * 20, time = now + offset;
@@ -658,15 +614,17 @@ const Scene3D = (() => {
         swarm.phases.setX(i, offset);
 
         for (const part of swarm.parts) {
+          if (part.when && !part.when(item)) continue;
+          const n = part.count++; // Less than i if some of the others do not have this part
           if (part.pose) {
             piece.position.set(0, 0, 0);
             piece.rotation.set(0, 0, 0);
             piece.scale.setScalar(1);
             part.pose(piece, item, time);
             piece.updateMatrix();
-            part.mesh.setMatrixAt(i, matrix.multiplyMatrices(whole.matrix, piece.matrix));
+            part.mesh.setMatrixAt(n, matrix.multiplyMatrices(whole.matrix, piece.matrix));
           } else {
-            part.mesh.setMatrixAt(i, whole.matrix);
+            part.mesh.setMatrixAt(n, whole.matrix);
           }
           if (swarm.paint) {
             paint.set(swarm.paint(item, part));
@@ -679,13 +637,13 @@ const Scene3D = (() => {
             paint.setRGB(1, 1, 1);
           }
           if (item.isFrozen && !part.glow) paint.lerp(frozen, 0.85);
-          part.mesh.setColorAt(i, paint);
+          part.mesh.setColorAt(n, paint);
         }
       });
 
-      for (const { mesh } of swarm.parts) {
-        mesh.count = near.length;
-        mesh.visible = near.length > 0;
+      for (const { mesh, count } of swarm.parts) {
+        mesh.count = count;
+        mesh.visible = count > 0;
       }
       if (!near.length) continue;
       swarm.phases.needsUpdate = true;
@@ -826,13 +784,15 @@ const Scene3D = (() => {
 
     noiseMap.value = makeNoise();
     buildLand();
-    shipModel = buildShip();
+    Ships3D.build(partMaterial, SHIP_LAYER);
+    shipModel = Ships3D.make();
     scene.add(shipModel);
-    Stage3D.build(partMaterial, buildShip());
+    Stage3D.build(partMaterial, Ships3D.make());
     earthModel = buildEarth();
     moonModel = buildMoon();
     Bosses3D.build(scene, partMaterial);
     Water3D.build(scene, noiseMap, WATER_LAYER);
+    Blasts3D.build(scene, noiseMap, FRONT_LAYER);
     buildSwarms();
     ready = true;
   }
@@ -994,11 +954,12 @@ const Scene3D = (() => {
       poseMoon();
       Bosses3D.pose();
       Water3D.pose(skyColors());
+      Blasts3D.pose(fog.color, mix(1, 0.62, nightAmount()));
       poseSwarms();
       poseCamera(shakeX, shakeY);
       camera.layers.set(0);
       renderer.render(scene, camera);
-      if (swarms.some(swarm => swarm.front && swarm.visible)) renderOver(FRONT_LAYER);
+      if (Blasts3D.visible || swarms.some(swarm => swarm.front && swarm.visible)) renderOver(FRONT_LAYER);
       renderOver(SHIP_LAYER);
       if (Water3D.visible) renderOver(WATER_LAYER);
       Bosses3D.drawGlow(drawingContext);

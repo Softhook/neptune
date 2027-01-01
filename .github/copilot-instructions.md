@@ -16,7 +16,7 @@ The game is plain scripts that share one global scope, listed in `index.htm` in 
 - `src/effects/` - explosions, particles, freezing bursts, and `createSprite()` for pictures that are painted once
 - `src/audio/` - sound effects, music, wind, spoken announcements and the story they tell
 - `src/ui/` - `view.js` (camera and draw order), `hud.js`, `menus.js` (every screen outside play, drawing only)
-- `src/render3d/` - the 3D look: `scene3d.js` (renderer, terrain, lights), `maths3d.js` (small sums they share), `models3d.js` (models built in code), `objects3d.js` (which thing uses which model), `weather3d.js`, `effects3d.js`, `bosses3d.js`, `stage3d.js` (title and victory screens)
+- `src/render3d/` - the 3D look: `scene3d.js` (renderer, terrain, lights), `maths3d.js` (small sums they share), `models3d.js` (models built in code), `objects3d.js` (which thing uses which model), `weather3d.js`, `effects3d.js`, `blasts3d.js` (see-through fire, smoke and exhaust), `ships3d.js` (the designs of the player's ship, and what is bolted on to them), `bosses3d.js`, `stage3d.js` (title and victory screens)
 - `lib/` - p5.js and Three.js
 - `tests/` - see Testing below
 - `freeflight/` - Separate prototype of flying freely in full 3D. Shares only `lib/three.min.js`, `maths3d.js` and `models3d.js` from `src/render3d/`, and `assets/` with the game
@@ -52,7 +52,7 @@ All game entities inherit from `Entity` base class with `pos`, `vel`, `size` pro
 ### Control System
 **Ship mode**: Left/Right=steer, Up=thrust, Space=shoot, Down=bomb, A=parachute, D=deploy base
 **Walking mode**: Arrow keys=movement, Z=jump, Space=hold bomb throw, T=turret, S=shield, R=drill rig
-**Universal**: X=toggle ship/walking, Q=wingman, W=missile, L=drone, E=walker robot, U=upgrades, V=3D on/off, F5/F6=save/load
+**Universal**: X=toggle ship/walking, Q=wingman, W=missile, L=drone, E=walker robot, U=upgrades, V=3D on/off, C=change ship design, F5/F6=save/load
 
 ## Critical Development Workflows
 
@@ -72,6 +72,8 @@ Upgradeable properties use static defaults:
 Bullet.damageMultiplier = 1;  // Modified by upgrades
 Bomb.defaultExplosionRadius = 30;  // Applied to new instances
 ```
+
+Every level of every upgrade must show in the 3D look, and `tests/looks.test.js` checks it. Parts of the ship are added in `bolt()` in `ships3d.js`, at the places each design names in its `fittings`. Other models in `models3d.js` have parts with `when: item => ...`.
 
 ### Performance Optimization
 - **View culling**: Use `isInView(pos, size)` before expensive draw operations
@@ -143,7 +145,7 @@ The game needs a web server, as browsers do not let a page opened as a file load
 4. Press `[` key during gameplay to enable debug mode and see FPS counter
 
 **Script loading order** (critical for dependencies):
-see `index.htm`. The 3D files depend on each other in this order: `models3d.js`, `objects3d.js`, `weather3d.js`, `bosses3d.js`, `stage3d.js`, `scene3d.js`. None of them may use `THREE` while loading, so that the game still runs without it.
+see `index.htm`. The 3D files depend on each other in this order: `models3d.js`, `objects3d.js`, `weather3d.js`, `bosses3d.js`, `ships3d.js`, `stage3d.js`, `blasts3d.js`, `scene3d.js`. None of them may use `THREE` while loading, so that the game still runs without it.
 
 ### Testing
 Install once with `npm install`. The tests need Chrome, and play the game in it without a window.

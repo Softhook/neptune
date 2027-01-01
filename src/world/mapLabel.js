@@ -5,43 +5,27 @@ class MapLabel {
   static MAX_TERRAIN_LABELS_PER_TYPE = 3;
   static MAX_CLUSTER_LABELS = 6;
   static MAX_FAUNA_LABELS = 6;
-  static MAX_ABOVE_LABELS = 6;
   static DETECTION_RADIUS_X = 300; // for de-duplication and proximity
   static SCAN_INTERVAL_MS = 15000; // periodic scan
   static scanTimerKey = 'mapLabelsScan';
   static cameraShakeY = 0; // Set when the game is drawn, as labels shake with the ground
-  static _tmpBottom = [];
-  static _tmpAbove = [];
-  static _lastTextSize = 14;
-  static _labelsVersion = 0;
-  static _layoutCache = {
-    camOffset: null,
-    moved: false,
-    width: null,
-    height: null,
-    labelsVersion: -1,
-    textSize: 14,
-    placedBottom: [],
-    placedAbove: []
-  };
+  static TEXT_SIZE = 14;
+  static GAP = 26; // Least space between two names
+  static FADE_STEPS = 24; // How long a name takes to appear or go
+  static shown = new Map(); // For drawing only: how visible each label is, and whether it hangs above its place
+  static drawnAt = 0; // The step they were last drawn at
 
   constructor(pos, type, name) {
     this.pos = pos.copy();
     this.type = type; // 'base' | 'landmark' | 'peak' | 'valley' | 'cluster' | 'fauna'
     this.name = name || MapLabel.generateName(pos.x, type);
     MapLabel.labels.push(this);
-    // Cached metrics for overlay drawing
-    this._textWidth = null; // measured at MapLabel._lastTextSize
-    this._boxWidth = null; // includes padding
-    MapLabel._labelsVersion++;
+    this.textWidth = null; // Measured when first drawn
   }
 
   static reset() {
     MapLabel.labels = [];
-    MapLabel._labelsVersion = 0;
-    MapLabel._layoutCache.placedBottom.length = 0;
-    MapLabel._layoutCache.placedAbove.length = 0;
-    MapLabel._layoutCache.labelsVersion = -1;
+    MapLabel.shown.clear();
     GameTimer.clearTimer(MapLabel.scanTimerKey);
   }
 
@@ -183,7 +167,6 @@ class MapLabel {
     const baseNames = new Set(MoonBase.moonBases.map(b => b.name));
     MapLabel.labels = MapLabel.labels.filter(l => {
       if (l.type === 'base' && !baseNames.has(l.name)) {
-        MapLabel._labelsVersion++;
         return false; // remove this label
       }
       return true; // keep this label
@@ -275,32 +258,6 @@ class MapLabel {
     return Math.abs(wrapDx(ax - bx));
   }
 
-  // Helper to clamp label bounds within screen with edge padding
-  static _clampBounds(x, w, screenWidth, edgePad = 4) {
-    let left = Math.round(x - w / 2);
-    let right = Math.round(x + w / 2);
-    if (left < edgePad) {
-      right += edgePad - left;
-      left = edgePad;
-    }
-    if (right > screenWidth - edgePad) {
-      left -= right - (screenWidth - edgePad);
-      right = screenWidth - edgePad;
-    }
-    // Ensure left doesn't go negative after double-clamping (when label is too wide)
-    if (left < edgePad) left = edgePad;
-    return { left, right, center: Math.round((left + right) / 2) };
-  }
-
-  // Check if bounds overlap with any placed labels
-  static _checkOverlap(left, right, placedLabels, gap = 6) {
-    for (let i = 0; i < placedLabels.length; i++) {
-      const p = placedLabels[i];
-      if (!(right + gap < p.left || left - gap > p.right)) return true;
-    }
-    return false;
-  }
-
   static _hasNearbyOfType(pos, type, radiusX) {
     const r = radiusX || MapLabel.DETECTION_RADIUS_X;
     for (const l of MapLabel.labels) {
@@ -311,148 +268,56 @@ class MapLabel {
     return false;
   }
 
-  // Draw labels projected to the bottom of the screen, centered under their feature X
+  // Draws the names along the bottom of the screen, each under its place. They move exactly as the ground does, never
+  // rounded to whole pixels or held back at the edge of the screen, and fade in and out. Anything else makes them jitter
   static drawBottomOverlay() {
-    if (!MapLabel.labels.length) return;
-    // Ensure cached layout exists and is current
-    MapLabel._ensureLayout();
+    const { shown } = MapLabel, steps = gameFrame - MapLabel.drawnAt;
+    const fade = steps < 0 || steps > 60 ? 1 : steps / MapLabel.FADE_STEPS; // All at once if they have not been drawn lately
+    MapLabel.drawnAt = gameFrame;
 
     push();
     textAlign(CENTER, BOTTOM);
-    textSize(MapLabel._lastTextSize);
-    fill(255);
-
-    const baselineY = height - 18;
-    // Draw bottom labels
-    const placedBottom = MapLabel._layoutCache.placedBottom;
-    for (let i = 0; i < placedBottom.length; i++) {
-      const p = placedBottom[i];
-      text(p.text, p.center, baselineY);
+    textSize(MapLabel.TEXT_SIZE);
+    const chosen = new Set(MapLabel.choose());
+    for (const label of shown.keys()) if (!MapLabel.labels.includes(label)) shown.delete(label);
+    for (const label of MapLabel.labels) {
+      const look = shown.get(label) || { alpha: 0, lift: null };
+      look.alpha = constrain(look.alpha + (chosen.has(label) ? fade : -fade), 0, 1);
+      if (!look.alpha) {
+        shown.delete(label);
+        continue;
+      }
+      shown.set(label, look);
+      const spot = MapLabel.spotOf(label), lift = spot.above ? 1 : 0;
+      look.lift = look.lift === null ? lift : constrain(look.lift + Math.sign(lift - look.lift) * fade, 0, 1);
+      fill(255, 255 * look.alpha);
+      text(label.name, spot.x, lerp(height - 18, spot.aboveY, smoothly(look.lift)));
     }
-
-    // Draw above-feature labels, adding current camera shake Y to cached baseY
-    const placedAbove = MapLabel._layoutCache.placedAbove;
-    const cameraShakeY = MapLabel.cameraShakeY;
-    for (let i = 0; i < placedAbove.length; i++) {
-      const p = placedAbove[i];
-      text(p.text, p.center, p.baseY + cameraShakeY);
-    }
-
     pop();
   }
 
-  static _ensureLayout() {
-    const cam = cameraOffset | 0; // integer snap for stability
-    const w = width | 0,
-      h = height | 0;
-    const moved = Scene3D.active && Camera3D.active; // The 3D camera has moved in, and may still be moving
-    const needRecalc =
-      moved ||
-      MapLabel._layoutCache.moved ||
-      MapLabel._layoutCache.camOffset !== cam ||
-      MapLabel._layoutCache.width !== w ||
-      MapLabel._layoutCache.height !== h ||
-      MapLabel._layoutCache.labelsVersion !== MapLabel._labelsVersion ||
-      MapLabel._layoutCache.textSize !== MapLabel._lastTextSize;
-    if (!needRecalc) return;
-    MapLabel._layoutCache.moved = moved;
-    MapLabel._layoutCache.camOffset = cam;
-    MapLabel._layoutCache.width = w;
-    MapLabel._layoutCache.height = h;
-    MapLabel._layoutCache.labelsVersion = MapLabel._labelsVersion;
-
-    // Recompute placement (this will invalidate per-label widths if text size changed)
-    MapLabel._computeLayout();
-    MapLabel._layoutCache.textSize = MapLabel._lastTextSize;
+  // Where a label belongs on screen. Where the ground is too low to write on, the name goes above it, except for bases
+  static spotOf(label) {
+    const { x, y } = screenSpot({ x: label.pos.x, y: topAt(label.pos.x) }), look = MapLabel.shown.get(label);
+    const room = look && look.lift > 0 ? 70 : 50; // Once above, it stays there until there is plenty of room
+    return { x, above: label.type !== 'base' && y > height - room, aboveY: constrain(y - 22, 16, height - 46) + MapLabel.cameraShakeY };
   }
 
-  static _computeLayout() {
-    // Reuse scratch arrays
-    const bottomCandidates = MapLabel._tmpBottom;
-    bottomCandidates.length = 0;
-    const aboveCandidates = MapLabel._tmpAbove;
-    aboveCandidates.length = 0;
-    const padX = 10;
-    const bottomThreshold = 50; // if feature is within this many px of bottom, draw above feature
-
-    // Text settings and width cache invalidation if size changed
-    const textSz = MapLabel._lastTextSize;
-    const prevTextSize = MapLabel._layoutCache.textSize;
-    textSize(textSz);
-    if (prevTextSize !== textSz) {
-      for (let i = 0; i < MapLabel.labels.length; i++) {
-        MapLabel.labels[i]._textWidth = null;
-        MapLabel.labels[i]._boxWidth = null;
-      }
+  // The labels to show: bases first, then landmarks, then the rest, leaving out any that would overlap one chosen before.
+  // Those already on screen go before others of their kind, so that two names never take turns
+  static choose() {
+    const rank = label => ['base', 'landmark'].indexOf(label.type) + 1 || 3;
+    const near = [];
+    for (const label of MapLabel.labels) {
+      const { x } = MapLabel.spotOf(label);
+      label.textWidth = label.textWidth || textWidth(label.name);
+      if (Math.abs(x - width / 2) < (width + label.textWidth) / 2) near.push({ label, x, half: label.textWidth / 2, rank: rank(label) + (MapLabel.shown.has(label) ? 0 : 0.5) });
     }
-
-    // Collect candidates (classify using surface Y without shake to avoid jitter)
-    for (let i = 0; i < MapLabel.labels.length; i++) {
-      const l = MapLabel.labels[i];
-      const { x: screenX, y: surfY } = screenSpot({ x: l.pos.x, y: topAt(l.pos.x) });
-      if (screenX < 0 || screenX > width) continue;
-
-      if (l._textWidth == null) {
-        l._textWidth = Math.max(1, textWidth(l.name));
-        l._boxWidth = Math.max(40, l._textWidth + padX * 2);
-      }
-      const w = l._boxWidth;
-      const data = { x: screenX, w, text: l.name, type: l.type, surfY };
-      // Base labels must always be at the bottom overlay (never above-feature)
-      if (l.type === 'base') {
-        bottomCandidates.push(data);
-      } else if (surfY > height - bottomThreshold) {
-        aboveCandidates.push(data);
-      } else {
-        bottomCandidates.push(data);
-      }
+    near.sort((a, b) => a.rank - b.rank || a.label.pos.x - b.label.pos.x);
+    const placed = [];
+    for (const one of near) {
+      if (placed.every(other => Math.abs(one.x - other.x) > one.half + other.half + MapLabel.GAP)) placed.push(one);
     }
-
-    // Sort left-to-right. We'll place base labels first to give them priority.
-    bottomCandidates.sort((a, b) => a.x - b.x);
-    aboveCandidates.sort((a, b) => a.x - b.x);
-
-    // Bottom row placement - partition bases vs non-bases in single pass
-    const placedBottom = MapLabel._layoutCache.placedBottom;
-    placedBottom.length = 0;
-    const gap = 6;
-    const maxBottom = 10;
-    // Bases first, then landmarks, then others
-    const orderedBottom = [];
-    for (let i = 0; i < bottomCandidates.length; i++) {
-      if (bottomCandidates[i].type === 'base') orderedBottom.push(bottomCandidates[i]);
-    }
-    orderedBottom.push(...bottomCandidates.filter(({ type }) => type === 'landmark'));
-    orderedBottom.push(...bottomCandidates.filter(({ type }) => type !== 'landmark' && type !== 'base'));
-    for (let i = 0; i < orderedBottom.length; i++) {
-      if (placedBottom.length >= maxBottom) break;
-      const c = orderedBottom[i];
-      const bounds = MapLabel._clampBounds(c.x, c.w, width);
-      if (MapLabel._checkOverlap(bounds.left, bounds.right, placedBottom, gap)) continue;
-      placedBottom.push({ left: bounds.left, right: bounds.right, center: bounds.center, text: c.text });
-    }
-
-    // Above-feature placement (cap count). Avoid overlap with already placed bottom labels and enforce vertical separation.
-    const placedAbove = MapLabel._layoutCache.placedAbove;
-    placedAbove.length = 0;
-    const baselineY = height - 18;
-    const minVerticalSeparation = 28; // px above bottom baseline to avoid near-overlap
-    for (let i = 0; i < aboveCandidates.length; i++) {
-      if (placedAbove.length >= MapLabel.MAX_ABOVE_LABELS) break;
-      const c = aboveCandidates[i];
-      const tw = Math.max(1, c.w - padX * 2);
-      const bounds = MapLabel._clampBounds(c.x, tw, width);
-      // Check overlap with both above and bottom labels
-      if (
-        MapLabel._checkOverlap(bounds.left, bounds.right, placedAbove, gap) ||
-        MapLabel._checkOverlap(bounds.left, bounds.right, placedBottom, gap)
-      ) {
-        continue;
-      }
-      // Clamp Y so it sits clearly above the bottom baseline
-      const unclampedY = Math.round(c.surfY - 22);
-      const baseY = Math.max(16, Math.min(unclampedY, baselineY - minVerticalSeparation));
-      placedAbove.push({ left: bounds.left, right: bounds.right, center: bounds.center, text: c.text, baseY });
-    }
+    return placed.map(({ label }) => label);
   }
 }

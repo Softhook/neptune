@@ -84,9 +84,9 @@ const Stage3D = (() => {
   }
 
   // --- The ship and whoever is with it ---
-  function buildModel(name, tint) {
+  function buildModel(parts, tint) {
     const group = new THREE.Group();
-    group.userData.parts = Models3D[name]().map(part => {
+    group.userData.parts = parts.map(part => {
       const object = new THREE.InstancedMesh(part.geometry, makeMaterial(part.glow), 1);
       object.setMatrixAt(0, new THREE.Matrix4());
       object.setColorAt(0, new THREE.Color(part.tinted ? tint : part.color ? part.color({ attackMode: true }) : '#ffffff'));
@@ -109,8 +109,7 @@ const Stage3D = (() => {
     flyers.ship.position.copy(turn(nose));
     const ahead = turn(nose + 0.02).sub(flyers.ship.position);
     flyers.ship.rotation.set(0.5, Math.atan2(-ahead.z, ahead.x), Math.atan2(ahead.y, Math.hypot(ahead.x, ahead.z)), 'YZX');
-    flyers.ship.userData.flame.visible = true;
-    flyers.ship.userData.flame.scale.x = 0.9 + 0.3 * hash(gameFrame);
+    Ships3D.pose(flyers.ship, 0.9 + 0.3 * hash(gameFrame));
     flyers.aliens.forEach((alien, i) => {
       alien.visible = chase;
       const spot = turn(nose - 0.42 - i * 0.24);
@@ -228,8 +227,8 @@ const Stage3D = (() => {
       scene.add(sun, new THREE.HemisphereLight('#8a9aa4', '#121214', 0.45));
       flyers = {
         ship,
-        aliens: ALIENS.map(color => buildModel('alien', color)),
-        wingmen: [0, 1, 2].map(() => buildModel('wingman'))
+        aliens: ALIENS.map(color => buildModel(Models3D.alien(), color)),
+        wingmen: [0, 1, 2].map(() => buildModel(Ships3D.escort()))
       };
       scene.add(ship, ...flyers.aliens, ...flyers.wingmen);
     },
