@@ -8,16 +8,17 @@ class DrillRig extends Entity {
     this.health = 100;
     this.isInCluster = false;
     this.energyGenerated = 0;
-    this.placementTime = millis(); // Record the time when the rig was placed
   }
 
   update() {
-    if (this.health > 0) {
-      if (this.isInCluster) {
-        this.generateEnergy();
-      }
-      this.checkCollisions();
+    if (this.health <= 0) {
+      this.destroy(); // Worn down by the weather, or shaken apart
+      return;
     }
+    if (this.isInCluster) {
+      this.generateEnergy();
+    }
+    this.checkCollisions();
   }
 
   draw() {
@@ -103,8 +104,7 @@ class DrillRig extends Entity {
 
   static placeRig(pos) {
     if (DrillRig.rigs.length >= DrillRig.MAX_RIGS) {
-      // Remove the oldest rig
-      DrillRig.rigs.sort((a, b) => a.placementTime - b.placementTime);
+      // Remove the oldest rig, which is the first in the list
       const oldestRig = DrillRig.rigs.shift();
       // Create explosion directly without calling destroy() since we already removed it
       explosions.push(new Explosion(oldestRig.pos, oldestRig.size, color(100, 100, 100), color(50, 50, 50)));

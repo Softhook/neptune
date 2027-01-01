@@ -268,11 +268,7 @@ class Astronaut extends Entity {
   }
 
   dropBase() {
-    const basePos = this.pos.copy();
-    basePos.y = getCachedSurfaceYAtX(basePos.x);
-    new MoonBase(MoonBase.BASE_WIDTH, MoonBase.BASE_HEIGHT, basePos);
-    soundManager.play('shipDropOffPod');
-    announcer.speak('Base deployed', 0, 1, 1000);
+    MoonBase.deploy(this.pos.x);
   }
 
   startBombThrow() {

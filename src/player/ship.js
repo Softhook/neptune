@@ -46,16 +46,7 @@ class Ship extends Entity {
   }
 
   dropBase() {
-    if (money > 500) {
-      money -= 500;
-      // basePos.x is at center of ship, which becomes center of base
-      const basePos = this.pos.copy();
-      basePos.y = getCachedSurfaceYAtX(basePos.x);
-      new MoonBase(MoonBase.BASE_WIDTH, MoonBase.BASE_HEIGHT, basePos);
-      soundManager.play('shipDropOffPod');
-      announcer.speak('Base deployed', 0, 1, 1000);
-      MapLabel.scanWorld(); // Names the new base straight away
-    }
+    MoonBase.deploy(this.pos.x);
   }
 
   applyPhysics() {

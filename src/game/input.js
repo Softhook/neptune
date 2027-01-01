@@ -61,10 +61,6 @@ function handlePlayingState() {
       handleShipKeys();
     }
 
-    if (key === 'r') {
-      astronaut.placeDrillRig();
-    }
-
     if (key === 'q') {
       Wingman.spawnWingman();
     }
@@ -134,6 +130,9 @@ function handleWalkingKeys() {
       break;
     case 't':
       astronaut.placeTurret();
+      break;
+    case 'r':
+      astronaut.placeDrillRig();
       break;
     case 'd':
       astronaut.dropBase();

@@ -107,7 +107,7 @@ class BaseDrone extends Drone {
     // Patrol in a circle around the base
     this.patrolAngle += this.patrolSpeed;
 
-    const baseCenter = createVector(this.homeBase.pos.x + this.homeBase.width / 2, this.homeBase.pos.y - 100);
+    const baseCenter = createVector(this.homeBase.pos.x, this.homeBase.pos.y - 100);
 
     const targetPatrolPos = createVector(
       baseCenter.x + cos(this.patrolAngle) * (this.patrolRadius * 0.5),

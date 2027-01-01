@@ -138,4 +138,40 @@ describe('the rules', { concurrency: 4 }, () => {
     });
     assert.deepEqual(r, [false, true]);
   }));
+
+  test('a base costs the same from the ship and on foot', play(async ({ run }) => {
+    const r = await run(() => [ship, astronaut].map(builder => {
+      const before = MoonBase.moonBases.length;
+      money = 1200;
+      for (let i = 0; i < 4; i++) builder.dropBase();
+      return [MoonBase.moonBases.length - before, money];
+    }));
+    assert.deepEqual(r, [[2, 200], [2, 200]]);
+  }));
+
+  test('drill rigs are placed on foot only, and the oldest makes way', play(async ({ run }) => {
+    const r = await run(() => {
+      Lab.press('r');
+      const flying = DrillRig.rigs.length;
+      Lab.press('x');
+      for (let i = 0; i < DrillRig.MAX_RIGS; i++) DrillRig.placeRig(createVector(1000 + i * 100, 300));
+      GameStateManager.saveGame();
+      GameStateManager.loadGame();
+      const here = astronaut.pos.x;
+      Lab.press('r');
+      DrillRig.placeRig(createVector(2000, 300));
+      return { flying, walking: isWalking, places: DrillRig.rigs.map(rig => rig.pos.x === here ? 'here' : Math.round(longitude(rig.pos.x))) };
+    });
+    assert.deepEqual(r, { flying: 0, walking: true, places: [1200, 1300, 'here', 2000] });
+  }));
+
+  test('destroyers aim at the middle of a base, and missiles damage it', play(async ({ run }) => {
+    const r = await run(() => {
+      const base = MoonBase.moonBases[0], destroyer = new Destroyer(createVector(0, 0), createVector(0, 0)), before = base.health;
+      destroyer.target = base;
+      new Missile(base.pos, 10).damageNearbyEntities();
+      return { off: destroyer.getTargetCenter().x - base.pos.x, damage: before - base.health };
+    });
+    assert.deepEqual(r, { off: 0, damage: 5 });
+  }));
 });

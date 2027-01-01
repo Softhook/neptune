@@ -50,7 +50,7 @@ const SAVED_KINDS = {
   },
   turret: { make: d => new Turret(d.pos), fields: 'size health angle shootCooldown maxShootCooldown range' },
   shield: { make: d => new Shield(d.pos), fields: 'radius health' },
-  drillRig: { make: d => new DrillRig(d.pos), fields: 'size health isInCluster energyGenerated placementTime' },
+  drillRig: { make: d => new DrillRig(d.pos), fields: 'size health isInCluster energyGenerated' },
   walker: {
     make: d => new WalkerRobot(d.pos),
     fields: 'uniqueId vel size health direction legPhase legSpeed shootCooldown rotationAngle burstDefenseCooldown'

@@ -126,7 +126,7 @@ class Destroyer extends Hunter {
 
   getTargetCenter() {
     if (this.target instanceof MoonBase) {
-      return createVector(this.target.pos.x + this.target.width / 2, this.target.pos.y + this.target.height / 2);
+      return createVector(this.target.pos.x, this.target.pos.y + this.target.height / 2);
     }
     return this.target.pos.copy();
   }

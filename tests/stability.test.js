@@ -110,6 +110,27 @@ describe('stability', { concurrency: 3 }, () => {
     for (let i = problems.length - 1; i >= 0; i--) if (/has no voices/.test(problems[i])) problems.splice(i, 1);
   }));
 
+  for (const [where, breakIt, key] of [
+    ['while drawing', () => { ship.draw = () => { throw new Error('broken on purpose'); }; }],
+    ['in a key press', () => { ship.shoot = () => { throw new Error('broken on purpose'); }; }, ' ']
+  ]) {
+    test(`an error ${where} shows the error screen, and a key starts again`, play({ lab: false }, async ({ page, run, problems }) => {
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('1');
+      await run(breakIt);
+      if (key) await page.keyboard.press(key);
+      page.setDefaultTimeout(10000);
+      await page.waitForFunction("gameState === 'error'");
+      const frame = await run('frameCount');
+      await page.waitForFunction(`frameCount > ${frame + 5}`); // Still drawing
+      assert.equal(await run('gameState'), 'error');
+      await page.keyboard.press(' ');
+      await page.waitForFunction(`gameState === 'playing' && frameCount > ${frame + 10}`);
+      assert.ok(problems.length && problems.every(problem => /broken on purpose/.test(problem)), `reported: ${problems}`);
+      problems.length = 0;
+    }));
+  }
+
   test('the free flight prototype still opens', play({ lab: false }, async ({ page, problems }) => {
     await page.goto(new URL('freeflight/index.htm', page.url()).href);
     await page.waitForTimeout(1500);

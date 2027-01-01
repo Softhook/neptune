@@ -1,6 +1,7 @@
 class MoonBase {
   static BASE_HEIGHT = 20;
   static BASE_WIDTH = 100;
+  static COST = 500;
   static moonBases = [];
   static maxBalloons = 0;
   static lastId = 0; // Each has its own, as their timers are named after them
@@ -41,6 +42,16 @@ class MoonBase {
 
     GameTimer.create(`moonbase_heal_${this.id}`, () => this.heal(), 3000, true);
     GameTimer.create(`moonbase_balloon_${this.id}`, () => this.launchBarrageBalloon(), 10000, true);
+  }
+
+  // Builds a base with its middle at x, if there is money for it
+  static deploy(x) {
+    if (money <= MoonBase.COST) return;
+    money -= MoonBase.COST;
+    new MoonBase(MoonBase.BASE_WIDTH, MoonBase.BASE_HEIGHT, createVector(x, getCachedSurfaceYAtX(x)));
+    soundManager.play('shipDropOffPod');
+    announcer.speak('Base deployed', 0, 1, 1000);
+    MapLabel.scanWorld(); // Names the new base straight away
   }
 
   static updateAll() {

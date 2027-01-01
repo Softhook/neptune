@@ -260,7 +260,7 @@ class LightningStorm {
     }
 
     // Pod (if present at strike)
-    if (pod && !pod.pickedUpByShip && !pod.pickedUpByAstronaut) {
+    if (pod && !pod.isPickedUp()) {
       const damageMultiplier = getDamageMultiplier(pod.pos.x, pod.pos.y);
       if (damageMultiplier > 0) {
         explosions.push(new Explosion(createVector(pod.pos.x, pod.pos.y), 40, color(255, 255, 255), color(120, 120, 255)));
@@ -268,155 +268,36 @@ class LightningStorm {
       }
     }
 
-    // Moon bases
-    for (let i = MoonBase.moonBases.length - 1; i >= 0; i--) {
-      const base = MoonBase.moonBases[i];
-      // base.pos.x is now already at center
-      const bx = base.pos.x;
-      const by = base.pos.y + base.height / 2;
-      const damageMultiplier = getDamageMultiplier(bx, by);
-      if (damageMultiplier > 0) {
-        base.health -= Math.floor(300 * damageMultiplier); // Scaled damage (increased from 200)
-        if (base.health <= 0) {
-          explosions.push(new Explosion(createVector(bx, by), 80, color(255, 255, 255), color(180, 180, 255)));
-          MoonBase.moonBases.splice(i, 1);
-        }
-      }
-    }
-
-    // Turrets
-    for (let i = turrets.length - 1; i >= 0; i--) {
-      const t = turrets[i];
-      const damageMultiplier = getDamageMultiplier(t.pos.x, t.pos.y);
-      if (damageMultiplier > 0) {
-        t.health -= Math.floor(t.health * damageMultiplier); // Proportional damage
-        if (t.health <= 0) {
-          explosions.push(new Explosion(t.pos.copy(), 50, color(255, 255, 255), color(150, 150, 255)));
-          turrets.splice(i, 1);
-        }
-      }
-    }
-
-    // Drill Rigs
-    for (let i = DrillRig.rigs.length - 1; i >= 0; i--) {
-      const rig = DrillRig.rigs[i];
-      const damageMultiplier = getDamageMultiplier(rig.pos.x, rig.pos.y);
-      if (damageMultiplier > 0) {
-        rig.health -= Math.floor(rig.health * damageMultiplier); // Proportional damage
-        if (rig.health <= 0) {
-          explosions.push(new Explosion(rig.pos.copy(), 50, color(255, 255, 255), color(150, 150, 255)));
-          DrillRig.rigs.splice(i, 1);
-        }
-      }
-    }
-
-    // Walkers
-    for (let i = WalkerRobot.walkers.length - 1; i >= 0; i--) {
-      const walker = WalkerRobot.walkers[i];
-      const damageMultiplier = getDamageMultiplier(walker.pos.x, walker.pos.y);
-      if (damageMultiplier > 0) {
-        walker.health -= Math.floor(walker.health * damageMultiplier); // Proportional damage
-        if (walker.health <= 0) {
-          explosions.push(new Explosion(walker.pos.copy(), 40, color(255, 255, 255), color(120, 120, 255)));
-          WalkerRobot.walkers.splice(i, 1);
-        }
-      }
-    }
-
-    // Aliens (and special alien types) - apply tiered damage
-    const damageAlienArray = arr => {
-      for (let i = arr.length - 1; i >= 0; i--) {
-        const a = arr[i];
-        const damageMultiplier = getDamageMultiplier(a.pos.x, a.pos.y);
-        if (damageMultiplier > 0) {
-          a.health -= Math.floor((a.health || 100) * damageMultiplier); // Proportional damage
-          if (a.health <= 0) {
-            explosions.push(new Explosion(a.pos.copy(), a.size || 30, color(255, 255, 255), color(150, 150, 255)));
-            soundManager.play('alienDestruction');
-            arr.splice(i, 1);
-          }
-        }
+    // Things whose health has run out are removed by their own update, as with any other damage
+    const strike = (things, damage) => {
+      for (const thing of things) {
+        const damageMultiplier = getDamageMultiplier(thing.pos.x, thing.pos.y);
+        if (damageMultiplier > 0) thing.health -= damage(thing) * damageMultiplier;
       }
     };
-    damageAlienArray(Alien.aliens);
-    damageAlienArray(Hunter.hunters);
-    damageAlienArray(Zapper.zappers);
-    damageAlienArray(Destroyer.destroyers);
+    const allHealth = thing => thing.health; // A direct strike kills, whatever the health
+    strike(flyingAliens(), allHealth);
+    strike([...Nest.nests, ...AlienFortress.fortresses], allHealth);
+    strike([...turrets, ...DrillRig.rigs, ...WalkerRobot.walkers], allHealth);
+    strike(Shield.shields, () => 100);
+
+    for (const base of MoonBase.moonBases) {
+      base.health -= Math.floor(300 * getDamageMultiplier(base.pos.x, base.pos.y + base.height / 2));
+    }
+    for (const wingman of [...Wingman.wingmen]) {
+      const damageMultiplier = getDamageMultiplier(wingman.pos.x, wingman.pos.y);
+      if (damageMultiplier > 0) wingman.takeDamage(wingman.health * damageMultiplier); // Which may remove it
+    }
+    for (const worm of AlienWorm.worms) {
+      const damageMultiplier = Math.max(...worm.segments.map(({ pos }) => getDamageMultiplier(pos.x, pos.y)));
+      worm.health -= worm.health * damageMultiplier;
+    }
 
     // Plants
-    for (let i = AlienPlant.plants.length - 1; i >= 0; i--) {
-      const plant = AlienPlant.plants[i];
-      const damageMultiplier = getDamageMultiplier(plant.pos.x, plant.pos.y);
-      if (damageMultiplier > 0) {
+    for (const plant of [...AlienPlant.plants]) {
+      if (getDamageMultiplier(plant.pos.x, plant.pos.y) > 0) {
         explosions.push(new Explosion(plant.pos.copy(), plant.size || 30, color(255, 255, 255), color(150, 150, 255)));
-        AlienPlant.destroyPlant(i);
-      }
-    }
-
-    // Nests
-    for (let i = Nest.nests.length - 1; i >= 0; i--) {
-      const nest = Nest.nests[i];
-      const damageMultiplier = getDamageMultiplier(nest.pos.x, nest.pos.y);
-      if (damageMultiplier > 0) {
-        nest.health -= Math.floor((nest.health || 100) * damageMultiplier); // Proportional damage
-        if (nest.health <= 0) {
-          explosions.push(new Explosion(nest.pos.copy(), nest.size || 40, color(255, 255, 255), color(150, 150, 255)));
-          Nest.nests.splice(i, 1);
-        }
-      }
-    }
-
-    // Fortresses
-    for (let i = AlienFortress.fortresses.length - 1; i >= 0; i--) {
-      const fort = AlienFortress.fortresses[i];
-      const damageMultiplier = getDamageMultiplier(fort.pos.x, fort.pos.y);
-      if (damageMultiplier > 0) {
-        fort.health -= Math.floor((fort.health || 100) * damageMultiplier); // Proportional damage
-        if (fort.health <= 0) {
-          explosions.push(new Explosion(fort.pos.copy(), fort.size || 60, color(255, 255, 255), color(150, 150, 255)));
-          AlienFortress.fortresses.splice(i, 1);
-        }
-      }
-    }
-
-    // AlienWorms - check each segment
-    for (let i = AlienWorm.worms.length - 1; i >= 0; i--) {
-      const worm = AlienWorm.worms[i];
-      let maxDamageMultiplier = 0;
-      for (const segment of worm.segments) {
-        const damageMultiplier = getDamageMultiplier(segment.pos.x, segment.pos.y);
-        maxDamageMultiplier = Math.max(maxDamageMultiplier, damageMultiplier);
-      }
-      if (maxDamageMultiplier > 0) {
-        worm.health -= Math.floor((worm.health || 100) * maxDamageMultiplier);
-        if (worm.health <= 0 && worm.takeDamage) {
-          worm.takeDamage(worm.health); // Trigger worm death
-        }
-      }
-    }
-
-    // Shields - damage or destroy
-    for (let i = Shield.shields.length - 1; i >= 0; i--) {
-      const shield = Shield.shields[i];
-      const damageMultiplier = getDamageMultiplier(shield.pos.x, shield.pos.y);
-      if (damageMultiplier > 0) {
-        shield.health -= Math.floor(100 * damageMultiplier); // Heavy damage to shields
-        if (shield.health <= 0) {
-          Shield.shields.splice(i, 1);
-        }
-      }
-    }
-
-    // Wingmen - player units are affected
-    for (let i = Wingman.wingmen.length - 1; i >= 0; i--) {
-      const wingman = Wingman.wingmen[i];
-      const damageMultiplier = getDamageMultiplier(wingman.pos.x, wingman.pos.y);
-      if (damageMultiplier > 0) {
-        wingman.health -= Math.floor((wingman.health || 100) * damageMultiplier);
-        if (wingman.health <= 0) {
-          explosions.push(new Explosion(wingman.pos.copy(), wingman.size || 30, color(255, 255, 255), color(150, 150, 255)));
-          Wingman.wingmen.splice(i, 1);
-        }
+        plant.destroy();
       }
     }
 

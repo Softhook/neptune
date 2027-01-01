@@ -41,6 +41,55 @@ describe('weather', { concurrency: 4 }, () => {
       assert.deepEqual([r.moved, r.joined, r.over, r.sane], [true, true, true, true]);
     }));
   }
+
+  test('lightning destroys things in the same way as anything else', play(async ({ run }) => {
+    const r = await run(() => {
+      const still = createVector(0, 0), at = x => createVector(ship.pos.x + x, 200), strike = ({ x, y }) => lightningStorm.applyStrikeDestruction(x, y);
+      Alien.aliens = [];
+      Nest.nests = [];
+
+      const alien = new Alien(at(600), still, 30), nest = new Nest(at(600), 40, color(0, 200, 0)), wingman = new Wingman(at(900), still, 14);
+      for (let i = 0; i < 5; i++) Alien.aliens.push(new Alien(at(1500 + i * 100), still, 30)); // Or the level would end
+      Alien.aliens.push(alien);
+      Nest.nests.push(nest);
+      alien.health = 2.5; // As after an upgraded bullet
+      alien.hasGrabbedPod = true;
+      pod.updatePickupState('alien');
+      pod.pos = alien.pos.copy();
+      wingman.isActive = true;
+      Wingman.wingmen.push(wingman);
+
+      const walker = new WalkerRobot(at(-600)), base = new MoonBase(100, 20, at(1200));
+      WalkerRobot.walkers.push(walker);
+      Lab.press('x');
+      astronaut.mountWalker(walker);
+
+      money = 0;
+      for (const thing of [alien, wingman, walker, base]) strike(thing.pos);
+      const carried = pod.pickedUpByAlien, ruins = RuinedBase.ruinedBases.length;
+      Lab.step(1);
+      return {
+        carried, podFree: !pod.isPickedUp(), paid: money, alien: Alien.aliens.includes(alien), nest: Nest.nests.includes(nest),
+        wingmen: Wingman.wingmen.length, cooldown: !Wingman.canSpawn, walkers: WalkerRobot.walkers.length, riding: Boolean(astronaut.ridingWalker),
+        base: MoonBase.moonBases.includes(base), ruins: RuinedBase.ruinedBases.length - ruins, healing: GameTimer.exists(`moonbase_heal_${base.id}`)
+      };
+    });
+    assert.deepEqual(r, {
+      carried: true, podFree: true, paid: 400, alien: false, nest: false, wingmen: 0, cooldown: true, walkers: 0, riding: false,
+      base: false, ruins: 1, healing: false
+    });
+  }));
+
+  test('rigs and walkers can be worn down to nothing', play(async ({ run }) => {
+    const r = await run(() => {
+      DrillRig.placeRig(createVector(2000, 300));
+      WalkerRobot.walkers.push(new WalkerRobot(createVector(2200, 300)));
+      DrillRig.rigs[0].health = WalkerRobot.walkers[0].health = 0;
+      Lab.step(1);
+      return [DrillRig.rigs.length, WalkerRobot.walkers.length];
+    });
+    assert.deepEqual(r, [0, 0]);
+  }));
 });
 
 // Keeps the player out of trouble

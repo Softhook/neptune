@@ -149,7 +149,7 @@ class Missile extends Entity {
     for (const target of targets) {
       // Use squared distance to avoid sqrt until needed for damage calculation
       const distSq = distanceSq(this.pos, target.pos);
-      const adjustedRadius = this.explosionRadius + target.size / 2;
+      const adjustedRadius = this.explosionRadius + (target.size || target.width) / 2; // Bases have a width
       const adjustedRadiusSq = adjustedRadius * adjustedRadius;
 
       // Check if target is within the adjusted explosion radius

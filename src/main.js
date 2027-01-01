@@ -40,7 +40,17 @@ function setup() {
   gameState = 'loading';
 }
 
+// p5 stops drawing for good if draw() throws, so errors are caught here to leave the error screen working
 function draw() {
+  try {
+    advanceAndDraw();
+  } catch (error) {
+    console.error('The game crashed:', error);
+    crash();
+  }
+}
+
+function advanceAndDraw() {
   stepAccumulator += Math.min(deltaTime, STEP_MS * MAX_STEPS_PER_DRAW);
   while (stepAccumulator >= STEP_MS) {
     stepAccumulator -= STEP_MS;
@@ -92,15 +102,12 @@ function displayLoadingScreen() {
   }
 }
 
-window.onerror = function (message, source, lineno, colno, error) {
-  // Global error handler
-  if (debug) {
-    debug.error('Unhandled error:', error);
-  } else {
-    console.error('Unhandled error:', error);
-  }
+// Shows the error screen, where any key starts a new game
+function crash() {
   gameState = 'error';
-  alert('An unexpected error occurred. The game will restart.');
-  resetGame();
-  return true;
-};
+  if (soundManager) soundManager.stopAll();
+  GameTimer.timers = {}; // One of them may be what went wrong
+}
+
+// Errors outside draw(), such as in a key press. The browser reports them in the console itself
+window.onerror = () => crash();

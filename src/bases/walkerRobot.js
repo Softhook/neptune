@@ -344,7 +344,9 @@ class WalkerRobot extends Entity {
       WalkerRobot.spawnCooldown--;
     }
     for (let i = WalkerRobot.walkers.length - 1; i >= 0; i--) {
-      WalkerRobot.walkers[i].update();
+      const walker = WalkerRobot.walkers[i];
+      if (walker.health > 0) walker.update();
+      else walker.destroy(); // Worn down by the weather
     }
   }
 
