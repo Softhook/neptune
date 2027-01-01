@@ -75,6 +75,8 @@ describe('drawing', { concurrency: 4 }, () => {
         THREE.Object3D.prototype.updateMatrixWorld = updateMatrixWorld;
         const ground = scene.children.filter(mesh => mesh.isMesh && mesh.castShadow && mesh.receiveShadow && !mesh.position.x && mesh.geometry.attributes.position.count > 3000);
         if (ground.length !== 3) return `found ${ground.length} strips of ground`;
+      const back = ground.filter(({ geometry }) => geometry.attributes.position.array.every((v, k) => k % 3 !== 2 || v < 0));
+      if (back.length !== 1) return `found ${back.length} backs of hills`;
         // Look from the camera, straight ahead, at a place just above each point of the line
         const places = [];
         for (let i = 20; i < moonSurface.length - 20; i += 5) {
@@ -82,6 +84,11 @@ describe('drawing', { concurrency: 4 }, () => {
           const toLine = new THREE.Vector3(x, VIEW_HEIGHT - y + 1, 0).sub(eye), distance = toLine.length();
           const [hit] = new THREE.Raycaster(eye, toLine.normalize(), 0, distance - 2).intersectObjects(ground);
           if (hit && distance - hit.distance > 12) places.push(Math.round(x));
+        for (const side of [-700, 700]) { // From one side, the back of a hill must not show past its edge
+          const from = new THREE.Vector3(x + side, 650, 1570), past = new THREE.Vector3(x, VIEW_HEIGHT - y + 3, 0).sub(from).normalize();
+          const caster = new THREE.Raycaster(from, past), [first] = caster.intersectObjects(ground);
+          if (first && first.object === back[0]) places.push(`${Math.round(x)} from ${side}`);
+        }
         }
         return places;
       }, size);

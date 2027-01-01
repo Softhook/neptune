@@ -25,11 +25,11 @@ const Scene3D = (() => {
   // The ground near the plane of play is made of three strips. The lip is narrow, and holds the line you can hit,
   // with a column of facets for every point of it. The slopes fall away from it on both sides. They are always
   // lower than the line as the camera sees it, so nothing in front can hide it, and nothing behind can be taken for it.
-  //   each  how many points of the ground one column of facets covers
+  //   each  about how many points of the ground one column of facets covers
   const LIP = { each: 1, rows: [20, 7, 0, -8, -30] };
   const FRONT_SLOPE = { each: 3, rows: [480, 455, 400, 345, 295, 250, 210, 174, 142, 114, 89, 67, 48, 31, 17, 6] };
   const BACK_SLOPE = { each: 6, rows: [-14, -50, -95, -160, -250] };
-  const REACH = 200;          // How far a change to the ground can show to either side
+  const REACH = 240;          // How far a change to the ground can show to either side
 
   const FRONT_LAYER = 1;      // Creatures and shots are drawn again in front of the hills and bosses, and the ship in front of those
   const SHIP_LAYER = 2;
@@ -272,12 +272,30 @@ const Scene3D = (() => {
     return [i * ground.step, height - Math.abs(z) * (z < 0 ? 0.4 : 0.3) - (Math.abs(z) > 10 ? 25 : 0), z]; // Its edges dive under the slopes
   }
 
+  // The lip is lit and coloured like the top of the slope in front of it. Left to its own shape it would be shaded
+  // as the thin tube it is, and stand out as a dark line along the ridge
+  function lipNormal(i) {
+    const reach = Math.max(1, Math.round(15 / ground.step));
+    const rise = (ring(ground.heights, i + reach) - ring(ground.heights, i - reach)) / (2 * reach * ground.step), length = Math.hypot(rise, 1, 0.4);
+    return [-rise / length, 1 / length, 0.4 / length];
+  }
+  const lipColor = (x, y, z, upness) => groundColor(x, y, 6, upness);
+
+  // The back of a hill near the side of the screen would show past its edge, as if it were the edge itself, unless it is
+  // as low as the ground some way to either side
+  function lowestWithin(i, distance) {
+    const reach = Math.ceil(distance / ground.step);
+    let low = Infinity;
+    for (let k = -reach; k <= reach; k++) low = Math.min(low, ring(ground.heights, i + k));
+    return low;
+  }
+
   function slopePoint(i, z) {
     const x = i * ground.step, away = Math.abs(z), edge = z === FRONT_SLOPE.rows[0], height = ring(ground.heights, i);
     const level = mix(mix(height, ring(ground.soft, i), smooth(0, 70, away)), ring(ground.broad, i), smooth(50, 330, away));
     const landmark = landmarkAt(x), strength = landmark ? landmarkStrength(landmark.across) : 0;
     const smoothness = landmark ? 1 - strength * (1 - (ROUGHNESS[landmark.kind] ?? 1)) : 1;
-    if (z < 0) return [x, level - 6 - away * 0.85 + (lumps(x, z, 70, 9) - 0.5) * away * 0.35, z];
+    if (z < 0) return [x, Math.min(level, lowestWithin(i, 20 + away * 0.75)) - 6 - away * 0.85 + (lumps(x, z, 70, 9) - 0.5) * away * 0.35, z];
     // Spurs and gullies run down the slope, with loose rock between them
     const spur = 1 - Math.abs(lumps(x + z * 0.35, z * 0.3, 150, 5) * 2 - 1);
     const rough = (spur - 0.5) * Math.min(105, away * 0.42) + (lumps(x, z, 46, 21) - 0.5) * Math.min(34, away * 0.3)
@@ -295,17 +313,21 @@ const Scene3D = (() => {
     ground = measureGround();
     if (!strips.length) {
       strips = [LIP, FRONT_SLOPE, BACK_SLOPE].map(({ each, rows }) => {
-        const cols = count / each, mesh = makeMesh(cols * (rows.length - 1) * 18);
+        const cols = Math.round(count / each), mesh = makeMesh(cols * (rows.length - 1) * 18);
         mesh.castShadow = true;
         addLand(mesh, 2000);
-        return { mesh, cols, rows: rows.length - 1, point: rows === LIP.rows ? (i, j) => lipPoint(i, rows[j]) : (i, j) => slopePoint(i * each, rows[j]), each, facets: rows === LIP.rows ? 0 : 0.35 };
+        const strip = { mesh, cols, rows: rows.length - 1, each };
+        const place = i => Math.round(i * count / cols); // The point of the ground where a column starts, as they may not divide evenly
+        return rows === LIP.rows
+          ? { ...strip, point: (i, j) => lipPoint(i, rows[j]), paint: lipColor, facets: 0, normal: lipNormal }
+          : { ...strip, point: (i, j) => slopePoint(place(i), rows[j]), paint: groundColor, facets: 0.35 };
       });
       repaint = true;
     }
     const changed = ground.heights.flatMap((height, i) => (repaint || height !== before.heights[i] ? [i] : []));
     repaint = false;
     if (!changed.length) return;
-    for (const { mesh, cols, rows, point, each, facets } of strips) {
+    for (const { mesh, cols, rows, point, paint, each, facets, normal } of strips) {
       const wanted = new Uint8Array(cols), reach = Math.ceil(REACH / ground.step / each);
       let until = -Infinity; // Columns before this one are marked already
       for (const i of changed) {
@@ -313,12 +335,13 @@ const Scene3D = (() => {
         for (let c = Math.max(until, middle - reach); c <= middle + reach; c++) wanted[((c % cols) + cols) % cols] = 1;
         until = middle + reach + 1;
       }
-      fillGrid(mesh, cols, rows, point, groundColor, facets, wanted);
+      fillGrid(mesh, cols, rows, point, paint, facets, wanted, normal);
     }
   }
 
-  // Fills a mesh with a grid of triangles, alternating the diagonal. wanted marks the columns to fill, if not all
-  function fillGrid(mesh, cols, rows, point, paint, facets, wanted = null) {
+  // Fills a mesh with a grid of triangles, alternating the diagonal. wanted marks the columns to fill, if not all,
+  // and given works out the normal of a whole column, if it isn't to come from the shape of the grid
+  function fillGrid(mesh, cols, rows, point, paint, facets, wanted = null, given = null) {
     const { position: P, normal: N, color: C } = mesh.geometry.attributes, strip = rows * 18; // Floats in one column
     const bare = new Map(), finished = new Map(); // Columns of points, before and after working out their normals and colours
     const keep = (columns, k, make) => {
@@ -328,8 +351,9 @@ const Scene3D = (() => {
     };
     const points = k => keep(bare, k, () => Array.from({ length: rows + 1 }, (_, j) => point(k, j)));
     const column = k => keep(finished, k, () => {
-      const before = points(k - 1), here = points(k), after = points(k + 1);
+      const before = points(k - 1), here = points(k), after = points(k + 1), normal = given && given(k);
       return here.map((p, j) => {
+        if (normal) return Object.assign([...p], { normal, color: paint(p[0], p[1], p[2], normal[1]) });
         const a = before[j], b = after[j], c = here[Math.max(0, j - 1)], d = here[Math.min(rows, j + 1)];
         const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - c[0], vy = d[1] - c[1], vz = d[2] - c[2];
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, length = Math.hypot(nx, ny, nz) || 1;
