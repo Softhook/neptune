@@ -174,4 +174,30 @@ describe('the rules', { concurrency: 4 }, () => {
     });
     assert.deepEqual(r, { off: 0, damage: 5 });
   }));
+
+  test('turrets hit nests and fortresses, whichever side they are on', play(async ({ run }) => {
+    const misses = await run(() => {
+      const turret = new Turret(createVector(ship.pos.x, 200)), misses = [];
+      turret.accuracy = 0; // Or chance decides
+      for (const Kind of [Nest, AlienFortress]) {
+        for (let angle = 0; angle < TWO_PI; angle += PI / 6) {
+          const target = new Kind(p5.Vector.fromAngle(angle, 150).add(turret.pos), 40, color(0, 200, 0)), before = target.health;
+          Alien.aliens = [];
+          Nest.nests = [];
+          AlienFortress.fortresses = [];
+          (Kind === Nest ? Nest.nests : AlienFortress.fortresses).push(target);
+          Bullet.activeObjects = [];
+          turret.shoot(target);
+          const [bullet] = Bullet.activeObjects;
+          for (let i = 0; i < 60 && target.health === before; i++) {
+            bullet.pos.add(bullet.vel); // Without the ground in the way
+            bullet.checkCollisions();
+          }
+          if (target.health === before) misses.push(`${Kind.name} at ${Math.round(degrees(angle))}`);
+        }
+      }
+      return misses;
+    });
+    assert.deepEqual(misses, []);
+  }));
 });

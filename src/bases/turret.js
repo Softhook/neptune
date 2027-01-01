@@ -98,10 +98,8 @@ class Turret extends Entity {
   getTargetPosition(target) {
     if (target instanceof AlienWorm) {
       return target.segments[0].pos;
-    } else if (target instanceof AlienFortress) {
-      return createVector(target.pos.x + target.size / 2, target.pos.y + target.size / 2);
-    } else if (target instanceof Nest) {
-      return createVector(target.pos.x + target.size / 2, target.pos.y + target.size / 2);
+    } else if (target instanceof AlienFortress || target instanceof Nest) {
+      return createVector(target.pos.x, target.pos.y + 10); // They are drawn, and hit, this much lower
     } else if (target && target.pos) {
       return target.pos;
     }
