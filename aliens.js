@@ -35,7 +35,7 @@ class AlienPlant extends Entity {
         random(200, 255)
       );
     }
-    
+
     return color(
       constrain(red(clusterColor) + random(-70, 70), 100, 255),
       constrain(green(clusterColor) + random(-70, 70), 100, 255),
@@ -88,7 +88,7 @@ class AlienPlant extends Entity {
 
   update() {
     if (this.currentSize < this.maxSize) {
-      this.currentSize += DiamondRain.isActive 
+      this.currentSize += DiamondRain.isActive
         ? random(AlienPlant.enhancedGrowthRate[0], AlienPlant.enhancedGrowthRate[1])
         : this.growthRate;
       if (!this.isDecaying && random() < this.decayChance) this.isDecaying = true;
@@ -97,8 +97,7 @@ class AlienPlant extends Entity {
         this.createNest();
       }
     }
-    
-    
+
     if (this.isDecaying || this.currentSize >= this.maxSize) this.health -= this.decayRate;
     if (this.health <= 0) this.destroy();
     this.updatePosition();
@@ -164,7 +163,6 @@ static isInCluster(pos) {
       AlienPlant.lastSpawnTime = currentTime;
     }
   }
-
 
   static spawnNewPlant() {
     if (AlienPlant.clusterCenters.length === 0 || random() < 0.1) {
@@ -353,23 +351,6 @@ static isInCluster(pos) {
     }
   }
 
-  static checkCollisionWithWorm(worm) {
-    if (!worm || !worm.segments || worm.segments.length === 0) return;
-    
-    for (let i = AlienPlant.plants.length - 1; i >= 0; i--) {
-      let plant = AlienPlant.plants[i];
-      // Use squared distance to avoid sqrt
-      const dx = plant.pos.x - worm.segments[0].pos.x;
-      const dy = plant.pos.y - worm.segments[0].pos.y;
-      const minDist = worm.segments[0].size / 2 + plant.currentSize / 2;
-      if (dx * dx + dy * dy < minDist * minDist) {
-        if (plant.takeDamage(1)) {
-          AlienPlant.destroyPlant(i);
-        }
-      }
-    }
-  }
-
   static destroyPlant(index) {
     let plant = AlienPlant.plants[index];
     if (plant?.isAnchoredToReed && typeof WindReed !== 'undefined') {
@@ -440,7 +421,6 @@ class Nest extends Entity {
     }
 
     // Draw health bar
-    //noStroke();
     fill(0, 255, 0);
     rect(-this.size / 2, -this.size / 2 - 10, this.size * (this.health / 5), 5);
 
@@ -485,7 +465,7 @@ class Nest extends Entity {
 
   let distToPlayer = dist(this.pos.x, this.pos.y, ship.pos.x, ship.pos.y);
   let distToAstronaut = isWalking && !astronaut.isInShip ? dist(this.pos.x, this.pos.y, astronaut.pos.x, astronaut.pos.y) : Infinity;
-  
+
   if (distToPlayer < 500 || distToAstronaut < 500) {
     this.shoot();
     this.spawnWorm();
@@ -500,10 +480,10 @@ class Nest extends Entity {
   activateBurstDefense() {
     this.burstDefenseCooldown = this.burstDefenseMaxCooldown;
     this.currentBurstFrame = this.burstDefenseAnimationFrames;
-    
+
     let awayVector = p5.Vector.sub(ship.pos, this.pos).normalize().mult(this.burstDefenseForce);
     ship.vel.add(awayVector);
-    
+
     soundManager.play('nestBurstDefense');
   }
 
@@ -521,7 +501,7 @@ shoot() {
     } else {
       target = ship;
     }
-    
+
     let bulletVel = p5.Vector.sub(target.pos, this.pos).normalize().mult(this.bulletVelocity);
     Bullet.addBullet(this.pos.copy(), bulletVel, this.bulletSize, false);
     this.shootCooldown = random(90, this.maxShootCooldown);
@@ -532,7 +512,7 @@ shoot() {
     for (let i = Nest.nests.length - 1; i >= 0; i--) {
       let nest = Nest.nests[i];
       nest.update();
-      
+
       if (nest.health <= 0) {
         if (nest.isAnchoredToReed && typeof WindReed !== 'undefined') {
           WindReed.unregisterAttachment(nest.attachedReedId, nest);
@@ -571,13 +551,13 @@ static createNests(count) {
       // Only check distance for the first nest
       if (i === 0 && attempts < maxAttempts) {
         let distanceOk = abs(nestPos.x - playerX) >= minDistanceFromPlayer;
-        let otherNestsOk = Nest.nests.every(nest => 
+        let otherNestsOk = Nest.nests.every(nest =>
           dist(nestPos.x, nestPos.y, nest.pos.x, nest.pos.y) >= 200
         );
         if (distanceOk && otherNestsOk) break;
       } else if (attempts >= maxAttempts || i > 0) {
         // For subsequent nests or if max attempts reached, use original logic
-        if (Nest.nests.every(nest => 
+        if (Nest.nests.every(nest =>
           dist(nestPos.x, nestPos.y, nest.pos.x, nest.pos.y) >= 200
         )) break;
       }
@@ -616,7 +596,6 @@ static createNests(count) {
   }
 }
 
-
   static drawNests() {
     for (let nest of Nest.nests) {
       if (isInView(nest.pos, nest.size)) {
@@ -633,26 +612,26 @@ class AlienFortress extends Nest {
   constructor(pos, size, colory, attachedReedId=null) {
     super(pos, size * 2, colory, attachedReedId); // 2x larger than nest
     this.uniqueId = `fortress-${Math.floor(random(1e9))}`;
-    
+
     // Much higher health
     this.health = 40; // 8x nest health
     this.maxHealth = 40;
-    
+
     // Stronger burst response
     this.burstDefenseRadius = 400; // 2x nest radius
     this.burstDefenseMaxCooldown = 180; // Faster cooldown
     this.burstDefenseForce = 6; // 2x nest force
     this.burstDefenseAnimationFrames = 40;
-    
+
     // Larger and more damaging bullets
     this.bulletVelocity = 8; // Faster bullets
     this.bulletSize = 12; // bigger bullet size
     this.bulletDamage = 3; // More damage
     this.maxShootCooldown = 45; // Shoots more frequently
-    
+
     // Higher worm spawn chance
     this.wormSpawnChance = 0.005; // 5x nest chance
-    
+
     // Visual distinction
     this.color = colory || color(200, 0, 0); // Red color
     this.color.setAlpha(255);
@@ -701,7 +680,7 @@ class AlienFortress extends Nest {
       } else {
         target = ship;
       }
-      
+
       let bulletVel = p5.Vector.sub(target.pos, this.pos).normalize().mult(this.bulletVelocity);
       // Create larger, more damaging bullet
       let bullet = Bullet.addBullet(this.pos.copy(), bulletVel, this.bulletSize, false);
@@ -713,7 +692,7 @@ class AlienFortress extends Nest {
     for (let i = AlienFortress.fortresses.length - 1; i >= 0; i--) {
       let fortress = AlienFortress.fortresses[i];
       fortress.update();
-      
+
       if (fortress.health <= 0) {
         if (fortress.isAnchoredToReed && typeof WindReed !== 'undefined') {
           WindReed.unregisterAttachment(fortress.attachedReedId, fortress);
@@ -740,10 +719,10 @@ class AlienFortress extends Nest {
     if (fortress.attachedReedId && typeof WindReed !== 'undefined') {
       WindReed.registerAttachment(fortress.attachedReedId, 'fortress', fortress);
     }
-    
+
     // Announce the transformation
     soundManager.play('nestBurstDefense'); // Reuse sound effect
-    
+
     return fortress;
   }
 }
@@ -829,14 +808,6 @@ class Alien extends Entity {
     if (this.health > 0) {
       this.checkInteractions();
     }
-  }
-
-  getStateString() {
-    if (this.attackMode) return "Attacking";
-    if (this.defensiveMode) return "Defending Nest";
-    if (this.hasGrabbedPod) return "Carrying Pod";
-    if (this.isClosestToPod()) return "Pursuing Pod";
-    return "Roaming";
   }
 
   updateBehavior() {
@@ -949,7 +920,7 @@ class Alien extends Entity {
       const dx = this.pos.x - bullet.pos.x;
       const dy = this.pos.y - bullet.pos.y;
       const distSq = dx * dx + dy * dy;
-      
+
       if (bullet.isPlayerBullet && distSq < 10000 && random() < this.dodgeChance) { // 100 * 100 = 10000
         // Only calculate actual distance when we need it for time calculation
         const distance = Math.sqrt(distSq);
@@ -962,7 +933,6 @@ class Alien extends Entity {
     }
     return false;
   }
-
 
   determineTargetPosition() {
     if (this.attackMode) {
@@ -984,7 +954,6 @@ class Alien extends Entity {
     }
     return this.getRandomTarget();
   }
-
 
   shoot(target) {
     if (this.shootCooldown <= 0 && this.isAboveSurface() && target && target.pos) {
@@ -1039,7 +1008,6 @@ class Alien extends Entity {
     return this.randomTarget;
   }
 
-
   checkInteractions() {
     this.checkPodInteraction();
     this.checkNestInteraction();
@@ -1083,7 +1051,6 @@ class Alien extends Entity {
         soundManager.play('alienPodDropOff');
         nest.podsCollected++;
 
-
         if (nest.podsCollected % 3 === 0) {
           const aliensToSpawn = level * 2;
           Alien.createAliensAtNest(aliensToSpawn, nest);
@@ -1096,7 +1063,6 @@ class Alien extends Entity {
     }
   }
 
-
   checkShootingOpportunity() {
     if (this.shootCooldown <= 0 && this.isAboveSurface()) {
       const target = this.findNearestTarget();
@@ -1104,7 +1070,6 @@ class Alien extends Entity {
     }
     this.updateShootCooldown();
   }
-
 
   findNearestTarget() {
     let nearestTarget = null;
@@ -1156,8 +1121,6 @@ class Alien extends Entity {
 
     return nearestTarget;
   }
-
-
 
   takeDamage(amount) {
     this.health -= amount;
@@ -1308,7 +1271,6 @@ class Alien extends Entity {
     }
   }
 
-
   static getClosestAlienToPod() {
     if (!pod || !pod.pos) return null;
 
@@ -1317,7 +1279,6 @@ class Alien extends Entity {
       return distance < closest.distance ? { alien, distance } : closest;
     }, { alien: null, distance: Infinity }).alien;
   }
-
 
   static createAliens(count, color) {
     const aliensToCreate = Math.min(count, Alien.MAX_ALIENS - Alien.aliens.length);
@@ -1331,7 +1292,6 @@ class Alien extends Entity {
       Alien.aliens.push(new Alien(pos, vel, 30, 300, color));
     }
   }
-
 
   static createAliensAtNest(count, nest) {
     if (Alien.aliens.length < Alien.MAX_ALIENS) {
@@ -1399,12 +1359,12 @@ update() {
   } else {
     this.state = 'circle';
     this.circlingAngle += this.circlingSpeed;
-    
+
     let targetPos = p5.Vector.add(
       this.target.pos,
       p5.Vector.fromAngle(this.circlingAngle).mult(this.circlingRadius)
     );
-    
+
     let direction = p5.Vector.sub(targetPos, this.pos).normalize().mult(0.7 * moveFactor);
     this.vel.add(direction).limit(this.maxSpeed * 0.8 * moveFactor);
   }
@@ -1428,9 +1388,9 @@ updateTarget() {
     if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
- 
+
     let pulseSize = map(sin(this.pulsePhase), -1, 1, 1, this.maxPulseSize);
-    let currentSize = this.size * pulseSize;  
+    let currentSize = this.size * pulseSize;
     fill(200, 255, 0);
     ellipse(0, 0, currentSize, currentSize);
 
@@ -1464,12 +1424,11 @@ checkShootingOpportunity() {
     return newHunter;
   }
 
-
 static updateHunters() {
   for (let i = Hunter.hunters.length - 1; i >= 0; i--) {
     const hunter = Hunter.hunters[i];
     hunter.update();
-    
+
     if (hunter.health <= 0) {
       explosions.push(new Explosion(hunter.pos, hunter.size, color(200, 255, 0), color(0, 255, 0)));
       money += 150;
@@ -1510,7 +1469,6 @@ class Zapper extends Hunter {
     this.zapExplosionTimer = 0;
     this.runAwaySpeed = 3; // Speed at which the Zapper runs away
   }
-
 
   freeze(duration) {
     super.freeze(duration);
@@ -1553,13 +1511,12 @@ class Zapper extends Hunter {
     this.zapCooldown = this.maxZapCooldown;
     this.isZapping = true;
     this.zapExplosionTimer = this.zapExplosionDuration;
-    //soundManager.play('zapperZap'); // Assuming you'll add this sound
   }
 
   draw() {
     push();
     translate(this.pos.x, this.pos.y);
-    
+
     if (!Scene3D.active) {
       fill(this.color);
       ellipse(0, 0, this.size, this.size);
@@ -1572,7 +1529,7 @@ class Zapper extends Hunter {
       stroke(0, 255, 255, map(this.zapExplosionTimer, this.zapExplosionDuration, 0, 255, 0));
       strokeWeight(2);
       ellipse(0, 0, explosionSize);
-    }  
+    }
     pop();
   }
 
@@ -1593,7 +1550,7 @@ static updateZappers() {
   for (let i = Zapper.zappers.length - 1; i >= 0; i--) {
     const zapper = Zapper.zappers[i];
     zapper.update();
-    
+
     if (zapper.health <= 0) {
       explosions.push(new Explosion(zapper.pos, zapper.size, color(235, 205, 255), color(235, 255, 100)));
       money += 200;
@@ -1629,7 +1586,7 @@ class Destroyer extends Hunter {
     this.maxSpeed = 2;
     this.acceleration = 0.1;
     this.health = 10; // Keeping original health
-    
+
     // Inherit pulsing behavior from Hunter
     this.pulsePhase = 0;
     this.pulseSpeed = 0.1;
@@ -1695,31 +1652,31 @@ class Destroyer extends Hunter {
     if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
-    
+
     let pulseSize = map(sin(this.pulsePhase), -1, 1, 1, this.maxPulseSize);
     let currentSize = this.size * pulseSize;
-    
+
     fill(this.color);
     ellipse(0, 0, currentSize, currentSize);
-    
+
     pop();
   }
 
   findNewTarget() {
     let possibleTargets = [...MoonBase.moonBases, ...turrets, ...Shield.shields, ...DrillRig.rigs];
-    
+
     // Add active player drone
     if (activeDrone && activeDrone.active) {
       possibleTargets.push(activeDrone);
     }
-    
+
     // Add base defense drones
     for (const base of MoonBase.moonBases) {
       if (base.drone && base.drone.active) {
         possibleTargets.push(base.drone);
       }
     }
-    
+
     return possibleTargets.reduce((closest, current) => {
       let d = p5.Vector.dist(this.pos, current.pos);
       return d < closest.dist ? { target: current, dist: d } : closest;
@@ -1785,7 +1742,7 @@ static updateDestroyers() {
   for (let i = Destroyer.destroyers.length - 1; i >= 0; i--) {
     const destroyer = Destroyer.destroyers[i];
     destroyer.update();
-    
+
     if (destroyer.health <= 0) {
       explosions.push(new Explosion(destroyer.pos, destroyer.size, color(153, 255, 204), color(0, 255, 0)));
       money += 150;
@@ -1824,7 +1781,7 @@ class AlienWorm {
         angle: 0,
         tentacles: []
       });
-      
+
       // Add tentacles to each segment
       if (i === 0) {  // More tentacles for the head
         for (let j = 0; j < 6; j++) {
@@ -1853,10 +1810,7 @@ class AlienWorm {
     this.slowMovementFactor = 1;
   }
 
-
-
   update() {
-
     if (this.isFrozen) {
       this.freezeTimer--;
       if (this.freezeTimer <= 0) {
@@ -1917,7 +1871,7 @@ class AlienWorm {
 
   draw() {
     push();
-    
+
     // Draw all segment bodies first (no stroke)
     fill(this.color);
     noStroke();
@@ -1925,41 +1879,41 @@ class AlienWorm {
       let segment = this.segments[i];
       ellipse(segment.pos.x, segment.pos.y, segment.size, segment.size * 0.8);
     }
-    
+
     // Draw all tentacles with stroked lines
     stroke(this.color);
     for (let i = 0; i < this.segments.length; i++) {
       let segment = this.segments[i];
       strokeWeight(segment.size * 0.1);
-      
+
       for (let tentacle of segment.tentacles) {
         let tentacleAngle = segment.angle + tentacle.angle;
         let x1 = segment.pos.x + cos(tentacleAngle) * segment.size * 0.5;
         let y1 = segment.pos.y + sin(tentacleAngle) * segment.size * 0.5;
         let x2 = x1 + cos(tentacleAngle) * tentacle.length;
         let y2 = y1 + sin(tentacleAngle) * tentacle.length;
-        
+
         line(x1, y1, x2, y2);
       }
     }
-    
+
     // Draw all tentacle tips (no stroke)
     noStroke();
     fill(this.color);
     for (let i = 0; i < this.segments.length; i++) {
       let segment = this.segments[i];
-      
+
       for (let tentacle of segment.tentacles) {
         let tentacleAngle = segment.angle + tentacle.angle;
         let x1 = segment.pos.x + cos(tentacleAngle) * segment.size * 0.5;
         let y1 = segment.pos.y + sin(tentacleAngle) * segment.size * 0.5;
         let x2 = x1 + cos(tentacleAngle) * tentacle.length;
         let y2 = y1 + sin(tentacleAngle) * tentacle.length;
-        
+
         ellipse(x2, y2, segment.size * 0.2);
       }
     }
-    
+
     pop();
   }
 
@@ -1968,7 +1922,7 @@ class AlienWorm {
     for (let base of MoonBase.moonBases) {
       for (let segment of this.segments) {
         // base.pos.x is now at center, so check if within half width on each side
-        if (segment.pos.x > base.pos.x - base.width / 2 && 
+        if (segment.pos.x > base.pos.x - base.width / 2 &&
             segment.pos.x < base.pos.x + base.width / 2 &&
             Math.abs(segment.pos.y - base.pos.y) < segment.size / 2) {
           base.health -= 1;
@@ -1995,26 +1949,25 @@ if (isWalking && !astronaut.ridingWalker) {
     let dx = Math.abs(segment.pos.x - astronaut.pos.x);
     let dy = Math.abs(segment.pos.y - astronaut.pos.y);
     let combinedRadius = (segment.size + astronaut.size) / 2;
-    
+
     if (dx < combinedRadius && dy < combinedRadius) {
       energy -= 800;
       break; // Only damage the astronaut once per frame
     }
   }
 }
-    
+
         // Check collision with stranded astronaut
     if (RescueMission.isActive) {
         for (let segment of this.segments) {
           if (RescueMission.strandedAstronaut) {
           if (Math.abs(segment.pos.x - RescueMission.strandedAstronaut.pos.x) < segment.size / 2) {
             RescueMission.strandedAstronaut.takeDamage(50);
-            break;           
+            break;
           }
         }
       }
     }
-
 
     // Check collision with pod
     if (!pod.isPickedUp()) {
@@ -2057,7 +2010,7 @@ if (isWalking && !astronaut.ridingWalker) {
         tentacle.length += random(2, 5);
       }
     }
-    
+
     // Add a new segment at the end
     let lastSegment = this.segments[this.segments.length - 1];
     let newSegment = {
@@ -2074,7 +2027,7 @@ if (isWalking && !astronaut.ridingWalker) {
       });
     }
     this.segments.push(newSegment);
-    
+
     // Increase health and speed
     this.health += 5;
     this.speed += 0.1;
@@ -2121,7 +2074,7 @@ if (isWalking && !astronaut.ridingWalker) {
       AlienWorm.worms[i].update();
       if (AlienWorm.worms[i].health <= 0) {
         explosions.push(new Explosion(AlienWorm.worms[i].segments[0].pos, 40, color(0, 255, 0), color(0, 100, 0)));
-        
+
         // Calculate reward based on worm's length
       let reward = AlienWorm.worms[i].segments.length * 150; // Example: 150 money per segment
       money += reward;
@@ -2139,10 +2092,5 @@ if (isWalking && !astronaut.ridingWalker) {
         worm.draw();
       }
     }
-  }
-
-  static resetWorms() {
-    AlienWorm.worms = [];
-    AlienWorm.spawnCooldown = 0;
   }
 }

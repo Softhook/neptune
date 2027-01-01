@@ -656,13 +656,8 @@ const narrativeLines = narrativeLinesText
 
 let unusedLines = [...narrativeLines];
 
-function setupNarrativeSystem() {
-  initializeNarrativeSystem();
-}
-
 function initializeNarrativeSystem() {
   GameTimer.create("narrativeAnnouncement", announceRandomLine, 60000, true);
-  //console.log('narrative system initalised');
 }
 
 function announceRandomLine() {
@@ -689,12 +684,12 @@ class Announcement {
     this.volume = 1.0;
     this.rate = 1.0;
     this.pitch = 1.0;
-    
+
     // New properties for better state management
     this.isInitialized = false;
     this.queueProcessorId = null;
     this.maxRetries = 3;
-    
+
     // Default voice preferences by name
     this.defaultVoiceNames = [
       "Kate", // Index 0: Main announcer voice
@@ -703,11 +698,11 @@ class Announcement {
       "Daniel",          // Index 3: British male Narrator
       "Microsoft Zira"         // Index 4: American female voice
     ];
-    
+
     // Will store the actual voice objects that match our preferred names
     this.defaultVoices = [];
-    
-    this.initialize().catch(error => 
+
+    this.initialize().catch(error =>
       console.error('Failed to initialize Announcement:', error)
     );
   }
@@ -731,11 +726,11 @@ class Announcement {
     return new Promise((resolve, reject) => {
       const loadAttempt = () => {
         this.voices = this.synthesis.getVoices();
-        
+
         if (this.voices.length > 0) {
           // Set up default voices by name
           this.setupDefaultVoices();
-          console.log(`Loaded ${this.voices.length} voices`);
+          debug.log(`Loaded ${this.voices.length} voices`);
           resolve(this.voices);
         } else {
           setTimeout(loadAttempt, 100);
@@ -756,14 +751,14 @@ class Announcement {
       };
     });
   }
-  
+
   // New method to set up default voices based on name preferences
   // New method to set up default voices based on name preferences
   setupDefaultVoices() {
     // Log available voices for debugging
-    console.log("Available voices:");
+    debug.log("Available voices:");
     this.voices.forEach((voice, index) => {
-      console.log(`${index}: ${voice.name} (${voice.lang})`);
+      debug.log(`${index}: ${voice.name} (${voice.lang})`);
     });
 
     // --- START: Improved Fallback Logic ---
@@ -795,13 +790,11 @@ class Announcement {
     }
     // --- END: Improved Fallback Logic ---
 
-
     // Initialize with the determined best English fallback
     this.currentVoice = ultimateEnglishFallback; // Set main announcer voice
     this.defaultVoices = new Array(this.defaultVoiceNames.length).fill(ultimateEnglishFallback); // Fill defaults
 
-    console.log("Ultimate English Fallback chosen:", ultimateEnglishFallback.name, `(${ultimateEnglishFallback.lang})`);
-
+    debug.log("Ultimate English Fallback chosen:", ultimateEnglishFallback.name, `(${ultimateEnglishFallback.lang})`);
 
     // Try to find matches for our preferred voice names
     this.defaultVoiceNames.forEach((name, index) => {
@@ -822,7 +815,6 @@ class Announcement {
            );
        }
 
-
       // If still no match, try keyword match (Microsoft/Google, prioritizing English)
       if (!match && name.includes("Microsoft")) {
         match = this.voices.find(v => v.name.includes("Microsoft") && v.lang.startsWith('en'));
@@ -841,16 +833,16 @@ class Announcement {
       // If we found a specific match better than the ultimate fallback, use it
       if (match) {
         this.defaultVoices[index] = match;
-        console.log(`Voice ${index} ('${name}') set to: ${match.name} (${match.lang})`);
+        debug.log(`Voice ${index} ('${name}') set to: ${match.name} (${match.lang})`);
       } else {
         // If no specific match found, it keeps the ultimateEnglishFallback assigned earlier
-        console.log(`No specific match found for voice ${index} ('${name}'), using ultimate fallback: ${this.defaultVoices[index].name} (${this.defaultVoices[index].lang})`);
+        debug.log(`No specific match found for voice ${index} ('${name}'), using ultimate fallback: ${this.defaultVoices[index].name} (${this.defaultVoices[index].lang})`);
       }
     });
 
     // Ensure the main announcer voice is the one intended for index 0
     this.currentVoice = this.defaultVoices[0];
-    console.log(`Final main announcer voice (index 0): ${this.currentVoice.name} (${this.currentVoice.lang})`);
+    debug.log(`Final main announcer voice (index 0): ${this.currentVoice.name} (${this.currentVoice.lang})`);
   }
 
   speak(text, voiceIndex = 0, priority = 0, delay = 0) {
@@ -866,16 +858,16 @@ class Announcement {
 
     // Get the appropriate voice based on index
     let selectedVoice;
-    
+
     // If voiceIndex is a number, use our mapped default voices
     if (typeof voiceIndex === 'number') {
       // Ensure index is within bounds of our default voices array
       const safeIndex = Math.max(0, Math.min(voiceIndex, this.defaultVoices.length - 1));
       selectedVoice = this.defaultVoices[safeIndex];
-    } 
+    }
     // If voiceIndex is a string (voice name), try to find it
     else if (typeof voiceIndex === 'string') {
-      const matchedVoice = this.voices.find(v => 
+      const matchedVoice = this.voices.find(v =>
         v.name.toLowerCase().includes(voiceIndex.toLowerCase())
       );
       selectedVoice = matchedVoice || this.currentVoice;
@@ -905,7 +897,7 @@ class Announcement {
   scheduleAnnouncement(announcement, delay) {
     const timerId = `announcement_${Date.now()}`;
     const scheduledTime = Date.now() + delay;
-    
+
     const delayed = {
       announcement,
       timerId,
@@ -914,7 +906,7 @@ class Announcement {
         this.handleDelayedAnnouncement(timerId, announcement);
       }, delay)
     };
-    
+
     this.delayedAnnouncements.push(delayed);
   }
 
@@ -933,7 +925,7 @@ class Announcement {
     } else {
       this.addToQueue(announcement);
     }
-    
+
     this.processNextAnnouncement();
   }
 
@@ -953,9 +945,9 @@ class Announcement {
   }
 
   processNextAnnouncement() {
-    if (!this.isInitialized || 
-        this.synthesis.speaking || 
-        this.state !== 'idle' || 
+    if (!this.isInitialized ||
+        this.synthesis.speaking ||
+        this.state !== 'idle' ||
         this.queue.length === 0) {
       return;
     }
@@ -971,7 +963,6 @@ class Announcement {
 
         utterance.onstart = () => {
           this.state = 'speaking';
-          //console.log(`Starting announcement: ${announcement.text}`);
         };
 
         utterance.onend = () => {
@@ -997,7 +988,7 @@ class Announcement {
   handleSpeechError(announcement, event) {
     if (announcement.retryCount < this.maxRetries) {
       announcement.retryCount++;
-      console.log(`Retrying announcement (attempt ${announcement.retryCount})`);
+      debug.log(`Retrying announcement (attempt ${announcement.retryCount})`);
       this.queue.unshift(announcement);
     } else {
       console.error(`Failed to speak announcement after ${this.maxRetries} attempts`);
@@ -1044,7 +1035,7 @@ class Announcement {
     if (this.queueProcessorId) {
       clearInterval(this.queueProcessorId);
     }
-    
+
     // Clear all delayed announcement timeouts
     this.delayedAnnouncements.forEach(da => {
       if (da.timeoutId) {
@@ -1055,13 +1046,11 @@ class Announcement {
     // Clear queues
     this.queue = [];
     this.delayedAnnouncements = [];
-    
+
     // Cancel current speech
     if (this.synthesis.speaking) {
       this.synthesis.cancel();
     }
-    
-    //this.isInitialized = false;
   }
 }
 
@@ -1076,7 +1065,6 @@ class GameTimer {
     this.repeat = repeat;
     this.timeRemaining = delay;
     this.isActive = true;
-    //console.log(`Timer constructed: ${key}`); // Debug log
   }
 
   // Advanced by the simulation, so timers run in game time and stay in step with the physics
@@ -1087,15 +1075,12 @@ class GameTimer {
       if (timer.isActive) {
         timer.timeRemaining -= elapsedMs;
         if (timer.timeRemaining <= 0) {
-          //console.log(`Timer triggered: ${key}`); // Debug log
           timer.callback();
           if (timer.repeat) {
             timer.timeRemaining = timer.delay;
-            //console.log(`Timer reset: ${key}`); // Debug log
           } else {
             timer.isActive = false;
             delete GameTimer.timers[key];
-            //console.log(`Timer removed: ${key}`); // Debug log
           }
         }
       }
@@ -1104,12 +1089,10 @@ class GameTimer {
 
   static create(key, callback, delay, repeat = false) {
     if (GameTimer.timers[key]) {
-      //console.log(`Existing timer cleared: ${key}`); // Debug log
       GameTimer.clearTimer(key);
     }
     const timer = new GameTimer(key, callback, delay, repeat);
     GameTimer.timers[key] = timer;
-    //console.log(`Timer created: ${key}`); // Debug log
     return timer;
   }
 
@@ -1165,19 +1148,9 @@ class GameTimer {
     return activeTimers;
   }
 
-  pause() {
-    this.isActive = false;
-    console.log(`Timer paused: ${this.key}`); // Debug log
-  }
-
-  resume() {
-    this.isActive = true;
-    console.log(`Timer resumed: ${this.key}`); // Debug log
-  }
-
   reset() {
     this.timeRemaining = this.delay;
-    console.log(`Timer reset: ${this.key}`); // Debug log
+    debug.log(`Timer reset: ${this.key}`); // Debug log
   }
   static serializeTimers() {
     const serializedTimers = {};

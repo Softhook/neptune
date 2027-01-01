@@ -65,7 +65,7 @@ class AlienArtifactMission {
     // Iterate through active bullets to check for collisions with the artifact
     for (let i = Bullet.activeObjects.length - 1; i >= 0; i--) {
       let bullet = Bullet.activeObjects[i];
-      
+
       // Only player bullets can damage the artifact
       if (bullet.isPlayerBullet && bullet.active && this.artifact && !this.artifact.isDestroyed) {
         const dx = bullet.pos.x - this.artifact.pos.x;
@@ -73,7 +73,7 @@ class AlienArtifactMission {
         const distSq = dx * dx + dy * dy;
         const minDist = bullet.size / 2 + this.artifact.size;
         const minDistSq = minDist * minDist;
-        
+
         if (distSq < minDistSq) {
           // Apply damage to the artifact
           const damage = Bullet.damageMultiplier; // Adjust damage as needed
@@ -81,10 +81,10 @@ class AlienArtifactMission {
           const distance = Math.sqrt(distSq);
           debug.log(`Bullet at (${bullet.pos.x.toFixed(2)}, ${bullet.pos.y.toFixed(2)}) is ${distance.toFixed(2)} units away from Artifact.`);
           debug.log(`Artifact took damage. Current health: ${this.artifact.health}`);
-          
+
           // Recycle the bullet
           Bullet.recycle(bullet);
-          
+
           // Check if artifact is destroyed
           if (this.artifact.isDestroyed) {
             this.completeMission(true);
@@ -100,7 +100,6 @@ class AlienArtifactMission {
       debug.log("Mission timer expired before destroying the artifact.");
       this.completeMission(false);
     }
-
   }
 
   static completeMission(success = false) {
@@ -113,14 +112,13 @@ class AlienArtifactMission {
       for (let i = 0; i < 4; i++) Destroyer.spawnDestroyer();
       for (let i = 0; i < 4; i++) Hunter.spawnHunter();
       for (let i = 0; i < 4; i++) Zapper.spawnZapper();
-      
     }
 
     if (success) {
       announcer.speak("Mission complete. Alien artifact destroyed successfully. Reward deposited.", 1, 2, 0);
       money += 15000;
       debug.log("AlienArtifactMission succeeded.");
-    } else { 
+    } else {
       announcer.speak("Mission failed the aliens have launched an attack.", 1, 2, 2000);
       debug.log("AlienArtifactMission failed.");
     }
@@ -146,7 +144,6 @@ class AlienArtifactMission {
       this.artifact.draw();
     }
   }
-
 }
 
 class AlienArtifact extends Entity {
@@ -250,11 +247,6 @@ class AlienArtifact extends Entity {
   }
 }
 
-
-
-
-
-
 class SupplyRunMission {
   static isActive = false;
   static missionDuration = 4 * 60 * 1000; // 6 minutes in milliseconds
@@ -351,13 +343,11 @@ class SupplyRunMission {
         this.completeMission(true);
       }
     }
-
   }
 
   static completeMission(success = false) {
     this.isActive = false;
     GameTimer.clearTimer(this.missionTimerKey);
-
 
     if (success) {
       announcer.speak("Mission complete. Reward deposited.", 1, 2, 0);
@@ -394,7 +384,6 @@ class SupplyRunMission {
       }
     }
   }
-
 }
 
 class Supply extends Entity {
@@ -438,7 +427,6 @@ class Supply extends Entity {
     soundManager.play('supplyCollect');
   }
 }
-
 
 class BaseDefenseMission {
   static isActive = false;
@@ -564,7 +552,6 @@ class EarthDefenseMission {
     this.teleportationInProgress = true;
     this.fadeAlpha = 0;
 
-    
     soundManager.play('teleport');
     // Start teleportation effect
     this.showTeleportationEffect(() => {
@@ -667,7 +654,7 @@ class AlienPlantInfestation {
     this.isActive = true;
     this.plantsDestroyed = 0;
     this.lastKnownPlants = [...AlienPlant.plants];
-    
+
     announcer.speak(`Commander, Alien Plant are spreading rapidly. Destroy Alien Plants wherever you find them. You have 3 minutes.`, 1, 2, 0);
 
     GameTimer.create(this.missionTimerKey, () => {
@@ -679,7 +666,7 @@ class AlienPlantInfestation {
     if (!this.isActive) return;
 
     const currentPlants = AlienPlant.plants;
-    
+
     // Check for destroyed plants
     for (let i = 0; i < this.lastKnownPlants.length; i++) {
       if (!currentPlants.includes(this.lastKnownPlants[i])) {
@@ -733,7 +720,7 @@ class WormHuntMission {
     this.wormsDestroyed = 0;
     this.startTime = Date.now();
     this.lastKnownWorms = [...AlienWorm.worms];
-    
+
     announcer.speak(`Commander, our scientists need data on the alien worms. Destroy ${this.requiredWorms} worms as quickly as possible. You have 3 minutes.`, 1, 2, 0);
 
     GameTimer.create(this.missionTimerKey, () => {
@@ -745,7 +732,7 @@ class WormHuntMission {
     if (!this.isActive) return;
 
     const currentWorms = AlienWorm.worms;
-    
+
     // Check for destroyed worms
     for (let i = 0; i < this.lastKnownWorms.length; i++) {
       if (!currentWorms.includes(this.lastKnownWorms[i])) {
@@ -810,7 +797,7 @@ class BuildBaseMission {
     this.initialBaseCount = MoonBase.moonBases.length;
     this.missionStartBaseIds = MoonBase.moonBases.map(base => base.id);
     this.requiredBases = random(this.baseArray);
-    
+
     announcer.speak(`Commander, you need to prepare for our invasion force. Build ${this.requiredBases} new bases in the next ${this.missionTimeMin} minutes. We have indicated where we would like them built`, 1, 2, 0);
 
     GameTimer.create(this.missionTimerKey, () => {
@@ -961,10 +948,10 @@ class ArtifactRecoveryMission {
       let artifactX = random(worldWidth);
   let surfaceY = getCachedSurfaceYAtX(artifactX);
       let artifactSize = random(30, 50);
-      
+
       // Position the artifact slightly below the surface
       let artifactY = surfaceY + artifactSize / 2 + random(50, 100);
-      
+
       let artifactPos = createVector(artifactX, artifactY);
       this.artifacts.push(new Artifact(artifactPos, artifactSize));
     }
@@ -1008,7 +995,7 @@ class ArtifactRecoveryMission {
     this.artifacts.splice(index, 1);
     this.collectedArtifacts++;
     soundManager.play('shipDropOffPod');
-    
+
     if (this.requiredArtifacts - this.collectedArtifacts > 0){
     announcer.speak(`Artifact collected. ${this.requiredArtifacts - this.collectedArtifacts} remaining.`, 1, 2, 0);
   }
@@ -1045,15 +1032,15 @@ class RescueMission {
   static missionTimerKey = 'rescueMission';
   static isActive = false;
 
-  static get isActive() { 
-    return this.strandedAstronaut !== null; 
+  static get isActive() {
+    return this.strandedAstronaut !== null;
   }
 
   static startMission() {
     if (this.isActive) return;
     this.missionLevel = level;
     this.isActive = true;  // Set active state
-    
+
     soundManager.play('gameOver');
     this.createCrashedShip();
     this.createStrandedAstronaut();
@@ -1196,7 +1183,7 @@ class StrandedAstronaut extends Astronaut {
     sprite.rect(6, 16, 8, 12); // Body
     sprite.rect(14, 16, 4, 8); // Right arm
     sprite.rect(6, 28, 3, 6); // Left leg
-    
+
     return sprite;
   }
 
@@ -1223,13 +1210,13 @@ class StrandedAstronaut extends Astronaut {
     const maxDistSq = 200 * 200;
     let shipDistSq = Infinity;
     let astronautDistSq = Infinity;
-    
+
     if (ship.isLanded) {
       const dx1 = this.pos.x - ship.pos.x;
       const dy1 = this.pos.y - ship.pos.y;
       shipDistSq = dx1 * dx1 + dy1 * dy1;
     }
-    
+
     if (isWalking && !astronaut.isInShip) {
       const dx2 = this.pos.x - astronaut.pos.x;
       const dy2 = this.pos.y - astronaut.pos.y;
@@ -1249,7 +1236,7 @@ class StrandedAstronaut extends Astronaut {
     if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
-    image(this.sprite, -this.size / 2, -this.size / 2);  
+    image(this.sprite, -this.size / 2, -this.size / 2);
     pop();
   }
 
@@ -1260,29 +1247,16 @@ class StrandedAstronaut extends Astronaut {
     }
   }
 
-
-
   die() {
     explosions.push(new Explosion(this.pos, 30, color(255, 0, 0), color(100, 0, 0)));
-    
+
     // Remove reference to this astronaut in RescueMission
     RescueMission.strandedAstronaut = null;
-      money = Math.floor(money / 2); 
+      money = Math.floor(money / 2);
     announcer.speak("The crashed Commander died on your watch. Half your funds have been confiscated", 1, 2, 1000);
-    
+
     // End the mission through MissionControl
     MissionControl.endCurrentMission();
-  }
-
-
-  static updateAstronauts() {
-    // Implement this method to update all astronauts in the game
-    // Similar to Turret.updateTurrets()
-  }
-
-  static drawAstronauts() {
-    // Implement this method to draw all astronauts in the game
-    // Similar to Turret.drawTurrets()
   }
 }
 
@@ -1297,7 +1271,7 @@ class NoFlyZoneMission {
     this.hasViolatedNoFlyZone = false;
     this.isActive = true; // Set isActive to true when the mission starts
     announcer.speak("Central Command has declared Neptune a No-Fly Zone for the next minute. Land immediately.", 1, 2, 0);
-    
+
     GameTimer.create(this.missionTimerKey, () => {
       this.completeMission();
     }, this.missionDuration);
@@ -1356,9 +1330,9 @@ class AttackMission {
   static startMission() {
     this.isActive = true; // Set isActive to true when the mission starts
     announcer.speak(`Commander, it's time to attack! We've deployed ${this.wingmenCount} wingmen to assist you. Good luck!`, 1, 2, 0);
-    
+
     this.missionSpawn();
-    
+
     GameTimer.create(this.missionTimerKey, () => {
       this.completeMission();
     }, this.missionDuration);
@@ -1385,14 +1359,14 @@ class AttackMission {
     let survivingWingmen = Wingman.wingmen.length;
     let reward = survivingWingmen * 1000; // 1000 credits per surviving wingman
     money += reward;
-    
+
     let message;
     if (survivingWingmen > 0) {
       message = `Attack mission completed. ${survivingWingmen} wingmen survived. Reward: ${reward} credits.`;
     } else {
       message = "All wingmen have been destroyed.";
     }
-    
+
     announcer.speak(message, 1, 2, 0);
     debug.log(message);
     MissionControl.endCurrentMission();
@@ -1414,7 +1388,7 @@ class MissionControl {
     artifact_Recovery: ArtifactRecoveryMission,
     build_Bases: BuildBaseMission,
     wormHunt: WormHuntMission,
-    alienPlant_Infestation: AlienPlantInfestation,  
+    alienPlant_Infestation: AlienPlantInfestation,
     Defend_all_bases: BaseDefenseMission,
     drill_for_Hydrogen: DrillMission,
     earthDefense: EarthDefenseMission,

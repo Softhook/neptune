@@ -159,15 +159,6 @@ class WindReed extends Entity {
     for (let i = 0; i < WindReed.reeds.length; i++) WindReed.reeds[i].update();
 
     // Ensure every reed tip has at least one anchored plant
-    //WindReed.ensurePlantsAtTips();
-  }
-
-  static tooClose(pos) {
-    for (let i = 0; i < WindReed.reeds.length; i += 5) {
-      const r = WindReed.reeds[i];
-      if (abs(r.pos.x - pos.x) < 35) return true;
-    }
-    return false;
   }
 
   update() {
@@ -212,44 +203,6 @@ class WindReed extends Entity {
     this.buildGeometry();
     const tip = this.cached[this.cached.length - 1];
     return tip ? tip.copy() : this.pos.copy();
-  }
-
-  static ensurePlantsAtTips() {
-    if (typeof AlienPlant === 'undefined' || !Array.isArray(AlienPlant.plants)) return;
-    // Build a set of reedIds that already have an anchored plant
-    const anchoredSet = new Set();
-    for (let i = 0; i < AlienPlant.plants.length; i++) {
-      const p = AlienPlant.plants[i];
-      if (p && p.isAnchoredToReed && p.attachedReedId != null) {
-        anchoredSet.add(p.attachedReedId);
-      }
-    }
-    // Also exclude reeds that have an anchored nest or fortress
-    if (typeof Nest !== 'undefined') {
-      for (let n of Nest.nests) {
-        if (n && n.isAnchoredToReed && n.attachedReedId != null) anchoredSet.add(n.attachedReedId);
-      }
-    }
-    if (typeof AlienFortress !== 'undefined') {
-      for (let f of AlienFortress.fortresses) {
-        if (f && f.isAnchoredToReed && f.attachedReedId != null) anchoredSet.add(f.attachedReedId);
-      }
-    }
-    for (let i = 0; i < WindReed.reeds.length; i++) {
-      const r = WindReed.reeds[i];
-      if (!anchoredSet.has(r.id)) {
-        // Spawn a new plant anchored to this reed tip
-        const tip = r.getTipPosition();
-        const nearestCluster = WindReed.getNearestCluster(r.pos.x, r.pos.y);
-        const size = random(40, 100);
-        const pos = createVector(tip.x, tip.y + size * 0.35);
-        const colorBase = nearestCluster ? nearestCluster.color : r.color;
-        const plant = new AlienPlant(pos, size, colorBase, r.id);
-        AlienPlant.plants.push(plant);
-        // Track registration for bookkeeping
-        WindReed.registerAttachment(r.id, 'plant', plant);
-      }
-    }
   }
 
   static registerAttachment(reedId, entityType, entityRef) {

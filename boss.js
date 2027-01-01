@@ -8,13 +8,13 @@ class AlienQueen extends Entity {
     this.baseColor = color(200, 0, 200);
     this.colorOffset = 0;
     this.direction = random() < 0.5 ? -1 : 1; // Random initial direction
-    
+
     this.radius = size/2;
     this.corners = [];
     this.springs = [];
     this.friction = 0.99;
     this.rollingSensitivity = 0.01;
-    
+
     this.hasDied = false;
     this.isAlive = false;
     this.isLeaving = false;
@@ -24,11 +24,11 @@ class AlienQueen extends Entity {
     this.burstDefenseAnimationFrames = 60;
     this.currentBurstFrame = 0;
     this.numCorners = 50;
-    
+
     this.leavingSpeed = 1;
     this.appearDelay = 60000; // 1 min
     this.leaveDelay = 90000; // 1.5 minutes in milliseconds
-    
+
     this.initializeShape();
   }
 
@@ -39,12 +39,12 @@ class AlienQueen extends Entity {
       let py = this.pos.y + sin(angle) * this.radius;
       this.corners.push(new Corner(px, py));
     }
-    
+
     for (let i = 0; i < this.numCorners; i++) {
       let next = (i + 1) % this.numCorners;
       this.springs.push(new Spring(this.corners[i], this.corners[next], this.radius * sin(PI / this.numCorners)));
     }
-    
+
     for (let i = 0; i < this.numCorners; i++) {
       let across = (i + this.numCorners/2) % this.numCorners;
       this.springs.push(new Spring(this.corners[i], this.corners[across], this.radius * 2, 0.1));
@@ -53,11 +53,11 @@ class AlienQueen extends Entity {
 
   update() {
     if (!this.isAlive) return;
-    
+
     if (!GameTimer.exists('queenLeave')) {
     this.leavePlanet();
   }
-    
+
     this.updateShape();
     this.updateColor();
     this.checkSpawnOpportunity();
@@ -67,41 +67,41 @@ class AlienQueen extends Entity {
 
 updateShape() {
   let totalForce = createVector(0, 0);
-  
+
   let leftmostX = Infinity;
   let rightmostX = -Infinity;
-  
+
   for (let corner of this.corners) {
     corner.applyForce(gravity);
     let windForce = wind.copy();
     windForce.mult(0.1);
     corner.applyForce(windForce);
     corner.update();
-    
+
   let surfaceY = getCachedSurfaceYAtX(corner.pos.x);
     if (corner.pos.y > surfaceY - 2) {
       corner.pos.y = surfaceY - 2;
       corner.vel.y *= -0.5;
-      
+
       let nextX = corner.pos.x + this.direction;
   let nextY = getCachedSurfaceYAtX(nextX);
       let surfaceAngle = atan2(nextY - surfaceY, this.direction);
-      
+
       let rollForce = createVector(cos(surfaceAngle), sin(surfaceAngle));
       rollForce.mult(this.rollingSensitivity * (1 + random(-0.1, 0.1))); // Add small random factor
       totalForce.add(rollForce);
     }
-    
+
     leftmostX = min(leftmostX, corner.pos.x);
     rightmostX = max(rightmostX, corner.pos.x);
   }
-  
+
   // Gradually slow down as approaching edges
   let edgeProximity = min(leftmostX, worldWidth - rightmostX) / (this.size / 2);
   if (edgeProximity < 1) {
     totalForce.mult(edgeProximity);
   }
-  
+
   // Handle world edges
   if (leftmostX <= 0 || rightmostX >= worldWidth) {
     this.direction *= -1; // Reverse direction
@@ -111,24 +111,24 @@ updateShape() {
       corner.pos.x += adjustment;
     }
   }
-  
+
   // Occasionally change direction
   if (random() < 0.001) { // 0.1% chance each frame to change direction
     this.direction *= -1;
   }
-  
+
   this.vel.add(totalForce);
   this.vel.mult(this.friction);
-  
+
   let movement = this.vel.copy();
   for (let corner of this.corners) {
     corner.pos.add(movement);
   }
-  
+
   for (let spring of this.springs) {
     spring.update();
   }
-  
+
   let avgPos = createVector(0, 0);
   for (let corner of this.corners) {
     avgPos.add(corner.pos);
@@ -153,7 +153,7 @@ updateShape() {
     let size = 100;
   let spawnY = getCachedSurfaceYAtX(spawnX) - size / 2;
     let spawnPos = createVector(spawnX, spawnY);
-    
+
     AlienPlant.plants.push(new AlienPlant(spawnPos, size, this.getColor()));
   }
 
@@ -172,16 +172,16 @@ updateShape() {
     GameTimer.create('queenBurstDefense', () => {}, this.burstDefenseMaxCooldown);
 
     this.currentBurstFrame = this.burstDefenseAnimationFrames;
-        
+
     let playerPos = isWalking ? astronaut.pos : ship.pos;
     let awayVector = p5.Vector.sub(playerPos, this.pos).normalize().mult(this.burstDefenseForce);
-    
+
     if (isWalking) {
       astronaut.vel.add(awayVector);
     } else {
       ship.vel.add(awayVector);
     }
-    
+
     soundManager.play('nestBurstDefense');
   }
 
@@ -199,11 +199,6 @@ updateShape() {
     }
   }
 
-  getDistanceToPlayer() {
-    let playerPos = isWalking ? astronaut.pos : ship.pos;
-    return this.pos.dist(playerPos);
-  }
-  
   getDistanceToPlayerSq() {
     let playerPos = isWalking ? astronaut.pos : ship.pos;
     const dx = this.pos.x - playerPos.x;
@@ -220,18 +215,18 @@ updateShape() {
 
   takeDamage(amount) {
     if (!this.isAlive) return;
-    
+
     this.health -= amount;
-    
+
     if (this.health <= 0) {
       this.die();
     }
   }
-  
-die() { 
+
+die() {
   debug.log(`Queen died`);
   soundManager.play('queenDeath');
-  
+
     GameTimer.clearTimer('queenLeave');
     GameTimer.clearTimer('queenEnter');
     GameTimer.clearTimer('queenAppear');
@@ -248,7 +243,7 @@ die() {
       explosions.push(new Explosion(explosionPos, this.size * 4, this.getColor(), color(200, 0, 200)));
     }, i * 300); //300 milisecond delay
   }
-    
+
   money += 20000;
   this.pos = createVector(-1000, -1000); //move her out of the way
   this.isAlive = false;
@@ -256,22 +251,20 @@ die() {
   announcer.speak("Congratulations Commander you have protected Earth for now! Unfortunately there is intelligence chatter about an Alien King",1, 2, 4000);
 }
 
-
-appearOnPlanet() {  
-   
+appearOnPlanet() {
   if (this.isAlive || this.hasDied || GameTimer.exists('queenAppear')) return; // Exit if already alive, has Died or appearing
-  console.log(`Queen appear on planet called - she is not alive, hasnt died and there is no queenAppear timer`);
-  
+  debug.log(`Queen appear on planet called - she is not alive, hasnt died and there is no queenAppear timer`);
+
   shootingStarFrequency = 0.02;
   announcer.speak("Commander, we have detected the Alien Queen. She will be entering the atmosphere soon.",1, 2,1000);
-  
+
   GameTimer.create('queenAppear', () => {
     debug.log(`Queen appearing health: ${this.health}`);
-    
+
     shootingStarFrequency = 0.0001;
 
-    announcer.speak("The Alien Queen is here.",1, 2, 0);  
-    
+    announcer.speak("The Alien Queen is here.",1, 2, 0);
+
     this.enterPlanet();
   }, this.appearDelay);
 }
@@ -279,8 +272,8 @@ appearOnPlanet() {
   enterPlanet() {
     this.isAlive = true; // Set this to true when we want the queen to enter the screen
     this.leavePlanet(); // trigger the leaving timer
-    
-    console.log(`queenAppear timer has run out - Queen enter planet called`);
+
+    debug.log(`queenAppear timer has run out - Queen enter planet called`);
     GameTimer.create('queenEnter', () => {
       this.pos.y += 1;
       for (let corner of this.corners) {
@@ -294,7 +287,7 @@ appearOnPlanet() {
 
   leavePlanet() {
     GameTimer.clearTimer('queenLeave');
-    
+
     GameTimer.create('queenLeave', () => {
       if (this.isAlive) {
         this.isLeaving = true;
@@ -306,7 +299,7 @@ appearOnPlanet() {
 
   draw() {
     if (!this.isAlive) return;
-    
+
     if (Scene3D.active) {
       noStroke();
       this.drawHealthBar();
@@ -318,7 +311,6 @@ appearOnPlanet() {
     drawingContext.shadowBlur = 100;
 	drawingContext.shadowColor = color(0,255,0);
 
-    
     fill(this.getColor());
     noStroke();
     beginShape();
@@ -326,13 +318,13 @@ appearOnPlanet() {
       vertex(corner.pos.x, corner.pos.y);
     }
     endShape(CLOSE);
-  
+
     this.drawHealthBar();
 
     if (this.currentBurstFrame > 0) {
       this.drawBurstDefense();
     }
-    
+
     drawingContext.restore(); //
   }
 
@@ -361,7 +353,6 @@ appearOnPlanet() {
     pop();
   }
 
-
   static create() {
     let queenPos = createVector(random(worldWidth), -300);
     let queen = new AlienQueen(queenPos, 300);
@@ -378,21 +369,21 @@ class AlienKing extends AlienQueen {
     this.burstDefenseRadius = 200;
     this.burstDefenseMaxCooldown = 240;
     this.burstDefenseForce = 10;
-    
+
     this.appearDelay = 60000; // 1 minutes
     this.leaveDelay = 120000; // 2 minutes
-    
+
     this.laserCooldown = 0;
     this.laserMaxCooldown = 300;
     this.laserDuration = 120;
     this.laserCurrentDuration = 0;
     this.laserTarget = null;
     this.shootingRange = 800;
-    
+
     this.hasDied = false;
     this.teleportCooldown = 0;
     this.teleportMaxCooldown = 600;
-    
+
     this.phase = 1;
     this.phaseColors = [
       color(150, 150, 0),  // Phase 1: HunterYellow
@@ -402,20 +393,18 @@ class AlienKing extends AlienQueen {
     this.currentColor = this.phaseColors[0];
     this.targetColor = this.phaseColors[0];
     this.colorTransitionSpeed = 0.05;
-    
+
     this.phaseChangeInterval = 1800; // 30 seconds at 60 FPS
     this.phaseChangeTimer = this.phaseChangeInterval;
-
-    //console.log(`AlienKing constructed: pos=${pos}, size=${size}, health=${this.health}`);
   }
 
   update() {
     if (!this.isAlive) return;
-    
+
     if (!GameTimer.exists('kingLeave')) {
     this.leavePlanet();
   }
-    
+
     this.updateShape();
     this.checkSpawnOpportunity();
     this.checkBurstDefense();
@@ -436,7 +425,7 @@ class AlienKing extends AlienQueen {
       this.phase = (this.phase % 3) + 1;
       this.targetColor = this.phaseColors[this.phase - 1];
       this.phaseChangeTimer = this.phaseChangeInterval;
-      console.log(`AlienKing phase changed to ${this.phase}`);
+      debug.log(`AlienKing phase changed to ${this.phase}`);
     }
   }
 
@@ -470,30 +459,30 @@ fireLaser() {
     explosions.push(new Explosion(this.laserTarget.pos, 30, color(255, 0, 0), color(255, 100, 100)));
   }
 }
-  
+
   findLaserTarget() {
     let targets = [ship, ...MoonBase.moonBases, ...Wingman.wingmen, ...turrets, ...DrillRig.rigs];
     if (isWalking && !astronaut.isInShip) targets.push(astronaut);
-    
+
     // Add active player drone
     if (activeDrone && activeDrone.active) {
       targets.push(activeDrone);
     }
-    
+
     // Add base defense drones
     for (const base of MoonBase.moonBases) {
       if (base.drone && base.drone.active) {
         targets.push(base.drone);
       }
     }
-  
+
     return targets.reduce((closest, current) => {
       if (!current || !current.pos) return closest;
       const dx = current.pos.x - this.pos.x;
       const dy = current.pos.y - this.pos.y;
       const dSq = dx * dx + dy * dy;
       const shootingRangeSq = this.shootingRange * this.shootingRange;
-      
+
       if (dSq < shootingRangeSq) {
         if (!closest) return current;
         const closestDx = closest.pos.x - this.pos.x;
@@ -504,8 +493,7 @@ fireLaser() {
       return closest;
     }, null);
   }
-  
-  
+
     checkLeaving() {
     if (this.isLeaving) {
       this.pos.y -= this.leavingSpeed;
@@ -528,9 +516,9 @@ fireLaser() {
     }
   }
 
-  teleport() {   
+  teleport() {
     this.createTeleportEffect();
-    
+
     let newPos, dx, dy;
     const minDistSq = 500 * 500;
     do {
@@ -538,14 +526,14 @@ fireLaser() {
       dx = newPos.x - this.pos.x;
       dy = newPos.y - this.pos.y;
     } while (dx * dx + dy * dy < minDistSq || !this.isValidPosition(newPos));
-    
+
     let displacement = p5.Vector.sub(newPos, this.pos);
     this.pos = newPos;
-    
+
     for (let corner of this.corners) {
       corner.pos.add(displacement);
     }
-    
+
     this.teleportCooldown = this.teleportMaxCooldown;
     soundManager.play('teleportKing');
     this.createTeleportEffect();
@@ -568,32 +556,27 @@ fireLaser() {
     let size = 80;
   let spawnY = getCachedSurfaceYAtX(spawnX) - size / 2;
     let spawnPos = createVector(spawnX, spawnY);
-    
-    
+
     if (this.phase === 1) {
-        //console.log("Spawning Hunter");
         Hunter.hunters.push(new Hunter(spawnPos, createVector(0, 0), size));
     }
-    
+
     if (this.phase === 2) {
-              //console.log("Spawning Zapper");
         Zapper.zappers.push(new Zapper(spawnPos, createVector(0, 0), size));
     }
-    
+
     if (this.phase === 3) {
-        //console.log("Spawning Destroyer");
         Destroyer.destroyers.push(new Destroyer(spawnPos, createVector(0, 0), size));
       }
-    
     }
 
   activateBurstDefense() {
     super.activateBurstDefense();
-    
+
     if (this.phase >= 2) {
       this.createShockwaveEffect();
     }
-    
+
     soundManager.play('nestBurstDefense');
   }
 
@@ -618,22 +601,20 @@ fireLaser() {
 
   takeDamage(amount) {
     if (!this.isAlive) return;
-    
+
     this.health -= amount;
     if (this.health <= 0) {
       this.die();
     }
   }
 
-die() { 
+die() {
   if (this.hasDied) return;
-  
-  console.log(`King died`);
+
+  debug.log(`King died`);
   this.hasDied = true;
   soundManager.play('queenDeath');
-  //announcer.setEnabled(false);
 
-  
   // Create an array to hold promises for each explosion sequence
   let explosionPromises = [];
 
@@ -642,19 +623,17 @@ die() {
     const offsetX = random(-300, 300);
     const offsetY = random(-300, 300);
     const explosionPos = createVector(this.pos.x + offsetX, this.pos.y + offsetY);
-    
+
     let explosionPromise = new Promise((resolve) => {
       setTimeout(() => {
         explosions.push(new Explosion(explosionPos, this.size * 4, this.currentColor, color(150, 0, 150)));
         resolve();
       }, i * 200);
     });
-    
+
     explosionPromises.push(explosionPromise);
   }
 
-  
-  
   // Destroy all aliens with explosions
   for (let alien of Alien.aliens) {
     let explosionPromise = new Promise((resolve) => {
@@ -723,7 +702,7 @@ die() {
 
   // Destroy all alien worms with explosions
   for (let worm of AlienWorm.worms) {
-    if (!worm.segments || worm.segments.length < 1) continue; 
+    if (!worm.segments || worm.segments.length < 1) continue;
     let explosionPromise = new Promise((resolve) => {
       setTimeout(() => {
         explosions.push(new Explosion(worm.segments[0].pos, worm.segments[0].size * 3, color(0, 255, 0), color(0, 100, 0)));
@@ -757,53 +736,48 @@ die() {
     AlienFortress.fortresses = [];
     AlienWorm.worms = [];
     AlienPlant.plants = [];
-    
+
     this.pos = createVector(-1000, -1000);
     this.isAlive = false;
-    
-    //soundManager.stopAll();
+
     ambientMusic.newLevel();
 
     // Add a delay before victory state - with single announcement
-    setTimeout(() => {   
+    setTimeout(() => {
       if (run !== gameRun) return;
       debug.log("Victory");
       GameTimer.clearAllTimers();
       gameState = 'victory';
-
     }, 15000); // 15 second delay
   });
 }
-  
-appearOnPlanet() {  
-  console.log(`King appear on planet called`);
+
+appearOnPlanet() {
+  debug.log(`King appear on planet called`);
   if (this.isAlive || GameTimer.exists('kingAppear')) return; // Exit if already alive or appearing
-  
+
   shootingStarFrequency = 0.02;
   announcer.speak("Commander, the Alien King is approaching Neptune!",1, 2, 1000);
-  
-  
-  
+
   GameTimer.create('kingAppear', () => {
-    console.log(`King appearing health: ${this.health}`);
-    
+    debug.log(`King appearing health: ${this.health}`);
+
     shootingStarFrequency = 0.0001;
 
-    announcer.speak("The Alien King is here.",1, 2, 0); 
+    announcer.speak("The Alien King is here.",1, 2, 0);
     soundManager.play('enterKing');
-    
-    console.log(`just before calling King enterplanet`);
+
+    debug.log(`just before calling King enterplanet`);
     this.enterPlanet();
   }, this.appearDelay);
 }
 
 enterPlanet() {
-
-  console.log(`King enter planet called`);
+  debug.log(`King enter planet called`);
   this.isAlive = true; // Set this to true when the kings is actually there
   this.leavePlanet(); // starts the exit timer
-  
-  GameTimer.create('kingEnter', () => {  
+
+  GameTimer.create('kingEnter', () => {
     this.pos.y += 1;
     for (let corner of this.corners) {
       corner.pos.y += 1;
@@ -813,24 +787,21 @@ enterPlanet() {
     }
   }, 1000 / 60);
 }
-  
-  
 
 leavePlanet() {
     GameTimer.clearTimer('kingLeave');
-  
+
     GameTimer.create('kingLeave', () => {
       if (this.isAlive) {
         this.isLeaving = true;
         announcer.speak("The Alien King is leaving Neptune.", 1, 2, 0);
-        //console.log(`King leaving health: ${this.health}`);
       }
     }, this.leaveDelay);
 }
 
   draw() {
     if (!this.isAlive) return;
-    
+
     if (Scene3D.active) {
       noStroke();
       this.drawHealthBar();
@@ -849,7 +820,7 @@ leavePlanet() {
       vertex(corner.pos.x, corner.pos.y);
     }
     endShape(CLOSE);
-  
+
     this.drawHealthBar();
 
     if (this.currentBurstFrame > 0) {
@@ -859,7 +830,7 @@ leavePlanet() {
  if (this.laserCurrentDuration > 0 && this.laserTarget && this.laserTarget.pos) {
   this.drawLaser();
 }
-    
+
     drawingContext.restore();
     pop();
   }
@@ -886,12 +857,9 @@ leavePlanet() {
     line(this.pos.x, this.pos.y, this.laserTarget.pos.x, this.laserTarget.pos.y);
   }
 
-
-
   static create() {
     let kingPos = createVector(random(600,worldWidth-600), -300);
     let king = new AlienKing(kingPos, 500);
-    //console.log(`AlienKing created: pos=${kingPos}, size=500`);
     return king;
   }
 }
@@ -903,12 +871,12 @@ class Corner {
     this.acc = createVector(0, 0);
     this.mass = 3;
   }
-  
+
   applyForce(force) {
     let f = p5.Vector.div(force, this.mass);
     this.acc.add(f);
   }
-  
+
   update() {
     this.vel.add(this.acc);
     this.pos.add(this.vel);
@@ -924,19 +892,17 @@ class Spring {
     this.restLength = restLength;
     this.strength = strength;
   }
-  
+
   update() {
     let force = p5.Vector.sub(this.cornerB.pos, this.cornerA.pos);
     let currentLength = force.mag();
     let stretch = currentLength - this.restLength;
-    
+
     force.normalize();
     force.mult(this.strength * stretch);
-    
+
     this.cornerA.applyForce(force);
     force.mult(-1);
     this.cornerB.applyForce(force);
   }
 }
-
-

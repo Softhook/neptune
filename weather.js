@@ -27,7 +27,7 @@ class Meteor extends Entity {
   }
 
   checkCollision() {  // Check collision wile inflight
-    
+
     if (!ship.isLanded) {
       const dx = this.pos.x - ship.pos.x;
       const dy = this.pos.y - ship.pos.y;
@@ -59,7 +59,7 @@ class Meteor extends Entity {
         const minDist = (this.size + alien.size) / 2;
         if (dx * dx + dy * dy < minDist * minDist) {
           alien.health -= 30;
-          
+
           // Don't return true here, allow the meteor to continue its flight
         }
       }
@@ -118,7 +118,7 @@ reshapeMoonSurface() {
     depthFactor = max(0, depthFactor);
     let craterDepthAtPoint = craterDepth * depthFactor;
     craterDepthAtPoint *= sin((distanceFromImpact / (craterWidth / 2)) * PI);
-    
+
     // Ensure the new point is not below minHeight
     point.y = min(point.y + craterDepthAtPoint, minHeight);
     newSurfacePoints.push(point);
@@ -128,7 +128,7 @@ reshapeMoonSurface() {
   this.smoothCraterEdges(startIndex, newSurfacePoints.length);
   // Terrain changed by meteor impact
   if (typeof clearTerrainCache === 'function') clearTerrainCache();
-  
+
   RuinedShip.updatePositions();
 }
 
@@ -149,7 +149,7 @@ reshapeMoonSurface() {
   }
 
 damageEntities() { //ground impact
-    
+
     if (ship.isLanded && dist(this.pos.x, this.pos.y, ship.pos.x, ship.pos.y) < this.explosionRadius) {
       energy -= 1000;
       soundManager.play('shipHit');
@@ -245,7 +245,7 @@ damageEntities() { //ground impact
       }
     }
   }
-  
+
   adjustGameObjectPositions() {
     for (let base of MoonBase.moonBases) {
       let newY = min(this.getNewSurfaceY(base.pos.x), height);
@@ -265,7 +265,7 @@ damageEntities() { //ground impact
       let newY = min(this.getNewSurfaceY(turret.pos.x), height);
       turret.pos.y = newY - turret.size / 2;
     }
-    
+
   for (let plant of AlienPlant.plants) {
     let newY = min(this.getNewSurfaceY(plant.pos.x), height);
     plant.targetPos.y = newY - (plant.currentSize || plant.size) / 2;
@@ -381,7 +381,6 @@ class DiamondRain {
   draw() {
     push();
     fill(this.color);
-    //noStroke();
     beginShape();
     vertex(this.pos.x, this.pos.y - this.size / 2);
     vertex(this.pos.x - this.size / 2, this.pos.y);
@@ -512,12 +511,12 @@ class DiamondRain {
       let newY = DiamondRain.getNewSurfaceY(turret.pos.x);
       turret.pos.y = newY - turret.size / 2;
     }
-    
+
   for (let plant of AlienPlant.plants) {
     let newY = min(DiamondRain.getNewSurfaceY(plant.pos.x), height);
     plant.targetPos.y = newY - plant.size / 2;
   }
-    
+
     if (ship.isLanded) {
       let newY = DiamondRain.getNewSurfaceY(ship.pos.x);
       ship.pos.y = newY - ship.size / 2;
@@ -608,11 +607,11 @@ class EarthquakeManager {
     // Softer smoothing: fewer passes overall
     let smoothingPasses = floor(this.earthquakeIntensity / 3); // dialed back from /2
     smoothingPasses = max(1, smoothingPasses); // At least one pass
-    
+
     for (let pass = 0; pass < smoothingPasses; pass++) {
       // Create a copy of surface heights to avoid feedback during smoothing
       let smoothedHeights = [];
-      
+
       for (let i = 0; i < moonSurface.length; i++) {
         if (i === 0 || i === moonSurface.length - 1) {
           // Keep endpoints unchanged
@@ -622,21 +621,21 @@ class EarthquakeManager {
           let prevY = moonSurface[i - 1].y;
           let currY = moonSurface[i].y;
           let nextY = moonSurface[i + 1].y;
-          
+
           // Gentler weighting: preserve more current detail
           smoothedHeights[i] = (prevY * 0.15 + currY * 0.70 + nextY * 0.15);
         }
       }
-      
+
       // Apply smoothed heights
       for (let i = 0; i < moonSurface.length; i++) {
         moonSurface[i].y = smoothedHeights[i];
       }
     }
-    
+
     // Terrain changed by earthquake
     if (typeof clearTerrainCache === 'function') clearTerrainCache();
-    
+
     // Update positions of game objects on the surface
     this.adjustGameObjectPositions();
   }
@@ -647,32 +646,32 @@ class EarthquakeManager {
       let newY = this.getNewSurfaceY(base.pos.x);
       base.pos.y = newY - base.height;
     }
-    
+
     // Update nests
     for (let nest of Nest.nests) {
       if (nest.isAnchoredToReed) continue; // anchored entities follow reed tips
       let newY = this.getNewSurfaceY(nest.pos.x);
       nest.pos.y = newY - nest.size / 2;
     }
-    
+
     // Update turrets
     for (let turret of turrets) {
       let newY = this.getNewSurfaceY(turret.pos.x);
       turret.pos.y = newY - turret.size / 2;
     }
-    
+
     // Update alien plants
     for (let plant of AlienPlant.plants) {
       let newY = min(this.getNewSurfaceY(plant.pos.x), height);
       plant.targetPos.y = newY - plant.size / 2;
     }
-    
+
     // Update drill rigs
     for (let rig of DrillRig.rigs) {
       let newY = this.getNewSurfaceY(rig.pos.x);
       rig.pos.y = newY - rig.size / 2;
     }
-    
+
     // Update ship if landed
     if (ship.isLanded) {
       let newY = this.getNewSurfaceY(ship.pos.x);
@@ -682,7 +681,7 @@ class EarthquakeManager {
         ship.updatePodPosition();
       }
     }
-    
+
     // Update ruined ships
     RuinedShip.updatePositions();
   }
@@ -802,11 +801,11 @@ class TectonicShiftManager {
     // Softer spiking: fewer passes overall
     let spikingPasses = floor(this.tectonicShiftIntensity / 3); // dialed back from /2
     spikingPasses = max(1, spikingPasses); // At least one pass
-    
+
     for (let pass = 0; pass < spikingPasses; pass++) {
       // Create a copy of surface heights to avoid feedback during spiking
       let spikedHeights = [];
-      
+
       for (let i = 0; i < moonSurface.length; i++) {
         if (i === 0 || i === moonSurface.length - 1) {
           // Keep endpoints unchanged
@@ -816,25 +815,25 @@ class TectonicShiftManager {
           let prevY = moonSurface[i - 1].y;
           let currY = moonSurface[i].y;
           let nextY = moonSurface[i + 1].y;
-          
+
           // Calculate the difference from the average to amplify terrain features
           let avgNeighbors = (prevY + nextY) / 2;
           let difference = currY - avgNeighbors;
-          
+
           // Gentler amplification for spikes to reduce jaggedness
           spikedHeights[i] = currY + difference * 0.2;
         }
       }
-      
+
       // Apply spiked heights
       for (let i = 0; i < moonSurface.length; i++) {
         moonSurface[i].y = spikedHeights[i];
       }
     }
-    
+
     // Terrain changed by tectonic shift
     if (typeof clearTerrainCache === 'function') clearTerrainCache();
-    
+
     // Update positions of game objects on the surface
     this.adjustGameObjectPositions();
   }
@@ -845,37 +844,37 @@ class TectonicShiftManager {
       let newY = this.getNewSurfaceY(base.pos.x);
       base.pos.y = newY - base.height;
     }
-    
+
     // Update nests
     for (let nest of Nest.nests) {
       let newY = this.getNewSurfaceY(nest.pos.x);
       nest.pos.y = newY - nest.size / 2;
     }
-    
+
     // Update turrets
     for (let turret of turrets) {
       let newY = this.getNewSurfaceY(turret.pos.x);
       turret.pos.y = newY - turret.size / 2;
     }
-    
+
     // Update fortresses
     for (let fortress of AlienFortress.fortresses) {
       let newY = this.getNewSurfaceY(fortress.pos.x);
       fortress.pos.y = newY - fortress.size / 2;
     }
-    
+
     // Update alien plants
     for (let plant of AlienPlant.plants) {
       let newY = min(this.getNewSurfaceY(plant.pos.x), height);
       plant.targetPos.y = newY - plant.size / 2;
     }
-    
+
     // Update drill rigs
     for (let rig of DrillRig.rigs) {
       let newY = this.getNewSurfaceY(rig.pos.x);
       rig.pos.y = newY - rig.size / 2;
     }
-    
+
     // Update ship if landed
     if (ship.isLanded) {
       let newY = this.getNewSurfaceY(ship.pos.x);
@@ -885,7 +884,7 @@ class TectonicShiftManager {
         ship.updatePodPosition();
       }
     }
-    
+
     // Update ruined ships
     RuinedShip.updatePositions();
   }
@@ -962,15 +961,13 @@ class MagneticStorm {
   }
 
   update() {
-    
-    if (!magneticStorm.isActive && random() < this.magneticStormProbability) { 
+    if (!magneticStorm.isActive && random() < this.magneticStormProbability) {
        magneticStorm.activate();
       }
-    
-    
+
     if (this.isActive) {
       this.duration--;
-      
+
       // Fade in
       if (this.duration > 600 - this.fadeDuration) {
         this.alpha = map(600 - this.duration, 0, this.fadeDuration, 0, 255);
@@ -999,7 +996,7 @@ class MagneticStorm {
       push();
       colorMode(HSB, 360, 100, 100, 255);
       strokeWeight(2);
-      
+
       for (let i = 0; i < this.particles.length; i++) {
         let particle = this.particles[i];
         if (isInView(particle.pos, particle.size)) {
@@ -1008,7 +1005,7 @@ class MagneticStorm {
           line(particle.pos.x, particle.pos.y, particle.prevPos.x, particle.prevPos.y);
         }
       }
-      
+
       pop();
     }
   }
@@ -1034,16 +1031,16 @@ class MagneticParticle extends Entity {
 
   update() {
     this.prevPos = this.pos.copy();
-    
+
     let n = noise(this.pos.x * this.noiseScale, this.pos.y * this.noiseScale, gameFrame * 0.01);
     let angle = TWO_PI * n;
     let force = p5.Vector.fromAngle(angle).mult(this.noiseStrength);
-    
+
     this.vel.add(force);
     this.vel.limit(this.maxSpeed);
-    
+
     super.update();
-    
+
     this.pos.x = (this.pos.x + worldWidth) % worldWidth;
     this.pos.y = (this.pos.y + height) % height;
   }
@@ -1063,9 +1060,8 @@ class MethaneBlizzard {
     this.maxParticles = 1000;
     this.slowdownFactor = 0.98;
     this.recoveryFactor = 1 / this.slowdownFactor;
-
   }
-  
+
   activate() {
     this.isActive = true;
     this.duration = this.totalDuration; // Reset duration when activating
@@ -1075,7 +1071,7 @@ class MethaneBlizzard {
     soundManager.play('methane');
     announcer.speak("Planetary Methane Release! Stagnation and Corrosion.", 0, 2);
   }
-  
+
   initializeParticles() {
     for (let i = 0; i < this.maxParticles; i++) {
       this.particles.push({
@@ -1086,7 +1082,7 @@ class MethaneBlizzard {
       });
     }
   }
-  
+
   update() {
     if (!this.isActive && random() < this.blizzardProbability) {
       this.activate();
@@ -1101,7 +1097,7 @@ class MethaneBlizzard {
       }
     }
   }
-  
+
   updateAlpha() {
     if (this.duration > 3200 - this.fadeDuration) {
       this.alpha = map(3200 - this.duration, 0, this.fadeDuration, 0, 255);
@@ -1112,14 +1108,14 @@ class MethaneBlizzard {
     }
     this.visibility = map(this.alpha, 0, 255, 1, 0.3);
   }
-  
+
   updateParticles() {
     for (let particle of this.particles) {
       particle.pos.add(particle.vel);
       this.wrapParticle(particle);
     }
   }
-  
+
   wrapParticle(particle) {
     if (particle.pos.x > worldWidth) particle.pos.x = 0;
     if (particle.pos.x < 0) particle.pos.x = worldWidth;
@@ -1143,11 +1139,11 @@ class MethaneBlizzard {
       ellipse(particle.pos.x, particle.pos.y, particle.size);
     }
   }
-  
+
   applyBlizzardEffects() {
   // Slow down ship
   ship.vel.mult(this.slowdownFactor);
-  
+
   // Slow down all types of aliens
   for (let alien of Alien.aliens) {
     alien.vel.mult(this.slowdownFactor);
@@ -1161,36 +1157,35 @@ class MethaneBlizzard {
   for (let destroyer of Destroyer.destroyers) {
     destroyer.vel.mult(this.slowdownFactor);
   }
-    
+
     // Apply damage every second
     if (gameFrame % 60 === 0) {
-      
       if (!ship.isLanded) {// Damage ship if not landed
         energy -= 10;
       }
-      
+
       for (let base of MoonBase.moonBases) {
         base.health -= 1;
       }
-      
+
       for (let turret of turrets) {
         turret.health -= 1;
       }
-      
+
       for (let rig of DrillRig.rigs) {
         rig.health -= 1;
       }
-      
+
       for (let walker of WalkerRobot.walkers) {
         walker.health -= 1;
       }
     }
   }
-  
+
   applyRecoveryEffects() {
   // Restore ship speed
   ship.vel.mult(this.recoveryFactor);
-  
+
   // Restore all types of aliens speed
   for (let alien of Alien.aliens) {
     alien.vel.mult(this.recoveryFactor);
@@ -1205,7 +1200,7 @@ class MethaneBlizzard {
     destroyer.vel.mult(this.recoveryFactor);
   }
 }
-  
+
   deactivate() {
     this.isActive = false;
     this.particles = [];
@@ -1214,7 +1209,7 @@ class MethaneBlizzard {
     // Reset duration for the next activation
     this.duration = this.totalDuration;
   }
-  
+
   isBlizzardActive() {
     return this.isActive;
   }
@@ -1247,7 +1242,7 @@ class HeliumBlizzard {
     this.windStrength = random(2, 5);
     this.initializeParticles();
     soundManager.play('helium');
-    announcer.speak("Helium Storm! Reduced gravity and acceleration.", 0, 2);   
+    announcer.speak("Helium Storm! Reduced gravity and acceleration.", 0, 2);
   }
 
   initializeParticles() {
@@ -1368,7 +1363,6 @@ class HeliumBlizzard {
     return this.isActive;
   }
 }
-
 
 class Storm {
   constructor() {
@@ -1502,12 +1496,12 @@ class QuantumStorm {
     this.quantumParticles = [];
     for (let i = 0; i < this.numParticles; i++) {
       this.quantumParticles.push(new QuantumParticle(
-        random(worldWidth), 
+        random(worldWidth),
         random(height),
         random(360)
       ));
     }
-    
+
     // Create 3 floating vortex points
     this.vortexPoints = [
       createVector(random(worldWidth), random(height)),
@@ -1536,9 +1530,9 @@ class QuantumStorm {
 
       // Update fade
       this.alpha = map(
-        constrain(this.duration, 0, this.fadeDuration), 
-        0, this.fadeDuration, 
-        0, 255, 
+        constrain(this.duration, 0, this.fadeDuration),
+        0, this.fadeDuration,
+        0, 255,
         true
       );
 
@@ -1558,13 +1552,13 @@ class QuantumStorm {
           const dx = vortex.x - particle.pos.x;
           const dy = vortex.y - particle.pos.y;
           const distSq = dx * dx + dy * dy;
-          
+
           if (distSq < teleportDistSq && random() < 0.1) {
             particle.teleport();
             break; // Early exit after teleport
           }
         }
-        
+
         particle.update(this.vortexPoints, this.quantumRotation);
 
         // Check if player's ship is near a particle and teleport
@@ -1575,7 +1569,6 @@ class QuantumStorm {
         if (this.isAstronautNearParticle(particle)) {
           this.teleportAstronaut();
         }
-
       });
 
       if (this.duration <= 0) this.deactivate();
@@ -1588,10 +1581,10 @@ class QuantumStorm {
       blendMode(ADD);
       noFill();
       strokeWeight(1.5);
-      
+
       // Pre-calculate triangle stroke color
       const triangleStrokeAlpha = this.alpha * 0.8;
-      
+
       this.quantumParticles.forEach(particle => {
         if (isInView(particle.pos, particle.size)) {
           // Draw glowing triangle with rotation
@@ -1605,7 +1598,7 @@ class QuantumStorm {
             0, particle.size
           );
           pop();
-          
+
           // Draw connection lines to vortices
           const maxDistSq = 150 * 150; // Pre-calculate squared distance for comparison
           for (let i = 0; i < this.vortexPoints.length; i++) {
@@ -1613,13 +1606,13 @@ class QuantumStorm {
             const dx = vortex.x - particle.pos.x;
             const dy = vortex.y - particle.pos.y;
             const distSq = dx * dx + dy * dy;
-            
+
             if (distSq < maxDistSq) {
               const dist = Math.sqrt(distSq);
               stroke(
-                280, 
-                100, 
-                map(dist, 0, 150, 100, 30), 
+                280,
+                100,
+                map(dist, 0, 150, 100, 30),
                 this.alpha * 0.3
               );
               line(particle.pos.x, particle.pos.y, vortex.x, vortex.y);
@@ -1627,7 +1620,7 @@ class QuantumStorm {
           }
         }
       });
-      
+
       // Draw vortex effects - batch fill/noStroke outside loop
       fill(280, 100, 100, this.alpha * 0.2);
       noStroke();
@@ -1635,7 +1628,7 @@ class QuantumStorm {
         const vortex = this.vortexPoints[i];
         ellipse(vortex.x, vortex.y, 30, 30);
       }
-      
+
       pop();
     }
   }
@@ -1697,7 +1690,7 @@ class QuantumParticle {
       const dx = vortex.x - this.pos.x;
       const dy = vortex.y - this.pos.y;
       const distSq = dx * dx + dy * dy;
-      
+
       if (distSq < maxDistSq) {
         const distance = Math.sqrt(distSq);
         let force = p5.Vector.sub(vortex, this.pos);
@@ -1914,7 +1907,7 @@ drawBackgroundEffect() {
       for (let i = 0; i < 3; i++) {
         let offset = i * 2;
         fill((hueShifted + i * 5) % 360, thread.saturation, thread.brightness, alpha * 0.7);
-        
+
         beginShape();
         for (let j = 0; j < thread.length; j += 2) {
           let x = thread.pos.x + sin(j * 0.1 + gameFrame * 0.05) * thread.thickness;
@@ -1942,10 +1935,6 @@ drawBackgroundEffect() {
     this.duration = this.totalDuration;
     announcer.speak("Psychotropics have worn off", 0, 1);
   }
-
-  isRainActive() {
-    return this.isActive;
-  }
 }
 
 class LightningStorm {
@@ -1961,8 +1950,6 @@ class LightningStorm {
     this.lightningBolts = []; // Main bolt objects
     this.maxBolts = 3; // Maximum simultaneous lightning bolts
     this.boltCooldown = 0;
-    //this.minBoltInterval = 30; // Minimum frames between bolts
-    //this.maxBoltInterval = 90; // Maximum frames between bolts
     this.minBoltInterval = 5; // Minimum frames between bolts
     this.maxBoltInterval = 25; // Maximum frames between bolts
     this.flashAlpha = 0;
@@ -1995,7 +1982,7 @@ class LightningStorm {
     if (this.isActive) {
       this.stormTimer--;
       this.updateAlpha();
-      
+
       // Update lightning bolts
       for (let i = this.lightningBolts.length - 1; i >= 0; i--) {
         const bolt = this.lightningBolts[i];
@@ -2043,12 +2030,12 @@ class LightningStorm {
     this.boltCooldown = 10; // Start quickly
     // Lock all ship and wingman engines
     Ship.enginesLocked = true;
-    
+
     // Auto-deploy player ship parachute
     if (!ship.isLanded && ship.hasParachute && !ship.parachuteDeployed) {
       ship.parachuteDeployed = true;
     }
-    
+
     announcer.speak("Lightning Storm! All engines disabled!", 0, 2);
   }
 
@@ -2178,7 +2165,7 @@ class LightningStorm {
     const lethalRadius = 25;        // Instant death zone (direct strike)
     const severeRadius = 50;        // Severe damage zone (close proximity)
     const moderateRadius = 75;      // Moderate damage zone (shock wave)
-    
+
     const lethalRadiusSq = lethalRadius * lethalRadius;
     const severeRadiusSq = severeRadius * severeRadius;
     const moderateRadiusSq = moderateRadius * moderateRadius;
@@ -2188,13 +2175,13 @@ class LightningStorm {
       const dx = px - x;
       const dy = py - y;
       const distSq = dx*dx + dy*dy;
-      
+
       if (distSq <= lethalRadiusSq) return 1.0;      // 100% damage (lethal)
       if (distSq <= severeRadiusSq) return 0.7;      // 70% damage (severe)
       if (distSq <= moderateRadiusSq) return 0.3;    // 30% damage (moderate)
       return 0;                                       // No damage
     };
-    
+
     // Helper for simple distance check (any damage zone)
     const withinDamageZone = (px, py) => {
       const dx = px - x;
@@ -2338,7 +2325,7 @@ class LightningStorm {
         }
       }
     }
-    
+
     // AlienWorms - check each segment
     for (let i = AlienWorm.worms.length - 1; i >= 0; i--) {
       const worm = AlienWorm.worms[i];
@@ -2354,7 +2341,7 @@ class LightningStorm {
         }
       }
     }
-    
+
     // Shields - damage or destroy
     for (let i = Shield.shields.length - 1; i >= 0; i--) {
       const shield = Shield.shields[i];
@@ -2366,7 +2353,7 @@ class LightningStorm {
         }
       }
     }
-    
+
     // Wingmen - player units are affected
     for (let i = Wingman.wingmen.length - 1; i >= 0; i--) {
       const wingman = Wingman.wingmen[i];
@@ -2379,7 +2366,7 @@ class LightningStorm {
         }
       }
     }
-    
+
     // Boss entities - AlienQueen
     if (alienQueen) {
       const damageMultiplier = getDamageMultiplier(alienQueen.pos.x, alienQueen.pos.y);
@@ -2390,7 +2377,7 @@ class LightningStorm {
         }
       }
     }
-    
+
     // Boss entities - AlienKing
     if (alienKing) {
       const damageMultiplier = getDamageMultiplier(alienKing.pos.x, alienKing.pos.y);
@@ -2583,13 +2570,13 @@ class LightningStorm {
     ship.isThrusting = false;
     // Light damping to prevent indefinite upward drift if already moving
     ship.vel.y *= 0.995;
-    
+
     // Disable all wingmen thrust
     for (let wingman of Wingman.wingmen) {
       wingman.isThrusting = false;
       wingman.vel.y *= 0.995;
     }
-    
+
     // Disable cruise missile thrust (if active)
     if (activeMissile && activeMissile.active) {
       activeMissile.fuel = max(0, activeMissile.fuel - 5); // Rapidly drain fuel

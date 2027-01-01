@@ -34,7 +34,7 @@ class GameStateManager {
     try {
       const savedState = localStorage.getItem(GameStateManager.STORAGE_KEY);
       if (!savedState) {
-        console.log('No saved game found');
+        debug.log('No saved game found');
         return false;
       }
 
@@ -46,10 +46,10 @@ class GameStateManager {
 
       if (gameState.gameVariables) {
         GameVariableSerializer.deserialize(gameState.gameVariables);
-        
+
         // Ensure energy doesn't exceed maxEnergy
        energy = Math.min(energy, maxEnergy);
-        
+
         // Handle level transition state
         if (showLevelTransition) {
           // If a level transition was in progress, we need to reset it
@@ -62,7 +62,7 @@ class GameStateManager {
       if (gameState.entities) {
         EntitySerializer.deserializeAll(gameState.entities);
       }
-      
+
       if (gameState.world) {
         WorldSerializer.deserialize(gameState.world);
       }
@@ -78,12 +78,12 @@ class GameStateManager {
       if (gameState.missions) {
         MissionSerializer.deserializeMissions(gameState.missions);
       }
- 
+
       this.validateLoadedState();
       this.setupEntityReferences();
       // Ensure map label scanning resumes after load
       try { if (typeof MapLabel !== 'undefined') MapLabel.initialize(); } catch(e) { /* ignore */ }
-      
+
       return true;
     } catch (error) {
       console.error('Error loading game:', error);
@@ -118,7 +118,7 @@ static setupEntityReferences() {
 }
 
   static validateLoadedState() {
-    console.log('Validating loaded game state...');
+    debug.log('Validating loaded game state...');
 
       if (upgrades && upgrades.availableUpgrades) {
     for (const [upgradeName, upgrade] of Object.entries(upgrades.availableUpgrades)) {
@@ -126,87 +126,85 @@ static setupEntityReferences() {
         console.warn(`Invalid upgrade level for ${upgradeName}, resetting to 0`);
         upgrade.level = 0;
       } else {
-        console.log(`${upgradeName} upgrade level: ${upgrade.level}`);
+        debug.log(`${upgradeName} upgrade level: ${upgrade.level}`);
       }
     }
   } else {
     console.warn('Upgrades object not found or invalid');
   }
-    
+
     if (!pod || !pod.pos) {
       console.warn('Invalid pod state after loading, resetting pod');
       placePodOnSurface();
     } else {
-      console.log('Pod state valid:', pod);
+      debug.log('Pod state valid:', pod);
     }
 
     if (!ship || !ship.pos) {
       console.warn('Invalid ship state after loading, resetting ship');
       ship = new Ship(createVector(width / 2, height / 2), createVector(0, 0), 20);
     } else {
-      console.log('Ship state valid:', ship);
+      debug.log('Ship state valid:', ship);
     }
 
     if (!astronaut || !astronaut.pos) {
       console.warn('Invalid astronaut state after loading, resetting astronaut');
       astronaut = new Astronaut(createVector(ship.pos.x, ship.pos.y), 20);
     } else {
-      console.log('Astronaut state valid:', astronaut);
+      debug.log('Astronaut state valid:', astronaut);
     }
 
     if (!Array.isArray(Alien.aliens)) {
       console.warn('Invalid aliens state after loading, resetting aliens');
       Alien.aliens = [];
     } else {
-      console.log('Aliens state valid, count:', Alien.aliens.length);
+      debug.log('Aliens state valid, count:', Alien.aliens.length);
     }
 
     if (!Array.isArray(MoonBase.moonBases)) {
       console.warn('Invalid moon bases state after loading, resetting moon bases');
       MoonBase.moonBases = [];
     } else {
-      console.log('Moon bases state valid, count:', MoonBase.moonBases.length);
+      debug.log('Moon bases state valid, count:', MoonBase.moonBases.length);
     }
 
     if (!Array.isArray(Nest.nests)) {
       console.warn('Invalid nests state after loading, resetting nests');
       Nest.nests = [];
     } else {
-      console.log('Nests state valid, count:', Nest.nests.length);
+      debug.log('Nests state valid, count:', Nest.nests.length);
     }
 
     if (!Array.isArray(AlienFortress.fortresses)) {
       console.warn('Invalid fortresses state after loading, resetting fortresses');
       AlienFortress.fortresses = [];
     } else {
-      console.log('Fortresses state valid, count:', AlienFortress.fortresses.length);
+      debug.log('Fortresses state valid, count:', AlienFortress.fortresses.length);
     }
 
     if (typeof energy !== 'number' || isNaN(energy)) {
       console.warn('Invalid energy state after loading, resetting energy');
       energy = baseEnergy;
     } else {
-      console.log('Energy state valid:', energy);
+      debug.log('Energy state valid:', energy);
     }
 
     if (typeof money !== 'number' || isNaN(money)) {
       console.warn('Invalid cash state after loading, resetting cash');
       money = 0;
     } else {
-      console.log('Money state valid:', money);
+      debug.log('Money state valid:', money);
     }
 
     if (typeof level !== 'number' || isNaN(level) || level < 1) {
       console.warn('Invalid level state after loading, resetting level');
       level = 1;
     } else {
-      console.log('Level state valid:', level);
+      debug.log('Level state valid:', level);
     }
 
-    console.log('Game state validation complete');
+    debug.log('Game state validation complete');
   }
-
-
 }
 
 class GameVariableSerializer {
@@ -273,11 +271,9 @@ static deserialize(vars) {
     }, 3000); // 3 seconds
   }
 }
-  
 }
 
 class EntitySerializer {
-  
   static serializeAll() {
     return {
       ship: ship ? this.serializeShip(ship) : null,
@@ -314,11 +310,11 @@ class EntitySerializer {
 
   static deserializeAll(entities) {
     if (!entities) return;
-    
+
     ship = entities.ship ? this.deserializeShip(entities.ship) : null;
     astronaut = entities.astronaut ? this.deserializeAstronaut(entities.astronaut) : null;
     pod = entities.pod ? this.deserializePod(entities.pod) : null;
-    
+
     Alien.aliens = entities.aliens ? entities.aliens.map(alien => this.deserializeAlien(alien)) : [];
     Hunter.hunters = entities.hunters ? entities.hunters.map(hunter => this.deserializeHunter(hunter)) : [];
     Zapper.zappers = entities.zappers ? entities.zappers.map(zapper => this.deserializeZapper(zapper)) : [];
@@ -355,18 +351,18 @@ class EntitySerializer {
     } else if (typeof MapLabel !== 'undefined') {
       MapLabel.labels = MapLabel.labels || [];
     }
-    
+
     if (entities.alienQueen) {
       alienQueen = this.deserializeAlienQueen(entities.alienQueen);
-      console.log("Alien Queen deserialized:", alienQueen);
-      console.log("Alien Queen alive:", alienQueen.isAlive);
-      console.log("Alien Queen position:", alienQueen.pos);
-      console.log("Alien Queen size:", alienQueen.size);
+      debug.log("Alien Queen deserialized:", alienQueen);
+      debug.log("Alien Queen alive:", alienQueen.isAlive);
+      debug.log("Alien Queen position:", alienQueen.pos);
+      debug.log("Alien Queen size:", alienQueen.size);
     } else {
       alienQueen = null;
-      console.log("No Alien Queen data in saved game");
+      debug.log("No Alien Queen data in saved game");
     }
-    
+
       if (entities.alienKing) {
     try {
       alienKing = this.deserializeAlienKing(entities.alienKing);
@@ -380,14 +376,12 @@ class EntitySerializer {
       alienKing = null;
     }
     }
-      
+
     if (entities.strandedAstronaut) {
       RescueMission.strandedAstronaut = this.deserializeStrandedAstronaut(entities.strandedAstronaut);
     } else {
       RescueMission.strandedAstronaut = null;
     }
-    
-    
   }
 
   static serializeVector(vector) {
@@ -402,7 +396,7 @@ class EntitySerializer {
       return createVector(0, 0);
     }
   }
-  
+
     static serializeWalker(walker) {
     return {
       uniqueId: walker.uniqueId,
@@ -484,14 +478,14 @@ class EntitySerializer {
     angle: ship.angle
   };
 }
-  
+
   static deserializeRuinedShip(shipData) {
   return new RuinedShip(
     this.deserializeVector(shipData.pos),
     shipData.size
   );
 }
-  
+
   static serializeArtifact(artifact) {
     return {
       pos: this.serializeVector(artifact.pos),
@@ -521,8 +515,7 @@ class EntitySerializer {
     artifact.time = artifactData.time;
     return artifact;
   }
-  
-  
+
   static serializeAstronaut(astronaut) {
     return {
       pos: this.serializeVector(astronaut.pos),
@@ -550,7 +543,7 @@ class EntitySerializer {
     newAstronaut.facing = astronautData.facing;
     newAstronaut.targetAngle = astronautData.targetAngle;
     newAstronaut.isJumping = astronautData.isJumping;
-    newAstronaut.jumpCooldown = astronautData.jumpCooldown; 
+    newAstronaut.jumpCooldown = astronautData.jumpCooldown;
     newAstronaut.isRidingWalker = astronautData.isRidingWalker;
     return newAstronaut;
   }
@@ -577,9 +570,7 @@ class EntitySerializer {
     newAstronaut.health = astronautData.health;
     return newAstronaut;
   }
-  
-  
-  
+
 static serializePod(pod) {
   const serializedPod = {
     pos: this.serializeVector(pod.pos),
@@ -592,7 +583,7 @@ static serializePod(pod) {
 }
 
 static deserializePod(podData) {
-  console.log('Deserializing Pod:', podData);
+  debug.log('Deserializing Pod:', podData);
   if (!podData || !podData.pos) {
     console.error('Invalid pod data:', podData);
     return null;
@@ -644,7 +635,7 @@ static deserializePod(podData) {
     newAlien.hasGrabbedPod = alienData.hasGrabbedPod;
     newAlien.speed = alienData.speed;
     newAlien.color = color(alienData.color.r, alienData.color.g, alienData.color.b);
-    
+
     // Restore behavioral states
     if (alienData.attackMode !== undefined) {
       newAlien.attackMode = alienData.attackMode;
@@ -660,7 +651,7 @@ static deserializePod(podData) {
         newAlien.assignedNest = Nest.nests[alienData.assignedNestIndex];
       }
     }
-    
+
     return newAlien;
   }
 
@@ -841,7 +832,7 @@ static deserializePod(podData) {
       explosionRadius: balloon.explosionRadius
     };
   }
-  
+
     static deserializeBarrageBalloon(data) {
     let balloon = new BarrageBalloon(
       this.deserializeVector(data.pos),
@@ -862,7 +853,7 @@ static deserializePod(podData) {
     balloon.explosionRadius = data.explosionRadius;
     return balloon;
   }
-  
+
   static serializeBaseDrone(drone) {
     return {
       pos: this.serializeVector(drone.pos),
@@ -874,7 +865,7 @@ static deserializePod(podData) {
       burstDefenseCooldown: drone.burstDefenseCooldown
     };
   }
-  
+
   static deserializeBaseDrone(data, homeBase) {
     let drone = new BaseDrone(
       this.deserializeVector(data.pos),
@@ -888,7 +879,7 @@ static deserializePod(podData) {
     drone.burstDefenseCooldown = data.burstDefenseCooldown || 0;
     return drone;
   }
-  
+
   static serializeTurret(turret) {
     return {
       pos: this.serializeVector(turret.pos),
@@ -898,7 +889,6 @@ static deserializePod(podData) {
       shootCooldown: turret.shootCooldown,
       maxShootCooldown: turret.maxShootCooldown,
       range: turret.range,
-
     };
   }
 
@@ -909,7 +899,7 @@ static deserializePod(podData) {
     newTurret.angle = turretData.angle;
     newTurret.shootCooldown = turretData.shootCooldown;
     newTurret.maxShootCooldown = turretData.maxShootCooldown;
-    newTurret.range = turretData.range; 
+    newTurret.range = turretData.range;
     return newTurret;
   }
 
@@ -927,7 +917,7 @@ static deserializePod(podData) {
     newShield.health = shieldData.health;
     return newShield;
   }
-  
+
   static serializeAlienPlant(plant) {
     return {
       pos: this.serializeVector(plant.pos),
@@ -1139,8 +1129,7 @@ static deserializePod(podData) {
     explosion.lifetime = explosionData.lifetime;
     return explosion;
   }
-  
-  
+
     static serializeAlienQueen(queen) {
     return {
       pos: this.serializeVector(queen.pos),
@@ -1168,7 +1157,7 @@ static deserializePod(podData) {
       restLength: spring.restLength,
       strength: spring.strength
     }))
-  };      
+  };
   }
 
   static deserializeAlienQueen(queenData) {
@@ -1186,7 +1175,7 @@ static deserializePod(podData) {
     queen.currentBurstFrame = queenData.currentBurstFrame;
     queen.leavingSpeed = queenData.leavingSpeed;
     queen.leaveDelay = queenData.leaveDelay;
-    
+
     if (queenData.spawnCooldownTimer) {
       GameTimer.create('queenSpawn', queen.spawnMinion.bind(queen), queenData.spawnCooldownTimer.delay, queenData.spawnCooldownTimer.repeat);
     }
@@ -1196,9 +1185,9 @@ static deserializePod(podData) {
     if (queenData.leaveTimer) {
       GameTimer.create('queenLeave', queen.leavePlanet.bind(queen), queenData.leaveTimer.delay, queenData.leaveTimer.repeat);
     }
-    
+
   queen.corners = queenData.corners.map(cornerPos => new Corner(cornerPos.x, cornerPos.y));
-  queen.springs = queenData.springs.map(springData => 
+  queen.springs = queenData.springs.map(springData =>
     new Spring(
       queen.corners[springData.cornerA],
       queen.corners[springData.cornerB],
@@ -1209,8 +1198,7 @@ static deserializePod(podData) {
 
   return queen;
 }
-  
-  
+
   static serializeAlienKing(king) {
   if (!king) return null;
   return {
@@ -1222,7 +1210,7 @@ static deserializePod(podData) {
     isAlive: king.isAlive,
     isLeaving: king.isLeaving,
     hasDied: king.hasDied,
-    
+
     phase: king.phase,
     phaseChangeTimer: king.phaseChangeTimer,
     phaseChangeInterval: king.phaseChangeInterval,
@@ -1244,7 +1232,7 @@ static deserializePod(podData) {
       acc: this.serializeVector(corner.acc),
       mass: corner.mass
     })) || [],
-    
+
     springs: king.springs?.map(spring => ({
       cornerA: king.corners.indexOf(spring.cornerA),
       cornerB: king.corners.indexOf(spring.cornerB),
@@ -1280,12 +1268,12 @@ static deserializeAlienKing(kingData) {
       isLeaving: kingData.isLeaving ?? false,
       hasDied: kingData.hasDied ?? false,
       vel: this.deserializeVector(kingData.vel),
-      
+
       phase: kingData.phase ?? 1,
       phaseChangeTimer: kingData.phaseChangeTimer,
       phaseChangeInterval: kingData.phaseChangeInterval,
       colorTransitionSpeed: kingData.colorTransitionSpeed,
-      
+
       laserCooldown: kingData.laserCooldown ?? 0,
       laserMaxCooldown: kingData.laserMaxCooldown,
       laserDuration: kingData.laserDuration,
@@ -1307,7 +1295,7 @@ static deserializeAlienKing(kingData) {
         return corner;
       });
 
-      king.springs = kingData.springs.map(springData => 
+      king.springs = kingData.springs.map(springData =>
         new Spring(
           king.corners[springData.cornerA],
           king.corners[springData.cornerB],
@@ -1322,19 +1310,19 @@ static deserializeAlienKing(kingData) {
 
     if (kingData.timers) {
       if (kingData.timers.kingLeave) {
-        GameTimer.create('kingLeave', () => king.leavePlanet(), 
+        GameTimer.create('kingLeave', () => king.leavePlanet(),
           kingData.timers.kingLeave.timeRemaining || kingData.timers.kingLeave.delay);
       }
       if (kingData.timers.kingEnter) {
-        GameTimer.create('kingEnter', () => {}, 
+        GameTimer.create('kingEnter', () => {},
           kingData.timers.kingEnter.timeRemaining || kingData.timers.kingEnter.delay);
       }
       if (kingData.timers.kingAppear) {
-        GameTimer.create('kingAppear', () => {}, 
+        GameTimer.create('kingAppear', () => {},
           kingData.timers.kingAppear.timeRemaining || kingData.timers.kingAppear.delay);
       }
       if (kingData.timers.kingBurstDefense) {
-        GameTimer.create('kingBurstDefense', () => {}, 
+        GameTimer.create('kingBurstDefense', () => {},
           kingData.timers.kingBurstDefense.timeRemaining || kingData.timers.kingBurstDefense.delay);
       }
     }
@@ -1345,7 +1333,6 @@ static deserializeAlienKing(kingData) {
     return null;
   }
 }
-  
 
   static serializeWingman(wingman) {
     return {
@@ -1406,10 +1393,6 @@ static deserializeAlienKing(kingData) {
     rig.placementTime = rigData.placementTime;
     return rig;
   }
-  
-  
-  
-  
 
   // Helper method to serialize color objects
   static serializeColor(c) {
@@ -1453,14 +1436,14 @@ class WorldSerializer {
       y: center.y,
       color: EntitySerializer.deserializeColor(center.color)
     }));
-    RuinedBase.ruinedBases = world.ruinedBases.map(baseData => 
+    RuinedBase.ruinedBases = world.ruinedBases.map(baseData =>
       new RuinedBase(
         EntitySerializer.deserializeVector(baseData.pos),
         baseData.width,
         baseData.height
       )
     );
-    
+
     if (world.magneticStorm) {
       this.deserializeMagneticStorm(world.magneticStorm);
     }
@@ -1476,7 +1459,7 @@ class WorldSerializer {
   static deserializeMoonSurface(surfaceData) {
     return surfaceData.map(point => EntitySerializer.deserializeVector(point));
   }
-  
+
     static serializeMagneticStorm(storm) {
     return {
       isActive: storm.isActive,
@@ -1510,7 +1493,6 @@ class WorldSerializer {
     methaneBlizzard.visibility = blizzardData.visibility;
     // Set any other relevant properties
   }
-  
 }
 
 class UpgradeSerializer {
@@ -1575,102 +1557,47 @@ static deserialize(upgradeData) {
   }
 
   // Restore static properties and globals from saved data
-  Bullet.damageMultiplier = typeof upgradeData.bulletDamageMultiplier === 'number' 
+  Bullet.damageMultiplier = typeof upgradeData.bulletDamageMultiplier === 'number'
     ? upgradeData.bulletDamageMultiplier : 1;
-  Bomb.defaultExplosionRadius = typeof upgradeData.bombExplosionRadius === 'number' 
+  Bomb.defaultExplosionRadius = typeof upgradeData.bombExplosionRadius === 'number'
     ? upgradeData.bombExplosionRadius : 30;
-  Bomb.defaultBombDamage = typeof upgradeData.bombDamage === 'number' 
+  Bomb.defaultBombDamage = typeof upgradeData.bombDamage === 'number'
     ? upgradeData.bombDamage : 3;
-  Turret.defaultHealth = typeof upgradeData.turretHealth === 'number' 
+  Turret.defaultHealth = typeof upgradeData.turretHealth === 'number'
     ? upgradeData.turretHealth : 4;
-  Turret.defaultRange = typeof upgradeData.turretRange === 'number' 
+  Turret.defaultRange = typeof upgradeData.turretRange === 'number'
     ? upgradeData.turretRange : 200;
-  Shield.MAX_SHIELDS = typeof upgradeData.maxShields === 'number' 
+  Shield.MAX_SHIELDS = typeof upgradeData.maxShields === 'number'
     ? upgradeData.maxShields : 3;
-  MoonBase.maxBalloons = typeof upgradeData.maxBalloons === 'number' 
+  MoonBase.maxBalloons = typeof upgradeData.maxBalloons === 'number'
     ? upgradeData.maxBalloons : 0;
-  ship.thrustPower = typeof upgradeData.shipThrustPower === 'number' 
+  ship.thrustPower = typeof upgradeData.shipThrustPower === 'number'
     ? upgradeData.shipThrustPower : 0.1;
-  ship.rotationSpeed = typeof upgradeData.shipRotationSpeed === 'number' 
+  ship.rotationSpeed = typeof upgradeData.shipRotationSpeed === 'number'
     ? upgradeData.shipRotationSpeed : 0.05;
-  astronaut.walkSpeed = typeof upgradeData.astronautWalkSpeed === 'number' 
+  astronaut.walkSpeed = typeof upgradeData.astronautWalkSpeed === 'number'
     ? upgradeData.astronautWalkSpeed : 2;
-  astronaut.bombThrowCooldownTime = typeof upgradeData.astronautBombCooldown === 'number' 
+  astronaut.bombThrowCooldownTime = typeof upgradeData.astronautBombCooldown === 'number'
     ? upgradeData.astronautBombCooldown : 10;
-  ship.parachuteSize = typeof upgradeData.parachuteSize === 'number' 
+  ship.parachuteSize = typeof upgradeData.parachuteSize === 'number'
     ? upgradeData.parachuteSize : 0;
-  ship.parachuteDrag = typeof upgradeData.parachuteDrag === 'number' 
+  ship.parachuteDrag = typeof upgradeData.parachuteDrag === 'number'
     ? upgradeData.parachuteDrag : 1;
-  Missile.defaultExplosionRadius = typeof upgradeData.missileExplosionRadius === 'number' 
+  Missile.defaultExplosionRadius = typeof upgradeData.missileExplosionRadius === 'number'
     ? upgradeData.missileExplosionRadius : 100;
-  Missile.defaultDamage = typeof upgradeData.missileDamage === 'number' 
+  Missile.defaultDamage = typeof upgradeData.missileDamage === 'number'
     ? upgradeData.missileDamage : 5;
-  DrillRig.ENERGY_GENERATION_RATE = typeof upgradeData.drillRigEnergyRate === 'number' 
+  DrillRig.ENERGY_GENERATION_RATE = typeof upgradeData.drillRigEnergyRate === 'number'
     ? upgradeData.drillRigEnergyRate : 0.1;
-  WalkerRobot.SHOOT_SPEED = typeof upgradeData.walkerShootSpeed === 'number' 
+  WalkerRobot.SHOOT_SPEED = typeof upgradeData.walkerShootSpeed === 'number'
     ? upgradeData.walkerShootSpeed : 40;
-  WalkerRobot.MAX_WALKERS = typeof upgradeData.walkerMaxUnits === 'number' 
+  WalkerRobot.MAX_WALKERS = typeof upgradeData.walkerMaxUnits === 'number'
     ? upgradeData.walkerMaxUnits : 0;
-  maxEnergy = typeof upgradeData.maxEnergy === 'number' 
+  maxEnergy = typeof upgradeData.maxEnergy === 'number'
     ? upgradeData.maxEnergy : 15000;
-  Turret.ShootCooldown = typeof upgradeData.turretShootCooldown === 'number' 
+  Turret.ShootCooldown = typeof upgradeData.turretShootCooldown === 'number'
     ? upgradeData.turretShootCooldown : 120;
 }
-  
-static validate(upgradeData) {
-  if (!upgradeData || typeof upgradeData !== 'object') {
-    console.error('Invalid upgrade data structure');
-    return false;
-  }
-
-  if (!upgradeData.availableUpgrades || typeof upgradeData.availableUpgrades !== 'object') {
-    console.error('Invalid availableUpgrades structure');
-    return false;
-  }
-
-  for (const [upgradeName, upgradeInfo] of Object.entries(upgradeData.availableUpgrades)) {
-    if (typeof upgradeInfo.cost !== 'number' ||
-        typeof upgradeInfo.level !== 'number' ||
-        typeof upgradeInfo.maxLevel !== 'number' ||
-        typeof upgradeInfo.description !== 'string') {
-      console.error(`Invalid upgrade info for ${upgradeName}`);
-      return false;
-    }
-  }
-
-  const additionalProperties = [
-    'bulletDamageMultiplier',
-    'bombExplosionRadius',
-    'bombDamage',
-    'turretHealth',
-    'turretRange',
-    'maxShields',
-    'maxBalloons',
-    'shipThrustPower',
-    'shipRotationSpeed',
-    'astronautWalkSpeed',
-    'astronautBombCooldown',
-    'parachuteSize',
-    'parachuteDrag',
-    'missileExplosionRadius',
-    'missileDamage',
-    'drillRigEnergyRate',
-    'walkerShootSpeed',
-    'walkerMaxUnits',
-    'maxEnergy',
-    'turretShootCooldown'
-  ];
-
-  for (const prop of additionalProperties) {
-    if (typeof upgradeData[prop] !== 'number') {
-      console.error(`Invalid or missing ${prop}`);
-      return false;
-    }
-  }
-
-  return true;
-}
-  
 }
 
 class MissionSerializer {
@@ -1916,7 +1843,6 @@ class MissionSerializer {
     }
   }
 }
-
 
 class TestUtility {
   static testEnergyLevelAfterLoad() {

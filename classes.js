@@ -103,14 +103,14 @@ class MapLabel {
     // Build context pools per type
     let adjectivePool, terrainPool, bioPool, techPool, anomalyPool, mythicPool, colorMatPool, templates;
     let adjectiveHighPool, adjectiveLowPool, terrainHighPool, terrainLowPool;
-    
+
     if (pools) {
       // Use explicit high/low word lists from JSON
       adjectiveHighPool = pools.adjectivesHigh || fallback.adjectivesHigh;
       adjectiveLowPool = pools.adjectivesLow || fallback.adjectivesLow;
       terrainHighPool = pools.terrainNounsHigh || fallback.terrainHigh;
       terrainLowPool = pools.terrainNounsLow || fallback.terrainLow;
-      
+
       adjectivePool = [
         ...(pools.adjectivesEnvironmental || []),
         ...(pools.adjectivesEnergetic || []),
@@ -203,7 +203,7 @@ class MapLabel {
   // Primary world scan: bases, terrain features, plant clusters, fauna clusters
   static scanWorld() {
     if (typeof worldWidth === 'undefined' || !Array.isArray(moonSurface) || moonSurface.length === 0) return;
-    
+
     // Cleanup: remove labels for bases that no longer exist
     if (Array.isArray(MoonBase?.moonBases)) {
       const baseNames = new Set(MoonBase.moonBases.map(b => b.name));
@@ -215,7 +215,7 @@ class MapLabel {
         return true; // keep this label
       });
     }
-    
+
     // 1) Bases: ensure each base has a label with its unique name
     if (Array.isArray(MoonBase?.moonBases) && MoonBase.moonBases.length > 0) {
       for (const base of MoonBase.moonBases) {
@@ -512,7 +512,7 @@ class MoonBase {
     this.maxHealth = 100;
     this.healRate = 1;
     this.balloons = [];
-    
+
     // Drone defense properties
   this.drone = null;
   this.droneRespawnTime = 1200; // 20 seconds at 60fps
@@ -594,31 +594,30 @@ findSuitableLocation() {
   return createVector(avgX, (start.y + end.y) / 2 - this.height);
 }
 
-
   findFlattestSegment() {
     let flattestSegment = null;
     let lowestSlope = Infinity;
     const baseWidth = this.width || MoonBase.BASE_WIDTH; // Use the base width for evaluation
-    
+
     // Evaluate regions that can accommodate the full base width
     for (let i = 0; i < moonSurface.length - 1; i++) {
       const startPoint = moonSurface[i];
-      
+
       // Find the end of the region that spans at least the base width
       let endIndex = i + 1;
       let regionWidth = moonSurface[endIndex].x - startPoint.x;
-      
+
       // Extend the region until it spans at least the base width
       while (endIndex < moonSurface.length - 1 && regionWidth < baseWidth) {
         endIndex++;
         regionWidth = moonSurface[endIndex].x - startPoint.x;
       }
-      
+
       // Skip if we couldn't find a wide enough region
       if (regionWidth < baseWidth) continue;
-      
+
       const endPoint = moonSurface[endIndex];
-      
+
       // Calculate the average slope across all segments in this region
       let totalSlope = 0;
       let segmentCount = 0;
@@ -631,19 +630,18 @@ findSuitableLocation() {
           segmentCount++;
         }
       }
-      
+
       const avgSlope = segmentCount > 0 ? totalSlope / segmentCount : Infinity;
-      
+
       // Track the flattest region
       if (avgSlope < lowestSlope) {
         flattestSegment = i;
         lowestSlope = avgSlope;
       }
     }
-    
+
     return flattestSegment;
   }
-
 
   draw() {
     push();
@@ -665,9 +663,6 @@ findSuitableLocation() {
       pop();
     }
 
-    //fill(255, 0, 0);
-    //rect(baseLeft, this.pos.y, 100 - this.health, 5);
-
      const healthBarWidth = this.width; // Full base width
      const healthBarHeight = 5;
      const damagePercentage = 1 - (this.health / this.maxHealth); // How much damage has been taken
@@ -676,9 +671,7 @@ findSuitableLocation() {
     fill(255, 0, 0);
     rect(baseLeft, this.pos.y, healthBarWidth * damagePercentage, healthBarHeight);
     pop();
-
   }
-
 
   update() {
     this.radarAngle = (this.radarAngle + 0.02) % TWO_PI;
@@ -697,15 +690,15 @@ findSuitableLocation() {
     if (this.drone && !this.drone.active) {
       this.drone = null;
     }
-    
+
     if (!this.drone && this.droneRespawnCooldown <= 0) {
       this.launchDrone();
     }
-    
+
     if (this.droneRespawnCooldown > 0) {
       this.droneRespawnCooldown--;
     }
-    
+
     if (this.drone) {
       this.drone.update();
     }
@@ -721,10 +714,10 @@ findSuitableLocation() {
         this.balloons.push(new BarrageBalloon(launchPos));
       }
   }
-  
+
   launchDrone() {
     if (this.drone) return; // Already has a drone
-    
+
     // Tower is at right edge: pos.x (center) + width/2 (right edge) - towerWidth/2 (tower center)
     const dronePos = createVector(
       this.pos.x + this.width / 2 - this.towerWidth / 2,
@@ -733,7 +726,7 @@ findSuitableLocation() {
     this.drone = new BaseDrone(dronePos, createVector(0, 0), 12, this);
     this.drone.active = true;
   }
-  
+
   onDroneDestroyed() {
     this.drone = null;
     this.droneRespawnCooldown = this.droneRespawnTime;
@@ -750,14 +743,14 @@ class RuinedBase {
     this.towerWidth = 10;
     this.towerHeight = 30;
     this.radarDishRadius = 15;
-    
+
     // Randomize destruction details
     this.towerAngle = random(-PI/3, PI/3);
     this.radarDishBreakPoint = random(0, TWO_PI);
     this.holePositions = this.generateHoles();
     this.crackPositions = this.generateCracks();
     this.debrisPositions = this.generateDebris();
-    
+
     // Create the final rendered image
     this.renderedImage = this.createRenderedImage();
   }
@@ -941,7 +934,6 @@ class RuinedShip {
     // Draw ship outline
     graphics.strokeWeight(2);
     graphics.stroke(200);
-    //graphics.noFill();
     graphics.triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
 
     // Draw cracks
@@ -968,8 +960,6 @@ class RuinedShip {
 
     return graphics;
   }
-
-
 
   dropOntoSurface() {
     const surfaceY = getCachedSurfaceYAtX(this.pos.x);
@@ -1005,7 +995,6 @@ class RuinedShip {
 }
 
 class Astronaut extends Entity {
-
   constructor(pos, size) {
     super(pos, createVector(0, 0), size);
     this.uniqueId = 'astronaut-main'; // Unique identifier for serialization
@@ -1017,14 +1006,14 @@ class Astronaut extends Entity {
     this.targetAngle = 0;
     this.targetLineLength = 15; // Shorter targeting line
     this.targetLineOffset = 15; // Offset from astronaut's body
-    
+
     // Jump-related properties
     this.jumpForce = -2.5; // Negative because y-axis is inverted
     this.isJumping = false;
     this.jumpCooldown = 0;
     this.jumpCooldownTime = 30; // 0.5 seconds at 60 fps
     this.horizontalJumpSpeed = 4; // Horizontal speed during jump
-    
+
     //Throwing
     this.bombThrowCooldown = 0;
     this.bombThrowCooldownTime = 20;
@@ -1033,10 +1022,9 @@ class Astronaut extends Entity {
     this.minThrowStrength = 1;  // Minimum throw strength
     this.maxHoldTime = 800;    // Time in milliseconds to reach max strength
     this.isHoldingBombThrow = false;
-    
+
     this.ridingWalker = null;
   }
-
 
   createSprite(spriteColor) {
     let sprite = createGraphics(20, 30);
@@ -1055,10 +1043,10 @@ class Astronaut extends Entity {
     let spriteColor;
     if (this.walkSpeed < 2) {
       spriteColor = color(0, 255, 0); // Slow
-    } 
+    }
     if (this.walkSpeed == 2) {
       spriteColor = color(255); // White normal
-    } 
+    }
     if (this.walkSpeed == 3) {
       spriteColor = color(255, 255, 200);
     }
@@ -1080,10 +1068,10 @@ class Astronaut extends Entity {
   let surfaceY = getCachedSurfaceYAtX(this.pos.x + this.vel.x);
       this.vel.y = surfaceY - (this.pos.y + this.size / 2);
     }
-      
+
  super.update();
     this.pos.x = (this.pos.x + worldWidth) % worldWidth; // Wrap around the world
-    
+
     // Check for landing
   let surfaceY = getCachedSurfaceYAtX(this.pos.x);
     if (this.pos.y + this.size / 2 >= surfaceY) {
@@ -1096,21 +1084,18 @@ class Astronaut extends Entity {
     this.constrainToWorld();
 
     if (cameraFollowsMissile || cameraFollowsDrone) return; // Disable controls if missile or drone active
-    
+
     if (this.ridingWalker) {
       // Update position based on the walker's position
       this.pos.x = this.ridingWalker.pos.x;
       this.pos.y = this.ridingWalker.pos.y - this.ridingWalker.bodyHeight - this.size / 2;
-      
-      
+
       if (keyIsDown(LEFT_ARROW)) {
       this.facing = -1;
     } else if (keyIsDown(RIGHT_ARROW)) {
       this.facing = 1;
     }
-      
     } else {
-      
     // Handle horizontal movement
     if (keyIsDown(LEFT_ARROW)) {
       this.vel.x = -this.walkSpeed;
@@ -1121,21 +1106,15 @@ class Astronaut extends Entity {
     } else {
       this.vel.x = 0;
     }
-      
-    
+
           // Handle jumping
     if (this.jumpCooldown > 0) {
       this.jumpCooldown--;
     }
-    
+
     if (keyIsDown(90) && !this.isJumping && this.jumpCooldown === 0) { // 90 is the keyCode for 'z'
       this.jump();
     }
-    
-
-      
-      
-      
     }
 
     // Adjust target angle - only if camera is not following missile/drone
@@ -1146,24 +1125,20 @@ class Astronaut extends Entity {
         this.targetAngle = min(this.targetAngle + 0.05, PI / 2);
       }
     }
-    
 
-    
     // Check for bomb throw release
     if (this.isHoldingBombThrow && !keyIsDown(32)) { // 32 is spacebar
       this.releaseBombThrow();
     }
-    
-   
-    
+
     if (this.hasGrabbedPod && pod) {
       pod.pos = this.pos.copy();
       pod.pos.y -= this.size / 2 + 5; // Position pod above astronaut's head
     }
-    
+
     this.checkPodInteraction();
     this.checkBaseInteraction();
-    
+
     if (this.bombThrowCooldown > 0) {
       this.bombThrowCooldown--;
     }
@@ -1172,7 +1147,7 @@ class Astronaut extends Entity {
   constrainToWorld() {
     // Constrain horizontal position (wrapping is handled elsewhere)
     this.pos.x = constrain(this.pos.x, 0, worldWidth);
-    
+
     // Constrain vertical position and reset velocity when hitting boundaries
     if (this.pos.y < this.size / 2) {
       this.pos.y = this.size / 2;
@@ -1198,7 +1173,7 @@ class Astronaut extends Entity {
   findNearestWalker() {
     let nearestWalker = null;
     let minDistance = Infinity;
-    
+
     for (let walker of WalkerRobot.walkers) {
       // Use squared distance to avoid sqrt
       const dx = this.pos.x - walker.pos.x;
@@ -1209,7 +1184,7 @@ class Astronaut extends Entity {
         nearestWalker = walker;
       }
     }
-    
+
     return nearestWalker;
   }
 
@@ -1242,7 +1217,7 @@ class Astronaut extends Entity {
 
   draw() {
     if (this.isInShip) return; // Skip drawing if in ship
-    
+
       if (!Scene3D.active) {
         push();
         translate(this.pos.x, this.pos.y);
@@ -1250,7 +1225,7 @@ class Astronaut extends Entity {
         image(this.sprite, -this.size / 2, -this.size / 2);
         pop();
       }
-      
+
       // Draw targeting line
       stroke(255); // White color
       strokeWeight(1);
@@ -1271,7 +1246,7 @@ class Astronaut extends Entity {
         ellipse(this.pos.x, this.pos.y - this.size / 2 - 5, pod.size / 2, pod.size / 2);
       }
   }
-  
+
   placeDrillRig() {
   if (energy >= 100) {
   let rigPos = createVector(this.pos.x, getCachedSurfaceYAtX(this.pos.x) - 15);
@@ -1280,25 +1255,22 @@ class Astronaut extends Entity {
     }
 }
 }
-  
-  
-  
 
   jump() {
     this.vel.y = this.jumpForce;
     this.isJumping = true;
     this.jumpCooldown = this.jumpCooldownTime;
-    
+
     // Preserve horizontal momentum when jumping
     if (keyIsDown(LEFT_ARROW)) {
       this.vel.x = -this.horizontalJumpSpeed;
     } else if (keyIsDown(RIGHT_ARROW)) {
       this.vel.x = this.horizontalJumpSpeed;
     }
-    
+
     soundManager.play('astronautJump');
   }
-  
+
     dropBase() {
       let basePos = this.pos.copy();
   basePos.y = getCachedSurfaceYAtX(basePos.x);
@@ -1306,7 +1278,7 @@ class Astronaut extends Entity {
       soundManager.play('shipDropOffPod');
       announcer.speak("Base deployed",0, 1,1000);
   }
-  
+
   startBombThrow() {
     if (this.bombThrowCooldown <= 0 && energy >= 50) {
       this.bombThrowStartTime = millis();
@@ -1337,19 +1309,11 @@ class Astronaut extends Entity {
       );
 
       bombs.push(new Bomb(bombStartPos, bombVel, 10));
-      
+
       energy -= 50;
       this.bombThrowCooldown = this.bombThrowCooldownTime;
-      //soundManager.play('shipBomb');
     }
     this.isHoldingBombThrow = false;
-  }
-  
-  
-  leaveShip() {
-    this.isInShip = false;
-    this.facing = random() < 0.5 ? -1 : 1; // Random initial facing
-    this.targetAngle = -PI / 2; // Reset target angle to straight up when leaving ship
   }
 
   checkPodInteraction() {
@@ -1383,28 +1347,28 @@ class Astronaut extends Entity {
 
   isOverBase(base) {
     // base.pos.x is now at center, so check if within half width on each side
-    return this.pos.x > base.pos.x - base.width / 2 && 
+    return this.pos.x > base.pos.x - base.width / 2 &&
            this.pos.x < base.pos.x + base.width / 2 &&
            Math.abs(this.pos.y - (base.pos.y - this.size / 2)) < 20;
   }
 
   dropOffPod(base) {
     if (!pod || !this.hasGrabbedPod) return; // Safety check
-    
+
     this.hasGrabbedPod = false;
     pod.updatePickupState(null); // Reset the pod's pickup state
     money += 500; // Bonus for delivering pod to base
     energy += 5000; // Energy bonus for pod delivery
-    
+
     if (energy >= maxEnergy){
       energy = maxEnergy;
     }
     soundManager.play('shipDropOffPod');
-    
+
     // Immediately place the pod on the surface
     placePodOnSurface();
   }
-  
+
   placeShield() {
     energy -= 50;
   let shieldPos = createVector(this.pos.x, getCachedSurfaceYAtX(this.pos.x));
@@ -1414,7 +1378,7 @@ class Astronaut extends Entity {
   placeTurret() {
     const MAX_TURRETS = 5; // Maximum number of turrets allowed
   let turretPos = createVector(this.pos.x, getCachedSurfaceYAtX(this.pos.x) - 15);
-    
+
     if (turrets.length < MAX_TURRETS) {
       turrets.push(new Turret(turretPos));
     } else {
@@ -1422,7 +1386,7 @@ class Astronaut extends Entity {
       turrets.push(new Turret(turretPos));
     }
   }
-  
+
   isCloseToShip() {
     return dist(this.pos.x, this.pos.y, ship.pos.x, ship.pos.y) < this.size + ship.size;
   }
@@ -1584,7 +1548,6 @@ class Ship extends Entity {
     return this.pos.copy().add(p5.Vector.fromAngle(this.angle, this.size));
   }
 
-
   shootBomb() {
     if (energy >= 50 && !this.isLanded) {
       const bombSpawnPos = this.calculateBombSpawnPosition();
@@ -1600,7 +1563,6 @@ class Ship extends Entity {
   calculateBombSpawnPosition() {
     return this.pos.copy().add(p5.Vector.fromAngle(this.angle + PI, this.size / 2));
   }
-
 
   handlePodInteraction() {
     if (!pod || !this.hasGrabbedPod && !pod.isPickedUp() && this.isNearPod()) {
@@ -1656,7 +1618,6 @@ class Ship extends Entity {
       pod.pos = p5.Vector.add(this.pos, p5.Vector.fromAngle(this.angle + PI, this.size));
     }
   }
-
 
   isOverBase() {
     for (const base of MoonBase.moonBases) {
@@ -1716,7 +1677,6 @@ class Ship extends Entity {
     }
     return false;
   }
-
 
   aCrashOrAlanding() {
     return this.vel.mag() < this.safeLandingVelocity;
@@ -1788,7 +1748,6 @@ drawForcefield() {
   pop();
 }
 }
-
 
 class Particle {
   static pool = [];
@@ -1938,7 +1897,7 @@ class Shield {
 
 class Pod extends Entity {
     static podCounter = 0;
-  
+
   constructor(pos, size) {
     super(pos, createVector(0, 0), size);
     this.id = ++Pod.podCounter;
@@ -1964,16 +1923,6 @@ class Pod extends Entity {
     this.pickedUpByAlien = pickedUpBy === 'alien';
     this.pickedUpByAstronaut = pickedUpBy === 'astronaut';
     this.logState(`Picked up by ${pickedUpBy}`);
-  }
-
-  validateState() {
-    if (this.pickedUpByAlien) {
-      let alienHasPod = Alien.aliens.some(alien => alien.hasGrabbedPod);
-      if (!alienHasPod) {
-        debug.log(`Pod ${this.id} thinks it's picked up by an alien, but no alien has it. Resetting state.`);
-        this.reset();
-      }
-    }
   }
 
   carrierKilled(newPos) {
@@ -2117,7 +2066,7 @@ checkCollisionWithEntities(entities) {
     const dy = this.pos.y - entity.pos.y;
     const minDist = (entity.size + this.size) / 2;
     const minDistSq = minDist * minDist;
-    
+
     if (dx * dx + dy * dy < minDistSq) {
       const damage = this.isPlayerBullet ? Bullet.damageMultiplier : 1;
       entity.health -= damage;
@@ -2127,7 +2076,6 @@ checkCollisionWithEntities(entities) {
   return false;
 }
 
-
   checkCollisionWithBarrageBalloons() {
     for (let base of MoonBase.moonBases) {
       for (let balloon of base.balloons) {
@@ -2135,7 +2083,7 @@ checkCollisionWithEntities(entities) {
         const dy = this.pos.y - balloon.pos.y;
         const minDist = (balloon.size + this.size) / 2;
         const minDistSq = minDist * minDist;
-        
+
         if (dx * dx + dy * dy < minDistSq) {
           balloon.takeDamage(1);
           return true;
@@ -2152,7 +2100,7 @@ checkCollisionWithEntities(entities) {
       const dy = this.pos.y - activeDrone.pos.y;
       const minDist = (activeDrone.size + this.size) / 2;
       const minDistSq = minDist * minDist;
-      
+
       if (dx * dx + dy * dy < minDistSq) {
         activeDrone.destroy();
         return true;
@@ -2166,7 +2114,7 @@ checkCollisionWithEntities(entities) {
         const dy = this.pos.y - base.drone.pos.y;
         const minDist = (base.drone.size + this.size) / 2;
         const minDistSq = minDist * minDist;
-        
+
         if (dx * dx + dy * dy < minDistSq) {
           base.drone.destroy();
           return true;
@@ -2183,7 +2131,7 @@ checkCollisionWithEntities(entities) {
         const dy = this.pos.y - segment.pos.y;
         const minDist = (segment.size + this.size) / 2;
         const minDistSq = minDist * minDist;
-        
+
         if (dx * dx + dy * dy < minDistSq) {
           const damage = this.isPlayerBullet ? 2 * Bullet.damageMultiplier : 2;
           if (worm.takeDamage(damage)) {
@@ -2201,7 +2149,7 @@ checkCollisionWithEntities(entities) {
       const dy = this.pos.y - alienQueen.pos.y;
       const minDist = (alienQueen.size + this.size) / 2;
       const minDistSq = minDist * minDist;
-      
+
       if (dx * dx + dy * dy < minDistSq) {
         const damage = this.isPlayerBullet ? Bullet.damageMultiplier : 1;
         alienQueen.takeDamage(damage);
@@ -2217,7 +2165,7 @@ checkCollisionWithEntities(entities) {
       const dy = this.pos.y - alienKing.pos.y;
       const minDist = (alienKing.size + this.size) / 2;
       const minDistSq = minDist * minDist;
-      
+
       if (dx * dx + dy * dy < minDistSq) {
         const damage = this.isPlayerBullet ? Bullet.damageMultiplier : 1;
         alienKing.takeDamage(damage);
@@ -2234,7 +2182,7 @@ checkCollisionWithNests() {
     const dy = this.pos.y - centerY;
     const minDist = (nest.size + this.size) / 2;
     const minDistSq = minDist * minDist;
-    
+
     if (dx * dx + dy * dy < minDistSq) {
       const damage = this.isPlayerBullet ? Bullet.damageMultiplier : 1;
       nest.health -= damage;
@@ -2251,7 +2199,7 @@ checkCollisionWithFortresses() {
     const dy = this.pos.y - centerY;
     const minDist = (fortress.size + this.size) / 2;
     const minDistSq = minDist * minDist;
-    
+
     if (dx * dx + dy * dy < minDistSq) {
       const damage = this.isPlayerBullet ? Bullet.damageMultiplier : 1;
       fortress.health -= damage;
@@ -2267,7 +2215,7 @@ checkCollisionWithFortresses() {
     const dy = this.pos.y - ship.pos.y;
     const minDist = (ship.size + this.size) / 2;
     const minDistSq = minDist * minDist;
-    
+
     if (dx * dx + dy * dy < minDistSq) {
       soundManager.play('shipHit');
       energy -= 500;
@@ -2288,7 +2236,7 @@ checkCollisionWithWingmen() {
       const dy = this.pos.y - wingman.pos.y;
       const minDist = (wingman.size + this.size) / 2;
       const minDistSq = minDist * minDist;
-      
+
       if (dx * dx + dy * dy < minDistSq) {
         wingman.takeDamage(10);
         return true;
@@ -2304,7 +2252,7 @@ checkCollisionWithWingmen() {
       const dy = this.pos.y - astronaut.pos.y;
       const minDist = (astronaut.size + this.size) / 2;
       const minDistSq = minDist * minDist;
-      
+
       if (dx * dx + dy * dy < minDistSq) {
         energy -= 100;
         soundManager.play('shipHit');
@@ -2332,7 +2280,7 @@ checkCollisionWithWingmen() {
       const dy = this.pos.y - turret.pos.y;
       const minDist = (turret.size + this.size) / 2;
       const minDistSq = minDist * minDist;
-      
+
       if (dx * dx + dy * dy < minDistSq) {
         turret.health -= 1;
         return true;
@@ -2346,7 +2294,7 @@ checkCollisionWithWingmen() {
       const dx = this.pos.x - shield.pos.x;
       const dy = this.pos.y - shield.pos.y;
       const radiusSq = shield.radius * shield.radius;
-      
+
       if (dx * dx + dy * dy < radiusSq) {
         if (!this.isPlayerBullet) {
           shield.takeDamage(10);
@@ -2374,7 +2322,7 @@ static updatePlayerBulletColour() {
     for (let i = Bullet.activeObjects.length - 1; i >= 0; i--) {
       let bullet = Bullet.activeObjects[i];
       bullet.update();
-      
+
       if (!bullet.active || bullet.checkCollisions()) {
         Bullet.recycle(bullet);
       }
@@ -2386,7 +2334,7 @@ static drawBullets() {
   // Batch bullets by type to minimize fill() calls
   let playerBullets = [];
   let enemyBullets = [];
-  
+
   for (let bullet of Bullet.activeObjects) {
     if (isInView(bullet.pos, bullet.size)) {
       if (bullet.isPlayerBullet) {
@@ -2396,7 +2344,7 @@ static drawBullets() {
       }
     }
   }
-  
+
   // Draw all player bullets with one fill call
   if (playerBullets.length > 0) {
     fill(...Bullet.playerBulletColour);
@@ -2404,7 +2352,7 @@ static drawBullets() {
       ellipse(bullet.pos.x, bullet.pos.y, bullet.size, bullet.size);
     }
   }
-  
+
   // Draw all enemy bullets with one fill call
   if (enemyBullets.length > 0) {
     fill(0, 255, 0); // Enemy bullets are green
@@ -2419,7 +2367,7 @@ class Bomb extends Entity {
   static defaultExplosionRadius = 30;
   static defaultBombDamage = 3;
   static bombColour = [255, 255, 0]; // Default to yellow (Level 0)
-  
+
   constructor(pos, vel, size) {
     super(pos, vel, size);
     this.explosionRadius = Bomb.defaultExplosionRadius;
@@ -2432,13 +2380,13 @@ class Bomb extends Entity {
     super.update();
     this.vel.y += 0.05; // Gravity effect for slow fall
     this.vel.add(wind); // Apply wind effect to the bomb
-    
+
     // Check if bomb is below the surface
     const surfaceY = getCachedSurfaceYAtX(this.pos.x);
     if (this.pos.y > surfaceY) {
       return true; // Trigger collision if below surface
     }
-    
+
     return this.checkCollision() || this.checkAlienCollision();
   }
 
@@ -2468,7 +2416,7 @@ class Bomb extends Entity {
     for (let i = 0; i < moonSurface.length - 1; i++) {
       let start = moonSurface[i];
       let end = moonSurface[i + 1];
-      
+
       if (distToSegmentSq(this.pos, start, end) < thresholdSq) {
         return true;
       }
@@ -2495,7 +2443,7 @@ checkAlienCollision() {
       return true;
     }
   }
-  
+
   // Check collision with plants (both ground and reed-anchored)
   for (let plant of AlienPlant.plants) {
     const dx = this.pos.x - plant.pos.x;
@@ -2555,7 +2503,7 @@ checkAlienCollision() {
       return true;
     }
   }
-  
+
   if (alienKing) {
     const dx = this.pos.x - alienKing.pos.x;
     const dy = this.pos.y - alienKing.pos.y;
@@ -2580,20 +2528,17 @@ checkAlienCollision() {
   return false;
 }
 
-  
-  
-  
   explode() {
     // Create explosion effect
     explosions.push(new Explosion(this.pos, this.explosionRadius * 2));
     soundManager.play('shipBomb');
-    
+
     // Reshape moon surface
     this.reshapeMoonSurface();
-    
+
     // Adjust positions of game objects
     this.adjustGameObjectPositions();
-    
+
     // Explosion effect on aliens and nest
     this.damageAliens();
     this.damageHunters();
@@ -2625,10 +2570,10 @@ reshapeMoonSurface() {
     let depthFactor = 1 - (distanceFromImpact / (this.craterWidth / 2));
     depthFactor = max(0, depthFactor); // Ensure non-negative
     let craterDepthAtPoint = this.craterDepth * depthFactor;
-    
+
     // Apply a smooth curve to the crater shape
     craterDepthAtPoint *= sin((distanceFromImpact / (this.craterWidth / 2)) * PI);
-    
+
     // Ensure the new point is not below minHeight
     point.y = min(point.y + craterDepthAtPoint, minHeight);
     newSurfacePoints.push(point);
@@ -2680,7 +2625,6 @@ reshapeMoonSurface() {
     }
   }
 
-  
   adjustShip() {
     if (ship.isLanded){
       let newY = min(this.getNewSurfaceY(ship.pos.x), height);
@@ -2691,7 +2635,7 @@ reshapeMoonSurface() {
       }
    }
   }
-  
+
   adjustNests() {
     for (let nest of Nest.nests) {
       if (nest.isAnchoredToReed) continue; // anchored entities follow reed tips
@@ -2728,9 +2672,6 @@ adjustAlienPlants() {
     plant.targetPos.y = newY - plant.size / 2;
   }
 }
-  
-  
-  
 
   getNewSurfaceY(x) {
     for (let i = 0; i < moonSurface.length - 1; i++) {
@@ -2785,7 +2726,7 @@ adjustAlienPlants() {
       }
     }
   }
-  
+
   damageHunters() {
     for (let i = Hunter.hunters.length - 1; i >= 0; i--) {
       let hunter = Hunter.hunters[i];
@@ -2805,7 +2746,7 @@ damageQueen() {
       alienQueen.takeDamage(this.bombDamage);
     }
   }
-} 
+}
   damageKing() {
   if (alienKing) {
     let d = dist(this.pos.x, this.pos.y, alienKing.pos.x, alienKing.pos.y);
@@ -2813,11 +2754,9 @@ damageQueen() {
     if (d < adjustedRadius) {
       alienKing.takeDamage(this.bombDamage);
     }
-  }  
+  }
 }
 
-
-  
   damageWorms() {
     for (let worm of AlienWorm.worms) {
       let damaged = false;
@@ -2832,7 +2771,7 @@ damageQueen() {
       }
     }
   }
-  
+
   static updateBombs() {
     for (let i = bombs.length - 1; i >= 0; i--) {
       let bomb = bombs[i];
@@ -2858,7 +2797,7 @@ class Turret extends Entity {
   static  defaultHealth = 4;
   static defaultRange = 200;
   static ShootCooldown = 120;
-  
+
   constructor(pos) {
     super(pos, createVector(0, 0), 20);
     this.shootCooldown = 0;
@@ -2867,7 +2806,6 @@ class Turret extends Entity {
     this.angle = -PI / 2; // Default angle pointing upwards
     this.health = Turret.defaultHealth;
     this.accuracy = 0.04; // 0.1 = 18 degrees deviation, lower means more accurate
-
 
     // Freeze Burst properties
     this.burstDefenseRadius = Turret.defaultRange;
@@ -2891,7 +2829,6 @@ class Turret extends Entity {
 
     let closestTarget = this.findClosestTarget();
     if (closestTarget) {
-
     if (this.burstDefenseCooldown <= 0) {
       this.activateBurstDefense();
     }
@@ -2904,9 +2841,6 @@ class Turret extends Entity {
         }
       }
     }
-
-
-
   }
 
   draw() {
@@ -2929,7 +2863,6 @@ class Turret extends Entity {
       noStroke();
     }
   }
-
 
 activateBurstDefense() {
   this.burstDefenseCooldown = this.burstDefenseMaxCooldown;
@@ -2968,7 +2901,7 @@ activateBurstDefense() {
   findClosestTarget() {
     let closestTarget = null;
     let closestDist = Infinity;
-    
+
     const checkEntity = (entity) => {
       if (entity && entity.pos) {
         let d = dist(this.pos.x, this.pos.y, entity.pos.x, entity.pos.y);
@@ -2990,19 +2923,19 @@ activateBurstDefense() {
       checkEntity(nest);
     }
     if (closestTarget) return closestTarget; // Return nest if found
-    
+
     Alien.aliens.forEach(checkEntity);
     Destroyer.destroyers.forEach(checkEntity);
     Zapper.zappers.forEach(checkEntity);
     Hunter.hunters.forEach(checkEntity);
     Nest.nests.forEach(checkEntity);
-    
+
     AlienWorm.worms.forEach(worm => {
       if (worm && worm.segments && worm.segments.length > 0) {
         checkEntity({pos: worm.segments[0].pos});
       }
     });
-    
+
     return closestTarget;
   }
 
@@ -3024,13 +2957,13 @@ getTargetPosition(target) {
     if (!targetPos) return;
 
     let bulletVel = p5.Vector.sub(targetPos, this.pos).normalize().mult(6);
-    
+
     // Add randomness to bullet direction
     let randomAngle = random(-PI * this.accuracy, PI * this.accuracy);
     bulletVel.rotate(randomAngle);
-    
+
     Bullet.addBullet(this.pos.copy(), bulletVel, 5, true);
-    
+
     this.shootCooldown = this.maxShootCooldown;
   }
 
@@ -3044,14 +2977,6 @@ getTargetPosition(target) {
         }
       }
     }
-  }
-
-  static drawTurrets() {
-    turrets.forEach(turret => {
-      if (turret && isInView(turret.pos, turret.size)) {
-        turret.draw();
-      }
-    });
   }
 }
 
@@ -3074,19 +2999,19 @@ class Explosion {
     push();
     noFill();
     let alpha = map(this.lifetime, 30, 0, 255, 0);
-    
+
     // Outer circle
     stroke(this.outerColor.levels[0], this.outerColor.levels[1], this.outerColor.levels[2], alpha);
     strokeWeight(3);
     ellipse(this.pos.x, this.pos.y, this.currentSize);
-    
+
     // Inner circle
     if (!Scene3D.active) {
       stroke(this.innerColor.levels[0], this.innerColor.levels[1], this.innerColor.levels[2], alpha);
       strokeWeight(2);
       ellipse(this.pos.x, this.pos.y, this.currentSize * 0.7);
     }
-    
+
     pop();
   }
 
@@ -3141,7 +3066,7 @@ class WindSoundGenerator {
     const bufferSize = 2 * this.audioContext.sampleRate;
     const noiseBuffer = this.audioContext.createBuffer(1, bufferSize, this.audioContext.sampleRate);
     const output = noiseBuffer.getChannelData(0);
-    
+
     let lastOut = 0;
     for (let i = 0; i < bufferSize; i++) {
       const white = Math.random() * 2 - 1;
@@ -3149,7 +3074,7 @@ class WindSoundGenerator {
       lastOut = output[i];
       output[i] *= 3.5;
     }
-    
+
     const source = this.audioContext.createBufferSource();
     source.buffer = noiseBuffer;
     source.loop = true;
@@ -3225,11 +3150,6 @@ class WindSoundGenerator {
 
       this.scheduleVariations();
     }, variationTime * 1000);
-  }
-
-  setBaseVolume(volume) {
-    this.baseVolume = Math.max(0, Math.min(volume, 1));
-    this.setWindForce(this.windForce);
   }
 
   mute() {
@@ -3323,28 +3243,28 @@ class SoundManager {
     if (this.muted || !this.sounds[soundName]) return;
 
     const soundObj = this.sounds[soundName];
-    
+
     if (this.currentlyPlaying.length >= this.maxSimultaneousSounds) {
       const lowestPriority = Math.min(...this.currentlyPlaying.map(s => this.sounds[s].priority));
       if (soundObj.priority <= lowestPriority) return;
-      
+
       const lowestPrioritySound = this.currentlyPlaying.find(s => this.sounds[s].priority === lowestPriority);
       this.stop(lowestPrioritySound);
     }
 
     const source = this.audioContext.createBufferSource();
     source.buffer = soundObj.buffer;
-    
+
     const gainNode = this.audioContext.createGain();
     gainNode.gain.setValueAtTime(this.globalVolume * soundObj.volume, this.audioContext.currentTime);
-    
+
     source.connect(gainNode);
     gainNode.connect(this.audioContext.destination);
-    
+
     source.start(0);
-    
+
     this.currentlyPlaying.push(soundName);
-    
+
     source.onended = () => {
       const index = this.currentlyPlaying.indexOf(soundName);
       if (index > -1) this.currentlyPlaying.splice(index, 1);
@@ -3361,15 +3281,15 @@ class SoundManager {
     const source = this.audioContext.createBufferSource();
     source.buffer = soundObj.buffer;
     source.loop = true;
-    
+
     const gainNode = this.audioContext.createGain();
     gainNode.gain.setValueAtTime(this.globalVolume * soundObj.volume, this.audioContext.currentTime);
-    
+
     source.connect(gainNode);
     gainNode.connect(this.audioContext.destination);
-    
+
     source.start(0);
-    
+
     if (!this.currentlyPlaying.includes(soundName)) {
       this.currentlyPlaying.push(soundName);
     }
@@ -3401,13 +3321,6 @@ class SoundManager {
     this.updateAllVolumes();
   }
 
-  setSoundVolume(soundName, volume) {
-    if (this.sounds[soundName]) {
-      this.sounds[soundName].volume = Math.max(0, Math.min(volume, 1));
-      this.updateSoundVolume(soundName);
-    }
-  }
-
   updateAllVolumes() {
     for (let soundName of this.currentlyPlaying) {
       this.updateSoundVolume(soundName);
@@ -3429,10 +3342,6 @@ class SoundManager {
   unmute() {
     this.muted = false;
     this.setGlobalVolume(1);
-  }
-
-  toggleMute() {
-    this.muted ? this.unmute() : this.mute();
   }
 
   isPlaying(soundName) {
@@ -3504,7 +3413,7 @@ class Missile extends Entity {
   createThrustParticles() {
     const thrustDirection = this.vel.copy().normalize().mult(-1); // Opposite to velocity
     const basePos = p5.Vector.add(this.pos, p5.Vector.mult(thrustDirection, this.size / 2));
-    
+
     for (let i = 0; i < this.particleCount; i++) {
       const particleAngle = thrustDirection.heading() + random(-0.2, 0.2);
       const particleVel = p5.Vector.fromAngle(particleAngle, random(1, 3));
@@ -3517,36 +3426,35 @@ class Missile extends Entity {
       push();
       translate(this.pos.x, this.pos.y);
       rotate(this.vel.heading());
-    
+
       // Main body
       fill(255);
       rectMode(CENTER);
       rect(0, 0, this.length, this.size / 2, this.size / 4);
-    
+
       // Small fins
       fill(180);
       // Top fin
       triangle(0, 0, -this.size, -this.size / 2, -this.size * 1.5, -this.size / 2);
       // Bottom fin
       triangle(0, 0, -this.size, this.size / 2, -this.size * 1.5, this.size / 2);
-    
+
       // Nose cone
       fill(200);
       triangle(this.length / 2, 0, this.length / 3, -this.size / 4, this.length / 3, this.size / 4);
-    
+
       // Exhaust
       if (this.fuel > 0 && keyIsDown(UP_ARROW)) {
         fill(255, 100, 0);
         triangle(-this.length / 2, 0, -this.length / 2 - this.size / 2, -this.size / 4, -this.length / 2 - this.size / 2, this.size / 4);
       }
-    
+
       pop();
     }
 
     // Draw fuel bar
     push();
     translate(this.pos.x, this.pos.y - this.size);
-    //noStroke();
     fill(255, 0, 0);
     rect(0, 0, this.fuel / 100 * this.length, 2);
     pop();
@@ -3601,7 +3509,7 @@ class Missile extends Entity {
     this.active = false;
     explosions.push(new Explosion(this.pos, this.explosionRadius * 2, color(255, 0, 0), color(255, 100, 0)));
     soundManager.play('missileImpact');
-    
+
     // Damage nearby entities
     this.damageNearbyEntities();
     // Switch camera back to ship
@@ -3610,7 +3518,7 @@ class Missile extends Entity {
 
 damageNearbyEntities() {
   let targets = [...(alienKing ? [alienKing] : []), ...(alienQueen ? [alienQueen] : []), ...Alien.aliens, ...Nest.nests, ...AlienFortress.fortresses, ...Hunter.hunters, ...Destroyer.destroyers, ...Zapper.zappers, ...MoonBase.moonBases];
-  
+
   for (let target of targets) {
     // Use squared distance to avoid sqrt until needed for damage calculation
     const dx = this.pos.x - target.pos.x;
@@ -3651,9 +3559,7 @@ damageNearbyEntities() {
   AlienPlant.checkCollisionWithBomb(this);
 }
 
-
   static launchMissile() {
-
   if (activeMissile && activeMissile.active) {
     activeMissile.explode(); // Destroy the current active missile
     return; // Return without launching a new missile
@@ -3688,12 +3594,6 @@ damageNearbyEntities() {
       activeMissile.draw();
     }
   }
-
-  static getRemainingCooldown() {
-    let currentTime = millis();
-    let elapsedTime = currentTime - this.lastLaunchTime;
-    return Math.max(0, this.cooldownTime - elapsedTime);
-  }
 }
 
 class Drone extends Entity {
@@ -3703,7 +3603,7 @@ class Drone extends Entity {
     this.bombCooldown = 30;
     this.bombTimer = 0;
     this.active = false; // Active state for tracking if drone is in the game
-  
+
     // Freeze Burst properties
     this.burstDefenseRadius = 200; // Same as Turret.defaultRange
     this.burstDefenseCooldown = 0;
@@ -3714,7 +3614,6 @@ class Drone extends Entity {
   }
 
   update() {
-
     this.applyWind();
     this.handleInput();
     super.update();
@@ -3742,15 +3641,11 @@ class Drone extends Entity {
     this.updateFreezeBurstDefense();
   }
 
-
-
-
 applyWind() {
   const windEffect = wind.copy().mult(0.2); // Scale wind down to a reasonable force
   this.vel.add(windEffect); // Directly add a small portion of wind force
   this.vel.limit(0.4); // Prevent excessive acceleration
 }
-
 
   handleInput() {
     if (keyIsDown(LEFT_ARROW)) this.pos.x -= this.speed;
@@ -3804,7 +3699,7 @@ applyWind() {
     if (!Scene3D.active) {
       push();
       translate(this.pos.x, this.pos.y);
-    
+
       fill(255);
       // Draw the main body (a saucer-like shape)
       ellipse(0, 0, this.size * 2, this.size); // Main body
@@ -3908,7 +3803,7 @@ static launchDrone() {
     activeDrone.destroy(); // Destroy the current active drone
     return; // Return without launching a new drone
   }
-  
+
 let dronePos;
 if (isWalking) {
   dronePos = astronaut.pos.copy().add(0, -astronaut.size);
@@ -3921,7 +3816,6 @@ if (isWalking) {
     activeDrone = new Drone(dronePos, startVelocity, size);
     activeDrone.active = true; // Make sure activeDrone is initialized correctly
     cameraFollowsDrone = true;
-
 }
 
   static updateDrone() {
@@ -3954,10 +3848,10 @@ class BaseDrone extends Drone {
   update() {
     // AI behavior first
     this.updateAI();
-    
+
     // Apply wind
     this.applyWind();
-    
+
     // Update position (Entity.update() without Drone input handling)
     this.pos.add(this.vel);
     this.pos.x = (this.pos.x + worldWidth) % worldWidth;
@@ -3987,7 +3881,7 @@ class BaseDrone extends Drone {
     if (this.currentTarget) {
       // Move toward target
       this.moveTowardTarget();
-      
+
       // Try to drop bomb if above target
       if (this.bombTimer === 0 && this.isAboveTarget()) {
         this.dropBomb();
@@ -4041,27 +3935,27 @@ class BaseDrone extends Drone {
 
   isAboveTarget() {
     if (!this.currentTarget || !this.currentTarget.pos) return false;
-    
+
     let horizontalDist = abs(this.pos.x - this.currentTarget.pos.x);
     let verticalDist = this.currentTarget.pos.y - this.pos.y;
-    
+
     return horizontalDist < 30 && verticalDist > 0 && verticalDist < 200;
   }
 
   patrol() {
     // Patrol in a circle around the base
     this.patrolAngle += this.patrolSpeed;
-    
+
     let baseCenter = createVector(
       this.homeBase.pos.x + this.homeBase.width / 2,
       this.homeBase.pos.y - 100
     );
-    
+
     let targetPatrolPos = createVector(
       baseCenter.x + cos(this.patrolAngle) * (this.patrolRadius * 0.5),
       baseCenter.y + sin(this.patrolAngle) * (this.patrolRadius * 0.3)
     );
-    
+
     let direction = p5.Vector.sub(targetPatrolPos, this.pos);
     direction.limit(this.speed * 0.5);
     this.vel.add(direction).limit(this.speed * 0.5);
@@ -4073,20 +3967,20 @@ class BaseDrone extends Drone {
       this.homeBase.pos.x,
       this.homeBase.pos.y
     );
-    
+
     // Use squared distance to avoid sqrt
     const dx = this.pos.x - baseCenter.x;
     const dy = this.pos.y - baseCenter.y;
     const distFromBaseSq = dx * dx + dy * dy;
     const patrolRadiusSq = this.patrolRadius * this.patrolRadius;
-    
+
     if (distFromBaseSq > patrolRadiusSq) {
       let direction = p5.Vector.sub(baseCenter, this.pos);
       direction.setMag(this.speed);
       this.vel = direction;
     }
   }
-  
+
   checkCollision() {
     return super.checkCollision();
   }
@@ -4095,7 +3989,7 @@ class BaseDrone extends Drone {
     this.active = false;
     explosions.push(new Explosion(this.pos, 20));
     soundManager.play('shipBomb');
-    
+
     // Notify home base
     if (this.homeBase) {
       this.homeBase.onDroneDestroyed();
@@ -4146,7 +4040,7 @@ class BarrageBalloon extends Bomb {
         cos(this.swayAngle) * this.swayAmount,
         sin(this.swayAngle) * this.swayAmount
       );
-      
+
       this.pos = p5.Vector.add(basePos, swayOffset);
 
       // Apply wind resistance
@@ -4193,7 +4087,7 @@ class BarrageBalloon extends Bomb {
       this.explode();
     }
   }
-  
+
 checkAlienCollision() {
   let alienTypes = [Alien.aliens, Hunter.hunters, Zapper.zappers, Destroyer.destroyers, AlienFortress.fortresses];
   for (let alienGroup of alienTypes) {
@@ -4204,21 +4098,18 @@ checkAlienCollision() {
       const dy = this.pos.y - alien.pos.y;
       const minDist = (this.size + alien.size) / 2;
       if (dx * dx + dy * dy < minDist * minDist) {
-        
         // Damadge the alien
         alien.health -= 5;
         soundManager.play('alienDestruction');
         explosions.push(new Explosion(alien.pos, alien.size, color(0, 255, 0), color(0, 100, 0)));
-        
+
         // Destroy the balloon
         this.explode();
         return true; // Collision detected and handled
       }
     }
   }
-  
-  
-  
+
   // Check collision with AlienWorms
   for (let i = AlienWorm.worms.length - 1; i >= 0; i--) {
     let worm = AlienWorm.worms[i];
@@ -4233,25 +4124,19 @@ checkAlienCollision() {
           AlienWorm.worms.splice(i, 1);
           soundManager.play('wormDead');
         }
-        
+
         // Destroy the balloon
         this.explode();
         return true; // Collision detected and handled
       }
     }
-  }  
-  
-  
-  
-  
+  }
+
   return false;
 }
 
-  
   explode() {
       explosions.push(new Explosion(this.pos, this.explosionRadius * 2, color(200, 200, 0), color(150, 150, 0)));
-    
-
   }
 }
 
@@ -4341,11 +4226,10 @@ class Upgrades {
     WalkerRobot.MAX_WALKERS = 0;
   }
 
-  
   applyUpgrade(upgradeName) {
     switch (upgradeName) {
       case 'energyCharge':
-        energy += 10000;      
+        energy += 10000;
         if (energy > maxEnergy) {
           energy = maxEnergy;
         }
@@ -4383,32 +4267,32 @@ class Upgrades {
         Bomb.defaultExplosionRadius += 25;
         Bomb.defaultBombDamage += 1;
         Bomb.updateBombColour();
-        break;      
+        break;
       case 'shieldNumber':
         Shield.MAX_SHIELDS += 1;
         break;
       case 'turret':
         Turret.defaultHealth += 2;
         Turret.defaultRange += 100;
-        Turret.ShootCooldown -= 12;      
+        Turret.ShootCooldown -= 12;
         break;
       case 'barrageBalloon':
         MoonBase.maxBalloons += 1;
         break;
       case 'wingMan':
         Wingman.MAX_WINGMEN += 1;
-        break;  
+        break;
       case 'cruiseMissile':
         Missile.defaultExplosionRadius += 100;
         Missile.defaultDamage += 3;
-        break;  
+        break;
       case 'drillRig':
         DrillRig.ENERGY_GENERATION_RATE += 0.2;
-        break;  
+        break;
       case 'walkerRobot':
         WalkerRobot.SHOOT_SPEED -= 12;
         WalkerRobot.MAX_WALKERS += 1;
-        break;  
+        break;
     }
   }
 }
@@ -4432,18 +4316,15 @@ class UpgradeMenu {
     this.menuX = (width - this.menuWidth) / 2;
     this.menuY = (height - this.menuHeight) / 2;
   }
-  
+
   toggle() {
     this.isOpen = !this.isOpen;
     if (this.isOpen) {
       this.scrollOffset = 0;
       this.selectedUpgrade = 0;
       GameTimer.pauseAll(); // Pause all timers when menu is opened
-      //logActiveTimers();
-
-      
     } else {
-      GameTimer.resumeAll(); // Resume all timers when menu is closed     
+      GameTimer.resumeAll(); // Resume all timers when menu is closed
     }
   }
 
@@ -4486,14 +4367,14 @@ class UpgradeMenu {
       textAlign(LEFT, TOP);
       text(`${upgrade.description} - (${upgrade.level} of ${upgrade.maxLevel})`, 20, y);
       textAlign(RIGHT, TOP);
-      
+
       //If option is too expensive or at max - make it red
       if ((upgrade.cost > money)||(upgrade.level >= upgrade.maxLevel)){
         fill(255,100,0);
       }else{
         fill(255);
       }
-      
+
       text(`Cost: ${upgrade.cost}`, this.menuWidth - this.scrollBarWidth - 20, y);
       y += this.itemHeight;
     }
@@ -4505,7 +4386,7 @@ class UpgradeMenu {
       fill(200);
       rect(this.menuWidth - this.scrollBarWidth, 60, this.scrollBarWidth, visibleContentHeight);
       fill(150);
-      rect(this.menuWidth - this.scrollBarWidth + this.scrollBarPadding, scrollBarY + this.scrollBarPadding, 
+      rect(this.menuWidth - this.scrollBarWidth + this.scrollBarPadding, scrollBarY + this.scrollBarPadding,
            this.scrollBarWidth - 2 * this.scrollBarPadding, scrollBarHeight - 2 * this.scrollBarPadding);
     }
 
@@ -4541,7 +4422,6 @@ class UpgradeMenu {
         } else if (money < upgrade.cost) {
           announcer.speak(`Not enough money`,0, 2);
         } else if (this.upgrades.purchase(upgradeName)) {
-          //announcer.speak(`${upgradeName} upgraded`,0, 2);
         } else {
           announcer.speak(`Unable to upgrade ${upgradeName}`,0, 2);
         }
@@ -4557,14 +4437,14 @@ class UpgradeMenu {
     const totalContentHeight = totalUpgrades * this.itemHeight;
     const visibleContentHeight = this.visibleItems * this.itemHeight;
     const maxScroll = Math.max(0, totalContentHeight - visibleContentHeight);
-    
+
     // Adjust scroll to keep the selected item in view
     if (this.selectedUpgrade * this.itemHeight < this.scrollOffset) {
       this.scrollOffset = this.selectedUpgrade * this.itemHeight;
     } else if ((this.selectedUpgrade + 1) * this.itemHeight > this.scrollOffset + visibleContentHeight) {
       this.scrollOffset = (this.selectedUpgrade + 1) * this.itemHeight - visibleContentHeight;
     }
-    
+
     // Ensure scroll doesn't go out of bounds
     this.scrollOffset = constrain(this.scrollOffset, 0, maxScroll);
   }
@@ -4582,7 +4462,7 @@ class Debug {
       return Debug.instance;
     }
     Debug.instance = this;
-    
+
     this.isEnabled = false;
     this.startTime = Date.now();
     this.logHistory = [];
@@ -4674,7 +4554,7 @@ class Debug {
     textAlign(LEFT, TOP);
     textSize(12);
     fill(255);
-    
+
     // Draw visual debugs
     let yOffset = 10;
     for (const [key, value] of Object.entries(this.visualDebugs)) {
@@ -4778,7 +4658,7 @@ class AmbientMusicGenerator {
 
   start() {
     if (this.isPlaying) return;
-    
+
     const now = this.audioContext.currentTime;
     this.pads.forEach(pad => {
       pad.osc.start(now);
@@ -4792,7 +4672,7 @@ class AmbientMusicGenerator {
 
   stop() {
     if (!this.isPlaying) return;
-    
+
     const now = this.audioContext.currentTime;
     this.pads.forEach(pad => {
       pad.osc.stop(now);
@@ -4815,7 +4695,7 @@ class AmbientMusicGenerator {
   playChordProgression() {
     const now = this.audioContext.currentTime;
     const chordRoot = this.baseNote + this.chordProgression[this.currentChordIndex];
-    
+
     this.pads.forEach((pad, i) => {
       const noteInChord = chordRoot + this.scale[i * 2 % this.scale.length];
       const freq = this.midiToFreq(noteInChord);
@@ -4858,10 +4738,10 @@ class AmbientMusicGenerator {
 
   newLevel() {
     const now = this.audioContext.currentTime;
-    
+
     // Gentle swell
     this.masterGain.gain.setTargetAtTime(this.baseVolume * 1.5, now, 5);
-    
+
     // Return to normal after swell
     setTimeout(() => {
       this.masterGain.gain.setTargetAtTime(this.baseVolume * this.energyFactor, now + 10, 5);
@@ -4914,17 +4794,17 @@ class Wingman extends Ship {
     this.stuckThreshold = 60;
     this.correctionDuration = 30;
     this.isCorrectingStuckState = false;
-    
+
     this.hoverOffset = createVector(0, 0);
     this.hoverAngle = 0;
     this.hoverSpeed = 0.05;
     this.hoverRadius = 30;
     this.wingmanIndex = 0;
-    
+
     this.currentTarget = null;
     this.targetAngle = 0;
     this.bulletSpeed = 10;
-    
+
     this.healthBarWidth = 30;
     this.healthBarHeight = 3;
     this.healthBarOffset = 20; // Distance above the wingman
@@ -4951,7 +4831,7 @@ handleInput() {}
       this.checkIfStuck();
       this.ensureAboveSurface();
       super.update();
-      
+
       if (this.shootCooldown > 0) this.shootCooldown--;
       if (this.bombCooldown > 0) this.bombCooldown--;
 
@@ -4978,23 +4858,23 @@ handleInput() {}
         const dyEnemy = this.pos.y - nearestEnemy.pos.y;
         const distSqToEnemy = dxEnemy * dxEnemy + dyEnemy * dyEnemy;
         const attackRangeSq = this.attackRange * this.attackRange;
-        
+
         if (distSqToEnemy < attackRangeSq) {
           this.state = 'attack';
           this.targetPosition = nearestEnemy.pos;
         } else if (distSqToPlayer > this.defendRange * this.defendRange) {
           this.state = 'follow';
-          this.targetPosition = playerPos; 
+          this.targetPosition = playerPos;
         } else {
           this.state = 'defend';
-          this.targetPosition = this.calculateDefendPosition(playerPos); 
+          this.targetPosition = this.calculateDefendPosition(playerPos);
         }
       } else if (distSqToPlayer > this.defendRange * this.defendRange) {
         this.state = 'follow';
-        this.targetPosition = playerPos; 
+        this.targetPosition = playerPos;
       } else {
         this.state = 'defend';
-        this.targetPosition = this.calculateDefendPosition(playerPos); 
+        this.targetPosition = this.calculateDefendPosition(playerPos);
       }
 
       const bombTarget = this.findBombTarget();
@@ -5004,14 +4884,14 @@ handleInput() {}
         this.targetPosition = createVector(targetPos.x, targetPos.y - 100);
       }
     }
-    
+
   if (this.currentTarget) {
     let angleToTarget = p5.Vector.sub(this.currentTarget.pos, this.pos).heading();
     let angleDifference = angleToTarget - this.angle;
     angleDifference = (angleDifference + PI) % TWO_PI - PI; // Normalize to -PI to PI
     this.angle += angleDifference * 0.1; // Gradually turn towards target
   }
-    
+
     this.updateTargeting();
   }
 
@@ -5047,20 +4927,20 @@ applyBehaviors() {
   }
 
   desiredVelocity.add(this.separate());
-  
+
   // Apply terrain avoidance with higher priority
   let terrainAvoidance = this.avoidTerrain();
   terrainAvoidance.mult(2); // Increase the weight of terrain avoidance
   desiredVelocity.add(terrainAvoidance);
-  
+
   let steer = p5.Vector.sub(desiredVelocity, this.vel);
   steer.limit(this.maxForce);
-  
+
   this.vel.add(steer);
-  
+
   // Apply minimum altitude constraint
   this.ensureAboveSurface();
-    
+
     if (this.state !== 'hover') {
       if (this.vel.mag() < this.maxSpeed * 0.8) {
         this.applyThrust();
@@ -5068,7 +4948,7 @@ applyBehaviors() {
         this.isThrusting = false;
       }
     }
-    
+
     this.vel.limit(this.state === 'hover' ? this.maxSpeed * 0.5 : this.maxSpeed);
 
     let angleDiff = this.targetAngle - this.angle;
@@ -5079,14 +4959,14 @@ applyBehaviors() {
   hover(target) {
     let desired = p5.Vector.sub(target, this.pos);
     let d = desired.mag();
-    
+
     if (d < this.arrivalThreshold) {
       this.hoverAngle += this.hoverSpeed;
       this.hoverOffset.x = cos(this.hoverAngle) * this.hoverRadius;
       this.hoverOffset.y = sin(this.hoverAngle) * this.hoverRadius;
       desired.add(this.hoverOffset);
     }
-    
+
     desired.setMag(this.maxSpeed * 0.5);
     return desired;
   }
@@ -5094,7 +4974,7 @@ applyBehaviors() {
   seek(target) {
     let desired = p5.Vector.sub(target, this.pos);
     let d = desired.mag();
-    
+
     if (d < this.arrivalThreshold) {
       return createVector(0, 0);
     } else if (d < this.cautionDistance) {
@@ -5103,7 +4983,7 @@ applyBehaviors() {
     } else {
       desired.setMag(this.maxSpeed);
     }
-    
+
     return desired;
   }
 
@@ -5111,16 +4991,16 @@ applyBehaviors() {
     let desiredSeparation = this.size * 2;
     let sum = createVector();
     let count = 0;
-    
+
     // Pre-calculate squared separation distance to avoid sqrt in distance checks
     let separationSq = desiredSeparation * desiredSeparation;
-    
+
     for (let other of [...Alien.aliens, ...Hunter.hunters, ...Zapper.zappers, ...Destroyer.destroyers]) {
       // Use squared distance for performance (avoids expensive sqrt)
       let dx = this.pos.x - other.pos.x;
       let dy = this.pos.y - other.pos.y;
       let distSq = dx * dx + dy * dy;
-      
+
       if (distSq > 0 && distSq < separationSq) {
         let d = Math.sqrt(distSq); // Only calculate sqrt when needed
         let diff = p5.Vector.sub(this.pos, other.pos);
@@ -5130,7 +5010,7 @@ applyBehaviors() {
         count++;
       }
     }
-    
+
     if (count > 0) {
       sum.div(count);
       sum.setMag(this.maxSpeed);
@@ -5145,7 +5025,7 @@ avoidTerrain() {
   const lookAhead = this.vel.copy().setMag(100); // Increased look-ahead distance
   const futurePos = p5.Vector.add(this.pos, lookAhead);
   const surfaceY = getCachedSurfaceYAtX(futurePos.x);
-  
+
   if (futurePos.y > surfaceY - this.minAltitude * 2) { // Increased safety margin
     let avoidForce = createVector(0, -1).setMag(this.maxSpeed);
     return avoidForce;
@@ -5153,8 +5033,6 @@ avoidTerrain() {
 
   return createVector(0, 0); // No force if not near terrain
 }
-
-
 
   performAction() {
     if (this.currentTarget && this.canShootTarget()) {
@@ -5170,17 +5048,17 @@ canShootTarget() {
   if (!this.currentTarget) {
     return false;
   }
- 
+
   // Use squared distance to avoid sqrt
   const dx = this.currentTarget.pos.x - this.pos.x;
   const dy = this.currentTarget.pos.y - this.pos.y;
   const distanceToTargetSq = dx * dx + dy * dy;
   const attackRangeSq = this.attackRange * this.attackRange;
-  
+
   let angleToTarget = p5.Vector.sub(this.currentTarget.pos, this.pos).heading();
   let angleDifference = (angleToTarget - this.angle + TWO_PI) % TWO_PI;
   if (angleDifference > PI) angleDifference = TWO_PI - angleDifference;
- 
+
   return distanceToTargetSq <= attackRangeSq && angleDifference < 0.3;
 }
 
@@ -5195,7 +5073,7 @@ canShootTarget() {
     if (this.currentTarget) {
       let bulletSpawnPos = this.calculateBulletSpawnPosition();
       let targetPos = this.currentTarget.pos.copy();
-      
+
       targetPos.x += random(-20, 20);
       targetPos.y += random(-20, 20);
 
@@ -5232,7 +5110,6 @@ canShootTarget() {
         break;
       }
     }
-  
   }
 
   takeDamage(amount) {
@@ -5252,7 +5129,7 @@ canShootTarget() {
         Wingman.wingmen.splice(index, 1);
       }
       announcer.speak(`Wingman down`, 0, 1);
-      
+
       // Start the spawn cooldown when the wingman is destroyed
       Wingman.canSpawn = false;
       setTimeout(() => { Wingman.canSpawn = true; }, Wingman.spawnCooldown * 16.67);
@@ -5265,50 +5142,40 @@ canShootTarget() {
         push();
         translate(this.pos.x, this.pos.y);
         rotate(this.angle);
-      
+
         fill(200);
         triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
-      
+
         if (this.state === 'bomb') {
           fill(0, 0, 255);
-          //line(0, 0, this.size, 0);
           ellipse(0, 0, this.size / 4);
         }
-             
-      
+
         if (this.currentTarget) {
           fill(255, 0, 0);
-          //line(0, 0, this.size, 0);
           ellipse(0, 0, this.size / 4);
         }
         pop();
       }
 
       this.drawHealthBar();
- 
     }
   }
 
-
   drawHealthBar() {
-    
-    
     push();
     translate(this.pos.x, this.pos.y - this.size -this.healthBarOffset);
-
 
     // Draw background of health bar
     fill(255,0,0);
     rect(0, 0, this.healthBarWidth, this.healthBarHeight);
     // Draw health
-    fill(200); 
+    fill(200);
     let healthWidth = map(this.health, 0, this.maxHealth, 0, this.healthBarWidth);
     rect(0, 0, healthWidth, this.healthBarHeight);
 
     pop();
   }
-
-
 
   checkIfStuck() {
   const nearSurface = this.pos.y + this.size / 2 > getCachedSurfaceYAtX(this.pos.x) - 10;
@@ -5330,23 +5197,12 @@ canShootTarget() {
     this.correctionDuration = 30;
   }
 
-  correctStuckState() {
-    if (this.correctionDuration > 0) {
-      this.vel.y = -this.maxSpeed;
-      this.vel.x = 0;
-      this.correctionDuration--;
-    } else {
-      this.isCorrectingStuckState = false;
-      this.stuckTimer = 0;
-    }
-  }
-
   findNearestEnemy() {
     let nearest = null;
     let minDistSq = Infinity;
     const attackRangeSq = this.attackRange * this.attackRange;
     const enemies = [...Alien.aliens, ...Hunter.hunters, ...Zapper.zappers, ...Destroyer.destroyers, ...AlienFortress.fortresses];
-    
+
     for (let enemy of enemies) {
       // Use squared distance to avoid sqrt
       const dx = this.pos.x - enemy.pos.x;
@@ -5357,7 +5213,7 @@ canShootTarget() {
         nearest = enemy;
       }
     }
-    
+
     return nearest;
   }
 
@@ -5399,11 +5255,11 @@ applyThrust() {
     if (!this.isZapped) {
       const thrust = p5.Vector.fromAngle(this.angle, this.thrustPower);
       this.vel.add(thrust);
-      
+
       if (this.isLanded) {
         this.takeOff();
       }
-      
+
       this.isThrusting = true;
     } else {
       this.isThrusting = false;
@@ -5447,7 +5303,7 @@ applyThrust() {
 ensureAboveSurface() {
   const surfaceY = getCachedSurfaceYAtX(this.pos.x);
   const minHeight = surfaceY - this.minAltitude;
-  
+
   if (this.pos.y > minHeight) {
     this.pos.y = minHeight;
     if (this.vel.y > 0) {
@@ -5459,7 +5315,7 @@ ensureAboveSurface() {
   handlePodInteraction() {
     // Wingmen don't interact with pods
   }
-  
+
   shootBomb() {
     // Wingmen don't shoot bombs directly
   }
@@ -5468,7 +5324,7 @@ static spawnWingman() {
   if (Wingman.canSpawn && Wingman.wingmen.length < Wingman.MAX_WINGMEN) {
     energy -= 200;
     let spawnPos;
-    
+
     if (isWalking && !astronaut.isInShip) {
       // Spawn near astronaut
       spawnPos = createVector(
@@ -5479,13 +5335,13 @@ static spawnWingman() {
       // Spawn near ship
       spawnPos = createVector(ship.pos.x, ship.pos.y);
     }
-    
+
     let newWingman = new Wingman(spawnPos, createVector(0, 0), 14);
     newWingman.health = newWingman.maxHealth;
     newWingman.isActive = true;
     newWingman.wingmanIndex = Wingman.wingmen.length;
     Wingman.wingmen.push(newWingman);
-    
+
     announcer.speak(`Wingman deployed`, 0, 1);
   }
 }
@@ -5499,10 +5355,6 @@ static spawnWingman() {
       newWingman.wingmanIndex = i;
       Wingman.wingmen.push(newWingman);
     }
-  }
-
-  static resetSpawnCooldown() {
-    Wingman.canSpawn = true;
   }
 
   static resetWingmen() {
@@ -5536,11 +5388,11 @@ class DrillRig extends Entity {
 draw() {
   push();
   translate(this.pos.x, this.pos.y);
-  
+
   // Base - rectangular shape
   fill(200, 200, 255);
   rect(-15, 0, 30, 15)
-  let energyFillHeight = map(this.energyGenerated, 0, 100, 0, 15); // Base filling as energy is extracted  
+  let energyFillHeight = map(this.energyGenerated, 0, 100, 0, 15); // Base filling as energy is extracted
   fill(255,0,0);
   rect(-15, 15 - energyFillHeight, 30, energyFillHeight); // Energy indicator in the base
 
@@ -5553,12 +5405,9 @@ draw() {
   vertex(6, -20+ topOffset); // Top-right, animated
   vertex(-6, -20+ topOffset); // Top-left, animated
   endShape(CLOSE);
-  
-  pop();
-  
-  //this.drawHealthBar();
-}
 
+  pop();
+}
 
   drawHealthBar() {
     push();
@@ -5706,10 +5555,10 @@ class WalkerRobot extends Entity {
   if (this.currentBurstFrame > 0) {
     this.currentBurstFrame--;
   }
-    
+
     if (this.rider) {
       this.updateRiderPosition();
-    }  
+    }
   }
 
 move() {
@@ -5763,13 +5612,6 @@ move() {
     this.updateRotationAngle();
 }
 
-  calculateSurfaceDistance(x1, y1, x2, y2) {
-    // Calculate the straight-line distance
-    let dx = x2 - x1;
-    let dy = y2 - y1;
-    return Math.sqrt(dx * dx + dy * dy);
-  }
-
   updateSurfacePoints(centerX) {
     this.surfacePoints = [];
     for (let i = -30; i <= 30; i += 10) {
@@ -5782,7 +5624,7 @@ move() {
     // Find the two closest points
     let leftPoint = this.surfacePoints[2]; // Center point
     let rightPoint = this.surfacePoints[3];
-    
+
     // Interpolate Y position
     let xDiff = rightPoint.x - leftPoint.x;
     if (xDiff === 0) {
@@ -5797,10 +5639,10 @@ move() {
     let leftPoint = this.surfacePoints[2];
     let rightPoint = this.surfacePoints[3];
     let angle = atan2(rightPoint.y - leftPoint.y, rightPoint.x - leftPoint.x);
-    
+
     // Clamp the target rotation angle
     this.targetRotationAngle = constrain(angle, -this.maxRotationAngle, this.maxRotationAngle);
-    
+
     // Smoothly interpolate between current rotation and target rotation
     let rotationDifference = this.targetRotationAngle - this.rotationAngle;
     this.rotationAngle += rotationDifference * this.rotationDamping;
@@ -5812,11 +5654,11 @@ move() {
 
   updateRiderPosition() {
     let riderOffsetY = -this.bodyHeight - this.rider.size / 2;
-    
+
     // Apply rotation to the offset
     let rotatedOffsetX = cos(this.rotationAngle) - riderOffsetY * sin(this.rotationAngle);
     let rotatedOffsetY = sin(this.rotationAngle) + riderOffsetY * cos(this.rotationAngle);
-    
+
     this.rider.pos.x = this.pos.x + rotatedOffsetX;
     this.rider.pos.y = this.pos.y + rotatedOffsetY;
   }
@@ -5841,7 +5683,6 @@ move() {
     }
   }
 
-  
   // Freeze AlienWorms (check head segment)
   for (let worm of AlienWorm.worms) {
     if (worm && worm.segments && worm.segments.length > 0) {
@@ -5882,7 +5723,7 @@ move() {
       ...(Nest.nests || []),
       ...(AlienFortress.fortresses || [])
     ];
-    
+
     // Include worm segments as individual targets
     for (let worm of AlienWorm.worms) {
       targets.push(...worm.segments);
@@ -5945,9 +5786,8 @@ move() {
     rect(-10, -this.bodyHeight - 5, 20, 5);
 
     pop();
-    
-    this.drawHealthBar();
 
+    this.drawHealthBar();
 
   // Draw freeze burst animation
   if (this.currentBurstFrame > 0) {
@@ -6004,7 +5844,7 @@ move() {
     push();
     translate(this.pos.x, this.pos.y);
     translate(0, -this.size - 10);
-    
+
     const barWidth = 40;  // Total width of the health bar
     const barHeight = 3;  // Height of the health bar
 
@@ -6013,18 +5853,8 @@ move() {
     rect(-fillWidth/2, 0, barWidth, barHeight);
     fill(200);
     rect(-fillWidth/2, 0, fillWidth, barHeight);
-    
+
     pop();
-  }
-
-  mount(astronaut) {
-    astronaut.mountWalker(this);
-  }
-
-  dismount() {
-    if (this.rider) {
-      this.rider.dismountWalker();
-    }
   }
 
   takeDamage(amount) {
@@ -6054,17 +5884,15 @@ move() {
   destroy() {
     let index = WalkerRobot.walkers.indexOf(this);
     if (index !== -1) {
-      
       if (astronaut.ridingWalker === this) {
         astronaut.dismountWalker();
       }
-      
+
       WalkerRobot.walkers.splice(index, 1);
       explosions.push(new Explosion(this.pos, this.size, color(150, 150, 150), color(100, 100, 100)));
       soundManager.play('walker');
     }
   }
-
 
   static spawnWalker(spawnPos) {
     if (WalkerRobot.walkers.length < WalkerRobot.MAX_WALKERS && WalkerRobot.spawnCooldown <= 0) {

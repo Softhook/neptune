@@ -2,13 +2,9 @@
 Neptune
 
 Christian Nold & Sebastian Nold Boraschi 2024
-with Claude 3.5 Sonnet, DeepSeek, Chat GTP 
+with Claude 3.5 Sonnet, DeepSeek, Chat GTP
 
 */
-
-
-
-//let debug = false;
 
 let gameMode = 'singlePlayer'; // 'singlePlayer' or 'twoPlayer'
 let alienEnergy = 10000;
@@ -33,7 +29,7 @@ let cameraOffset = 0;
 let worldWidth = 6000;
 let astronaut;
 let isWalking = false;
-let astronautSprite;
+
 let level = 1;
 let explosions = [];
 let wind;
@@ -44,10 +40,6 @@ let backgroundStars = [];
 
 let shootingStars = [];
 let shootingStarFrequency = 0.0001;
-
-
-
-
 
 let showLevelTransition = false;
 let soundManager;
@@ -69,8 +61,8 @@ const NIGHT = [0, 0, 0];
 const TWO_PI = Math.PI * 2;
 const CYCLE_SPEED = 0.00002;
 // Moon surface color constants
-const MOON_SURFACE_DAY = [0, 0, 255];   
-const MOON_SURFACE_NIGHT = [0, 0, 50];  
+const MOON_SURFACE_DAY = [0, 0, 255];
+const MOON_SURFACE_NIGHT = [0, 0, 50];
 
 // The world is always VIEW_HEIGHT units tall, whatever the window size. The canvas is
 // scaled to fit the window; only the visible width varies, with the aspect ratio.
@@ -194,7 +186,7 @@ function setup() {
   versionManager = new VersionManager();
   gameState = 'loading';
   skyColors = [NIGHT, DAWN, DAY, DUSK, NIGHT].map(c => color(...c)); // Precompute color arrays for faster interpolation
-  
+
   upgrades = new Upgrades();
   upgradeMenu = new UpgradeMenu(upgrades);
   earthquakeManager = new EarthquakeManager();
@@ -206,22 +198,17 @@ function setup() {
   quantumStorm = new QuantumStorm();
   eclipse = new Eclipse();
   lightningStorm = new LightningStorm();
-  
-  
+
   alienQueen = AlienQueen.create();
   alienKing = AlienKing.create();
-  
+
   announcer = new Announcement();
-  
+
   // Set properties if needed
-  //announcer.setVolume(1);
-  //announcer.setRate(1);
-  //announcer.setPitch(1.0);
-  
+
   ambientMusic = new AmbientMusicGenerator();
   magneticStorm = new MagneticStorm();
 
-  
   generateMoonSurface();
 }
 
@@ -254,12 +241,7 @@ function draw() {
     case 'error':
       displayErrorScreen();
       break;
-      
- 
   }
-  
-  //announcer.update(); //every loop update needed for delayed annoucments
-
 }
 
 // Advance the game by exactly one fixed step. All state changes belong here, not in draw code.
@@ -275,7 +257,7 @@ function stepSimulation() {
 
 function averageFPS() {
   if (!debug || !debug.isEnabled) return 0; // Return 0 if debug is not enabled
-  
+
   frameRates.push(frameRate());  // Always push the current frame rate
   if (millis() - lastFPSUpdateTime > FPS_UPDATE_INTERVAL) { // Time to update average?
     if (frameRates.length > 0) {
@@ -290,7 +272,7 @@ function averageFPS() {
 
 function getTimeOfDay() {
   const cyclePosition = dayNightCycle * 4; // Multiply by 4 because we have 4 phases
-  
+
   if (cyclePosition < 1) {
     return "NIGHT";
   } else if (cyclePosition < 2) {
@@ -305,20 +287,19 @@ function getTimeOfDay() {
 function displayLoadingScreen() {
   background(0);
   fill(255);
-  
-  
+
   push();
   imageMode(CENTER);
   translate(1500, 0); // Translate to the top-right corner
   rotate(gameFrame * 0.0005); // Slow rotation
   image(neptuneImage, 0, 0); // Draw the image at the rotation center
   pop();
-  
+
   textAlign(CENTER, CENTER);
   textFont(font);
   textSize(50);
   text('Loading...', width / 2, height / 2 - 50);
-  
+
   // Draw loading bar
   let barWidth = width * 0.6;
   let barHeight = 20;
@@ -328,7 +309,7 @@ function displayLoadingScreen() {
   fill(255);
   noStroke();
   rect(width / 2 - barWidth / 2, height / 2, barWidth * loadingProgress, barHeight);
-  
+
   if (loadingProgress >= 1) {
     gameState = 'title';
   }
@@ -343,7 +324,6 @@ function displayErrorScreen() {
   textSize(16);
   text('Press any key to restart', width / 2, height / 2 + 50);
 }
-
 
 window.onerror = function(message, source, lineno, colno, error) { // Global error handler
   if (debug) {
@@ -378,9 +358,9 @@ function assetLoaded() {
 }
 
 function isInView(pos, size) {
-  return pos.x + size > viewLeft && 
+  return pos.x + size > viewLeft &&
          pos.x - size < viewRight &&
-         pos.y + size > viewTop && 
+         pos.y + size > viewTop &&
          pos.y - size < viewBottom;
 }
 
@@ -401,7 +381,6 @@ function updateViewBoundaries() {
   viewBottom = height;
 }
 
-
 function drawSurface(shakeX = 0, shakeY = 0) {
   if (Scene3D.active) {
     Scene3D.drawTerrain(shakeX, shakeY);
@@ -413,46 +392,45 @@ function drawSurface(shakeX = 0, shakeY = 0) {
   fill(surfaceColor);
   beginShape();
   vertex(max(0, viewLeft), height); // Clamp to visible area
-  
+
   for (let point of moonSurface) {
     // Only include points within the view boundaries (plus small buffer)
     if (point.x >= viewLeft - 50 && point.x <= viewRight + 50) {
       vertex(point.x, point.y);
     }
   }
-  
+
   vertex(min(worldWidth, viewRight), height); // Clamp to visible area
   endShape();
-
 }
 
 function drawClusterOverlays() {
   noStroke();
   const clusterRadius = 100;
   const alpha = 100; // Constant alpha (map result is always 100 with identical min/max)
-  
+
   // Pre-calculate angle step vertices (shared across all clusters/rings)
   const angleStep = 0.1;
   const numVertices = Math.ceil(TWO_PI / angleStep);
-  
+
   for (let i = 0; i < AlienPlant.clusterCenters.length; i++) {
     const center = AlienPlant.clusterCenters[i];
-    
+
     // Skip clusters outside view (with buffer for partial visibility)
     if (center.x + clusterRadius < viewLeft || center.x - clusterRadius > viewRight) {
       continue;
     }
-    
+
     // Extract color components once
     const r = red(center.color);
     const g = green(center.color);
     const b = blue(center.color);
-    
+
     // Draw gradient rings from outside to inside
     for (let radius = clusterRadius; radius > 0; radius -= 10) {
       const interAlpha = map(radius, 0, clusterRadius, alpha, 0);
       fill(r, g, b, interAlpha);
-      
+
       beginShape();
       // Cache surface lookups for this ring
       for (let a = 0; a < TWO_PI; a += angleStep) {
@@ -467,11 +445,9 @@ function drawClusterOverlays() {
   }
 }
 
-
 function drawGame() {
-  
   push();
-  
+
   let earthquakeShake = earthquakeManager.getCameraShake();
   let tectonicShake = tectonicShiftManager.getCameraShake();
   let cameraShake = createVector(
@@ -484,42 +460,39 @@ function drawGame() {
     window.lastCameraShakeY = cameraShake.y;
   } catch (e) { /* ignore in non-browser env */ }
   translate(-cameraOffset + cameraShake.x, cameraShake.y);
-  
+
   drawBackground();
-  
+
   magneticStorm.draw();
-  
-  
+
   drawSurface(cameraShake.x, cameraShake.y);
   noStroke();
   if (!Scene3D.active) drawClusterOverlays();
 
-  
   RuinedBase.drawAll();
   RuinedShip.drawAll();
   MoonBase.drawAll();
-  
+
   for (let turret of turrets) {
     if (isInView(turret.pos, turret.size)) {
       turret.draw();
     }
   }
-  
+
   AlienPlant.drawPlants();
   Nest.drawNests();
   AlienFortress.drawFortresses();
   // Wind reeds (flora) after static terrain + alien plants
   try { if (typeof WindReed !== 'undefined' && WindReed.drawReeds) WindReed.drawReeds(); } catch(e){ if(!window.__reedDrawWarn){ console.warn('WindReed draw issue:', e); window.__reedDrawWarn=true; } }
-  
+
   if (alienQueen) {
     alienQueen.draw();
   }
-  
+
   if (alienKing) {
     alienKing.draw();
   }
-  
-  
+
   Particle.drawParticles();
   if (Scene3D.active) Scene3D.drawForeground(); // The calls around this then add only their 2D extras
   Alien.drawAliens();
@@ -527,18 +500,18 @@ function drawGame() {
   Destroyer.drawDestroyers();
   Hunter.drawHunters();
   AlienWorm.drawWorms();
-  
+
   DrillRig.drawRigs();
   Bullet.drawBullets();
-  Shield.drawShields(); 
+  Shield.drawShields();
 
-  pod.draw();  
-  ship.draw(); 
+  pod.draw();
+  ship.draw();
   astronaut.draw();
-  
+
  Wingman.drawWingmen();
   WalkerRobot.drawWalkers();
-  
+
   Meteor.drawMeteors();
   DiamondRain.drawDiamonds();
   Missile.drawMissile();
@@ -549,13 +522,12 @@ function drawGame() {
       bomb.draw();
     }
   }
-  
+
   for (let explosion of explosions) {
     if (isInView(explosion.pos, explosion.currentSize)) {
       explosion.draw();
     }
   }
-  
 
   MissionControl.draw();
   methaneBlizzard.draw();
@@ -566,13 +538,11 @@ function drawGame() {
   eclipse.draw();
   lightningStorm.draw();
 
-
-  
   pop();
-  
+
   // Draw map labels at the bottom of the screen aligned under their features (screen space)
   try { if (typeof MapLabel !== 'undefined') MapLabel.drawBottomOverlay(); } catch(e) { /* ignore */ }
-  
+
   if (Scene3D.active) { // A hard shadow keeps white text readable against pale skies
     drawingContext.save();
     drawingContext.shadowColor = 'rgba(10, 16, 48, 0.6)';
@@ -584,24 +554,23 @@ function drawGame() {
   }
   drawPodIndicator();
   displayLevelTransition();
-  
-  upgradeMenu.draw();  
+
+  upgradeMenu.draw();
 }
 
 function updateGame() {
-   
-  if (upgradeMenu.isOpen) {    
+  if (upgradeMenu.isOpen) {
     return; // If the upgrade menu is open, don't update the game state
   }
-  
+
   Meteor.updateMeteors();
   DiamondRain.updateDiamonds();
   Missile.updateMissile();
   Drone.updateDrone();
   RuinedBase.updatePositions();
-  
+
   windSound.setWindForce(windForce);
-  
+
   if (showLevelTransition) {
       levelTransitionTimer--;
     } else {
@@ -609,20 +578,17 @@ function updateGame() {
       showLevelTransition = false;
     }
   }
-  
-  
-  
+
   if (!isWalking) {
     ship.update();
   } else {
     astronaut.update();
   }
-  
-  
+
   updateCamera();
   updateViewBoundaries();
   updateBackground();
-  
+
   Zapper.updateZappers();
   Destroyer.updateDestroyers();
   Hunter.updateHunters();
@@ -633,7 +599,7 @@ function updateGame() {
   AlienPlant.update();
   // WindReed update
   try { if (typeof WindReed !== 'undefined' && WindReed.updateReeds) WindReed.updateReeds(); } catch(e){ if(!window.__reedUpdateWarn){ console.warn('WindReed update issue:', e); window.__reedUpdateWarn=true; } }
-  
+
   Nest.updateNests();
   AlienFortress.updateFortresses();
   MoonBase.updateAll();
@@ -643,45 +609,39 @@ function updateGame() {
   Particle.updateParticles();
   RuinedShip.updatePositions();
   WalkerRobot.updateWalkers();
-  
+
   DrillRig.updateRigs();
-  
+
   if (energy <= 0) {
     gameState = 'gameOver';
     debug.log("Player died");
     GameTimer.clearAllTimers();
   }
-  
+
   Wingman.updateWingmen();
 
     if (!MissionControl.currentMission && random() < 0.00005) { // Adjust probability as needed
     MissionControl.startRandomMission();
   }
 
-  
   MissionControl.update();
   magneticStorm.update();
-
-
-  
- 
 
   if (Alien.aliens.length <= 1 && !alienKing.hasDied) {
     startNewLevel();   // If all Aliens are destroyed and its not the end of the game
   }
-  
 
   if (alienQueen) {
     alienQueen.update();
   }
-  
+
   if (alienKing) {
     alienKing.update();
   }
-  
+
   earthquakeManager.update();
   tectonicShiftManager.update();
-  
+
   // Throttle some weather effects to every 2nd frame for performance
   if (gameFrame % 2 === 0) {
     methaneBlizzard.update();
@@ -691,24 +651,23 @@ function updateGame() {
     quantumStorm.update();
     lightningStorm.update();
   }
-  
+
   lightningStorm.updateEffects();
   eclipse.update();
-  
+
   if (gameFrame % 60 === 0) {
     updateEnergyFactorBasedOnAliens();
   }
-
 }
 
 function drawPodIndicator() {
   if (!pod) return;
-  
+
   // Don't show indicator if pod is picked up by ship or astronaut
   if (pod.pickedUpByShip || pod.pickedUpByAstronaut) return;
 
   let podScreenPos = createVector(pod.pos.x - cameraOffset, pod.pos.y);
-  
+
   // Determine the reference position based on camera mode
   let playerPos;
   if (cameraFollowsMissile && activeMissile && activeMissile.active) {
@@ -718,13 +677,13 @@ function drawPodIndicator() {
   } else {
     playerPos = isWalking ? astronaut.pos : ship.pos;
   }
-  
+
   let playerScreenPos = createVector(playerPos.x - cameraOffset, playerPos.y);
 
   // Check if pod is off-screen
   if (podScreenPos.x < 0 || podScreenPos.x > width || podScreenPos.y < 0 || podScreenPos.y > height) {
     let angle = atan2(podScreenPos.y - playerScreenPos.y, podScreenPos.x - playerScreenPos.x);
-    
+
     // Calculate indicator position at screen edge
     let indicatorPos = createVector(
       constrain(playerScreenPos.x + cos(angle) * width, 20, width - 20),
@@ -743,17 +702,14 @@ function drawPodIndicator() {
 
 function updateEnergyFactorBasedOnAliens() {
     const percentageRemaining = (Alien.aliens.length / Alien.MAX_ALIENS) * 100;
-  
+
     let minFactor = 0.5; //
     let maxFactor = 6;
     let energyFactor = minFactor + (percentageRemaining / 100) * (maxFactor - minFactor);
-  
+
     energyFactor = Math.max(minFactor, Math.min(maxFactor, energyFactor));
   ambientMusic.setEnergyFactor(energyFactor);
 }
-
-
-
 
 function getTotalAlienCount() {
   return Alien.aliens.length +
@@ -761,7 +717,6 @@ function getTotalAlienCount() {
          Zapper.zappers.length +
          Destroyer.destroyers.length;
 }
-
 
 // Function to log active timers
 function logActiveTimers() {
@@ -778,17 +733,13 @@ function resetGame() {
     gameState = 'loading';
     return;
   }
-  
+
   // Reset announcer
-  //announcer.dispose();
   announcer.initialize();
-  
+
   gameRun++;
   GameTimer.clearAllTimers();
   initializeNarrativeSystem();
-
-
-  
 
   // Reset game state
   level = 1;
@@ -810,9 +761,9 @@ function resetGame() {
   astronaut = new Astronaut(createVector(0, 0), 20);
   ship = new Ship(createVector(width / 2, height / 2), createVector(0, 0), 20);
   ship.isMainShip = true; // Identify this as the player's ship
-  
+
   Wingman.resetWingmen();
-  
+
   gravity = createVector(0, 0.02);
   pod = null;
   Alien.aliens = [];
@@ -841,12 +792,12 @@ function resetGame() {
   shootingStarFrequency = 0.0001;
   atEarth = false;
   EarthDefenseMission.hasMissionOccurred = false;
-  
+
   // Reset WindReeds (flora)
   if (typeof WindReed !== 'undefined') {
     WindReed.reeds = [];
   }
-  
+
   // Reset object pools
   Bullet.pool = [];
   Bullet.activeObjects = [];
@@ -900,8 +851,6 @@ function resetGame() {
   // Reset upgrades
   upgrades.reset();
   upgradeMenu.refresh();
-  
-
 
   // Reinitialize game elements
   initializeWind();
@@ -920,7 +869,7 @@ function resetGame() {
   soundManager.reset();
   windSound.stop();
   windSound.start();
-  
+
   if (introMusic == false){
   ambientMusic.reset();
   ambientMusic.start();
@@ -936,7 +885,6 @@ function resetGame() {
   frameRates = [];
   lastFPSUpdateTime = 0;
   avgFPS = 0;
-
 
   // Spawn initial game entities
   if (gameMode === 'twoPlayer') {
@@ -955,7 +903,6 @@ function resetGame() {
   }
 
   NoFlyZoneMission.resetMission();
-  //console.log("Game fully reset");
   // Initialize map labels scanning now that world is ready
   if (typeof MapLabel !== 'undefined') MapLabel.initialize();
 
@@ -963,13 +910,12 @@ function resetGame() {
   updateViewBoundaries();
 }
 
-
 function displayTitleScreen() {
   background(0);
-  
+
   // Slowly rotating planet image
   push();
-  
+
   imageMode(CENTER);
   translate(1500, 0); // Translate to the top-right corner
   rotate(gameFrame * 0.0005); // Slow rotation
@@ -979,25 +925,25 @@ function displayTitleScreen() {
   textAlign(CENTER, CENTER);
   textFont(font);
   textSize(180);
-  
+
   // Slowly changing random colors
   let r = sin(gameFrame * 0.02) * 127 + 180;
   let g = sin(gameFrame * 0.03) * 127 + 180;
   let b = sin(gameFrame * 0.01) * 127 + 180;
   fill(r, g, b);
   text("neptune", width / 2, height / 2);
-  
+
   fill(255);
   text("NEPTUNE", width / 2, height / 2);
-  
+
     textSize(25);
   text("CHRISTIAN NOLD + SEBASTIAN NOLD BORASCHI", width / 2, height / 2 + 120);
   textSize(12);
   // Display version from GitHub API
   let versionText = versionManager ? versionManager.getVersionText() : "Version - Loading...";
   text(versionText, width / 2, height / 2 + 160);
-  
-  let pulseOpacity = sin(gameFrame * 0.05) * 127 + 128; // Value between 1 and 255 
+
+  let pulseOpacity = sin(gameFrame * 0.05) * 127 + 128; // Value between 1 and 255
   textSize(20);
   fill(255, pulseOpacity);
   text("PRESS ENTER", width / 2, height / 2 + 220);
@@ -1005,36 +951,33 @@ function displayTitleScreen() {
 
 function displayStartScreen() {
   background(0);
-  
+
   push();
   imageMode(CENTER);
   translate(1500, 0); // Translate to the top-right corner
   rotate(gameFrame * 0.0005); // Slow rotation
   image(neptuneImage, 0, 0); // Draw the image at the rotation center
   pop();
-  
+
   textAlign(CENTER, CENTER);
   textFont(font);
   textSize(80);
-  
+
     // Slowly changing random colors
   let r = sin(gameFrame * 0.02) * 127 + 180;
   let g = sin(gameFrame * 0.03) * 127 + 180;
   let b = sin(gameFrame * 0.01) * 127 + 180;
-  
+
   fill(r, g, b);
   text("neptune", width / 2, height / 4- 170);
   fill(255);
   text("NEPTUNE", width / 2, height / 4- 170);
-  
-  
-  //text("NeptuNe", width / 2, height / 3- 150);
+
   textSize(30);
   let pulseOpacity = sin(gameFrame * 0.005) * 127 + 128; // Value between 1 and 255
-  //fill(255,0,0);
   fill(255,pulseOpacity,pulseOpacity);
   text("PRESS 1 FOR SOLO OR 2 FOR HUMAN vs. ALIEN PLAYER", width / 2, height / 4 - 80);
-  
+
   fill(255);
   textSize(16);
   let instructions = [
@@ -1046,7 +989,7 @@ function displayStartScreen() {
 "UP ARROW: SHIP THRUST",
 "SPACE BAR: SHOOT",
 "DOWN ARROW: DROP BOMB",
-"A: TOGGLE PARACHUTE", 
+"A: TOGGLE PARACHUTE",
 "",
 "ASTRONAUT CONTROLS",
 "LEFT - RIGHT ARROW KEYS: WALK",
@@ -1066,17 +1009,12 @@ function displayStartScreen() {
 "F5: SAVE GAME",
 "F6: LOAD GAME",
   ];
-  
+
   for (let i = 0; i < instructions.length; i++) {
     text(instructions[i], width / 2, height / 4 + i * 25);
   }
   textFont(font);
 }
-
-
-
-
-
 
 function keyPressed() {
   switch (gameState) {
@@ -1112,15 +1050,12 @@ function keyPressed() {
       return false;
   }
   return false;
-  
 }
 
 function handlePlayingState() {
-  
   if (gameMode === 'twoPlayer') {
     handleTwoPlayerKeys();
   }
-
 
   if (!cameraFollowsMissile && !cameraFollowsDrone) { // Only handle these keys if missile is not active
     debug.log(`camera following drone? ${cameraFollowsDrone} `);
@@ -1131,28 +1066,26 @@ function handlePlayingState() {
     } else {
       handleShipKeys();
     }
-    
+
      if (key === 'r') {
       astronaut.placeDrillRig();
     }
-    
+
     if (key === 'q') {
       Wingman.spawnWingman();
     }
   }
-  
+
     if (key === 'u') {
       upgradeMenu.toggle();
       return;
     }
 
-    
   if (upgradeMenu.isOpen) {
     upgradeMenu.handleInput(keyCode);
     return;
   }
 
-    
     // Add save and load functionality here F5 and F6
     if (keyIsDown(116)){
       if (GameStateManager.saveGame()) {
@@ -1167,19 +1100,10 @@ function handlePlayingState() {
         announcer.speak("Failed to load game",0, 2);
       }
     }
-    
-    
-    
-    
-  
 
-  
-  
-  
-  
   ///// New section
   // Debug controls
-  if (keyCode === 219 && debug) { 
+  if (keyCode === 219 && debug) {
     debug.toggle();
     return false;
   }
@@ -1187,8 +1111,7 @@ function handlePlayingState() {
     debug.saveLogsToFile();
     return false;
   }
-      
-  
+
   // Switch between the 3D and original 2D look
   if (key === 'v') {
     Scene3D.toggle();
@@ -1218,11 +1141,10 @@ function handleTwoPlayerKeys() {
   if (actionInfo && alienEnergy >= actionInfo.cost) {
       actionInfo.action();
       alienEnergy -= actionInfo.cost;
-    }   
+    }
 }
 
 function handleWalkingKeys() {
-  
   switch (key) {
     case 's':
       astronaut.placeShield();
@@ -1235,7 +1157,7 @@ function handleWalkingKeys() {
       break;
     case 'e':
        WalkerRobot.spawnWalker(astronaut.pos);
-      break;     
+      break;
   }
 
   if (keyIsDown(32)) { // Spacebar
@@ -1247,9 +1169,7 @@ function handleWalkingKeys() {
   }
 }
 
-
 function handleShipKeys() {
-  
   switch (key) {
     case 'a':
       ship.toggleParachute();
@@ -1264,7 +1184,7 @@ function handleShipKeys() {
        WalkerRobot.spawnWalker(ship.pos);
       break;
   }
-    
+
   if (keyCode === DOWN_ARROW && !upgradeMenu.isOpen) {
     ship.shootBomb();
   }
@@ -1281,14 +1201,14 @@ function toggleWalkingState() {
     // Enter ship only if close enough
     isWalking = false;
     astronaut.isInShip = true;
-    
+
     // Transfer pod from astronaut to ship if astronaut is carrying it
     if (astronaut.hasGrabbedPod) {
       astronaut.hasGrabbedPod = false;
       ship.hasGrabbedPod = true;
       pod.updatePickupState('ship');
     }
-    
+
     ship.pos.x = astronaut.pos.x;
   ship.pos.y = getCachedSurfaceYAtX(ship.pos.x) - ship.size / 2;
     ship.vel.set(0, 0);
@@ -1308,7 +1228,6 @@ function handleXKeyInteraction() {
     toggleWalkingState(); // Exit ship
   }
 }
-
 
 function mousePressed() {
   if (mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height) {
@@ -1361,17 +1280,17 @@ function generateMoonSurface() {
     if (x % 800 === 0) {
       smoothness = random(0.4, 1.7);
     }
-    
+
     let y;
     if (Math.random() < smoothness) {
       y = noise(x * 0.005) * (height / 2) + height / 2;
     } else {
       y = random(height / 2, minHeight);
     }
-    
+
     // Ensure y is not below minHeight
     y = min(y, minHeight);
-    
+
     moonSurface.push(createVector(x, y));
     // Halve the step size to double the number of points
     x += 10;
@@ -1383,13 +1302,10 @@ function createMoonBase() {
   moonBase = new MoonBase(100, 20); // width: 100, height: 20
 }
 
-
-
-
 function placePodOnSurface() {
   const minDistanceFromPlayer = 800; // Minimum distance from player
   let playerX;
-  
+
   // Determine player position based on whether they're walking or in the ship
   if (isWalking && !astronaut.isInShip) {
     playerX = astronaut.pos.x;
@@ -1413,7 +1329,7 @@ function placePodOnSurface() {
     podX = random(worldWidth);
   podY = Math.max(15, getCachedSurfaceYAtX(podX) - 15);
   }
-  
+
   if (!pod) {
     pod = new Pod(createVector(podX, podY), 30);
   } else {
@@ -1434,9 +1350,9 @@ function drawHUD() {
         if (energy < maxEnergy){
   text(`Energy: ${energy}`, leftMargin, topMargin);
         }else{
-  text(`Energy: ${energy} MAX`, leftMargin, topMargin);        
+  text(`Energy: ${energy} MAX`, leftMargin, topMargin);
         }
-   
+
   if (energy < 1500 && !soundManager.isPlaying('warning')) {
     soundManager.play('warning');
   }
@@ -1457,13 +1373,13 @@ function drawHUD() {
   ].forEach((line, index) => {
     text(line, leftMargin, topMargin + (index + 2) * lineHeight);
   });
-  
+
    // If there is a mission display the info
-  if (MissionControl.currentMission) {  
+  if (MissionControl.currentMission) {
     const timeLeft = MissionControl.getTimeRemaining();
     const missionName = MissionControl.currentMission.charAt(0).toUpperCase() + MissionControl.currentMission.slice(1);
     const missionInfoY = topMargin + 16 * lineHeight;
-    
+
     fill('red');
     if (timeLeft > 0){
     const minutes = Math.floor(timeLeft / 60000);
@@ -1507,7 +1423,6 @@ if (isWalking) {
   if (debug && debug.isEnabled) {
     text(`FPS: ${averageFPS().toFixed(2)}`, 10, height - 10);
   }
-
 }
 
 function createBackgroundGraphics() {
@@ -1519,8 +1434,6 @@ function createBackgroundGraphics() {
       size: random(1, 3)
     });
   }
-  
-
 }
 
 function getMoonSurfaceColor() {
@@ -1562,9 +1475,7 @@ function drawBackground() {
 
   drawShootingStars();
 
-
   drawWindLinesOptimized();
-
 }
 
 // The original single-colour sky, used when 3D graphics are off
@@ -1596,7 +1507,6 @@ function drawRotatingEarth() {
   image(earthImage, 0, 0); // Draw the image at the rotation center
   pop();
 }
-
 
 function createShootingStar() {
   let startX, startY, angle;
@@ -1643,7 +1553,7 @@ function drawShootingStars() {
       const segmentLength = star.length / 6;
       const cosSegment = cosAngle * segmentLength;
       const sinSegment = sinAngle * segmentLength;
-      
+
       // Draw the fading trail with batched graphics state
       for (let j = 0; j < 6; j++) {
         const alpha = 255 - (j * 28.33); // Optimized: avoid map() call
@@ -1651,7 +1561,7 @@ function drawShootingStars() {
         const segmentStartY = star.y - sinSegment * j;
         const segmentEndX = star.x - cosSegment * (j + 1);
         const segmentEndY = star.y - sinSegment * (j + 1);
-        
+
         stroke(200, alpha);
         strokeWeight(2 - j * 0.2);
         line(segmentStartX, segmentStartY, segmentEndX, segmentEndY);
@@ -1663,15 +1573,15 @@ function drawShootingStars() {
 
 function drawWindLinesOptimized() {
   push();
-  
+
   const windMagnitude = windForce / maxWindForce; // Normalize to 0-1 range
   const invertedWindAngle = windAngle + PI; // Invert the angle
   const windDirX = cos(invertedWindAngle);
   const windDirY = sin(invertedWindAngle);
-  
+
   noFill();
   stroke(255, 100 * windMagnitude); // Set stroke once for all bands
-  
+
   const amplitude = 100 * windMagnitude; // Pre-calculate amplitude
   const phaseIncrement = 0.02; // Phase increment
 
@@ -1708,11 +1618,9 @@ function drawWindLinesOptimized() {
 
     endShape();
   }
-  
+
   pop();
 }
-
-
 
 function displayGameOver() {
   if (ship.hasGrabbedPod) {
@@ -1720,21 +1628,20 @@ function displayGameOver() {
     ship.hasGrabbedPod = false;
     debug.log("Released pod");
   }
-  
-  
+
   if (!gameOverSoundPlayed) {
-    RuinedShip.createFromShip(ship);   
+    RuinedShip.createFromShip(ship);
     windSound.stop();
     soundManager.stop('shipThrust');
     soundManager.stop('warning');
     announcer.dispose();
     soundManager.play('gameOver');
     gameOverSoundPlayed = true;
-    
+
     cameraOffset = 0; // Center the camera
-    updateViewBoundaries(); // Recalculate viewLeft, viewRight, etc. 
+    updateViewBoundaries(); // Recalculate viewLeft, viewRight, etc.
   }
-  
+
   drawBackground();
   fill(255);
   textSize(80);
@@ -1744,30 +1651,25 @@ function displayGameOver() {
   text(`Level: ${level}`, width / 2, height / 2+40);
   textSize(16);
   text('Press ENTER', width / 2, height / 2 + 80);
-  
 }
 
-
 function victory() {
-  
   if (ship.hasGrabbedPod) {
     pod.carrierKilled(ship.pos.copy());
     ship.hasGrabbedPod = false;
     debug.log("Released pod");
   }
-  
-  
+
   if (!gameOverSoundPlayed) {
-    RuinedShip.createFromShip(ship);   
+    RuinedShip.createFromShip(ship);
     soundManager.stop('shipThrust');
     soundManager.stop('warning');
-    //announcer.stop();
     announcer.dispose();
     gameOverSoundPlayed = true;
   }
-  
+
   background(0);
-  
+
     // Slowly rotating planet image
   push();
     translate(width/2, height/2); // Translate to the top-right corner
@@ -1775,7 +1677,7 @@ function victory() {
   rotate(gameFrame * 0.0005); // Slow rotation
   image(earthImage, 0, 0); // Draw the image at the rotation center
   pop();
-  
+
   textSize(80);
   textAlign(CENTER, CENTER);
   text('Congratulations Commander', width / 2, height / 2-100);
@@ -1791,33 +1693,31 @@ function startNewLevel() {
   level++;
   soundManager.play('nextLevel');
     ambientMusic.newLevel();
-  
 
-  if (level > 5 && !alienQueen.hasDied){ 
+  if (level > 5 && !alienQueen.hasDied){
     alienQueen.appearOnPlanet();   //from level 6 the queen apears
   }
 
-  if (level > 9 && alienQueen.hasDied && !alienKing.hasDied){ 
+  if (level > 9 && alienQueen.hasDied && !alienKing.hasDied){
     alienKing.appearOnPlanet();   //if queen is dead the the King can apear
   }
 
-  
   // Base number of aliens to spawn
   let totalAliens = 8 + level * 2;
-  
+
   // Calculate percentages for special aliens
   let destroyerChance = Math.min(3 + level, 10); // Starts at 4%, caps at 10%
   let hunterChance = Math.min(3 + level, 10); // Starts at 4%, caps at 10%
   let zapperChance = Math.min(2+ level, 10); // Starts at 3%, caps at 10%
-  
+
   // Spawn special aliens
   let destroyersToSpawn = Math.floor(totalAliens * (destroyerChance / 100));
   let huntersToSpawn = Math.floor(totalAliens * (hunterChance / 100));
   let zappersToSpawn = Math.floor(totalAliens * (zapperChance / 100));
-  
+
   // Spawn regular aliens for the remaining slots
   let regularAliensToSpawn = totalAliens - (destroyersToSpawn + huntersToSpawn + zappersToSpawn);
-  
+
   // Spawn the aliens
   Alien.createAliens(regularAliensToSpawn);
   for (let i = 0; i < destroyersToSpawn; i++) Destroyer.spawnDestroyer();
@@ -1827,7 +1727,7 @@ function startNewLevel() {
   money += 3000; // Bonus for completing a level
   initializeWind(); // Change wind for the new level
   announcer.speak(`Level ${level}. The wind force changed to ${Math.round((wind.mag() / maxWindForce) * 100)}%.`,0, 2, 3000);
-  
+
   showLevelTransition = true;
   levelTransitionTimer = 3000; // 3 seconds
 
@@ -1835,15 +1735,13 @@ function startNewLevel() {
     showLevelTransition = false;
     levelTransitionTimer = 0;
   }, 3000);
-  
-  
 }
 
 function displayLevelTransition() {
   if (showLevelTransition) {
     fill(0, 0, 0, 50); // Semi-transparent black background
     rect(0, 0, width, height);
-    
+
     fill(255);
     textAlign(CENTER, CENTER);
     textSize(60);
@@ -1868,28 +1766,28 @@ function distToSegmentSq(p, v, w) {
   const dx = w.x - v.x;
   const dy = w.y - v.y;
   const l2 = dx * dx + dy * dy;
-  
+
   if (l2 === 0) {
     const pdx = p.x - v.x;
     const pdy = p.y - v.y;
     return pdx * pdx + pdy * pdy;
   }
-  
+
   let t = ((p.x - v.x) * dx + (p.y - v.y) * dy) / l2;
   t = constrain(t, 0, 1);
-  
+
   const projX = v.x + dx * t;
   const projY = v.y + dy * t;
   const distX = p.x - projX;
   const distY = p.y - projY;
-  
+
   return distX * distX + distY * distY;
 }
 
 function getSurfaceYAtX(x) {
   // Ensure x is within world bounds
   x = ((x % worldWidth) + worldWidth) % worldWidth;
-  
+
   for (let i = 0; i < moonSurface.length - 1; i++) {
     let start = moonSurface[i];
     let end = moonSurface[i + 1];
@@ -1898,7 +1796,7 @@ function getSurfaceYAtX(x) {
       return lerp(start.y, end.y, t);
     }
   }
-  return height; 
+  return height;
 }
 
 // --- Terrain height caching layer ---
@@ -1911,14 +1809,14 @@ const terrainCache = new Map();
 
 function getCachedSurfaceYAtX(x) {
   if (x == null || isNaN(x)) return height;
-  
+
   // Ensure x is within world bounds
   x = ((x % worldWidth) + worldWidth) % worldWidth;
-  
+
   // Identify surrounding cache buckets for interpolation
   const baseBucket = Math.floor(x / TERRAIN_CACHE_RESOLUTION) * TERRAIN_CACHE_RESOLUTION;
   let nextBucket = baseBucket + TERRAIN_CACHE_RESOLUTION;
-  
+
   // Handle world wrapping for nextBucket to ensure cache keys are always in bounds
   if (nextBucket >= worldWidth) {
     nextBucket = nextBucket % worldWidth;
@@ -1930,7 +1828,7 @@ function getCachedSurfaceYAtX(x) {
     y1 = getSurfaceYAtX(baseBucket);
     terrainCache.set(baseBucket, y1);
   }
-  
+
   let y2 = terrainCache.get(nextBucket);
   if (y2 === undefined) {
     y2 = getSurfaceYAtX(nextBucket);
@@ -1948,10 +1846,3 @@ function clearTerrainCache() {
 }
 
 // Optional maintenance if desired in future (kept minimal now):
-// function maintainTerrainCache(maxSize = 1500) {
-//   if (terrainCache.size > maxSize) terrainCache.clear();
-// }
-
-function isOutOfBounds(pos) {
-  return pos.x < 0 || pos.x > worldWidth || pos.y < 0 || pos.y > height;
-}
