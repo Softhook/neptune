@@ -23,9 +23,15 @@ class Hunter extends Alien {
     const distSqToTarget = distanceSq(this.target.pos, this.pos);
     const circlingThresholdSq = this.circlingRadius * 1.2 * (this.circlingRadius * 1.2);
 
-    if (distSqToTarget > circlingThresholdSq) {
+    const way = wayTo(this, this.target.pos);
+
+    const isCaveHunt = isUnderground(this.pos) || isUnderground(this.target.pos);
+
+    if (isCaveHunt && way === this.target.pos && distSqToTarget < 130 * 130) {
+      this.vel.mult(0.9); // There is no room to circle in a cave
+    } else if (distSqToTarget > circlingThresholdSq || way !== this.target.pos || isCaveHunt) {
       this.state = 'chase';
-      const direction = vectorTo(this.pos, this.target.pos)
+      const direction = vectorTo(this.pos, way)
         .normalize()
         .mult(0.7 * moveFactor);
       this.vel.add(direction).limit(this.maxSpeed * moveFactor);
@@ -34,8 +40,9 @@ class Hunter extends Alien {
       this.circlingAngle += this.circlingSpeed;
 
       const targetPos = p5.Vector.add(this.target.pos, p5.Vector.fromAngle(this.circlingAngle).mult(this.circlingRadius));
+      if (isRock(targetPos)) targetPos.y = this.target.pos.y - Math.abs(targetPos.y - this.target.pos.y); // Over the top again instead
 
-      const direction = vectorTo(this.pos, targetPos)
+      const direction = vectorTo(this.pos, wayTo(this, targetPos))
         .normalize()
         .mult(0.7 * moveFactor);
       this.vel.add(direction).limit(this.maxSpeed * 0.8 * moveFactor);
@@ -72,7 +79,7 @@ class Hunter extends Alien {
   }
 
   shoot(target) {
-    if (this.shootCooldown <= 0 && this.isAboveSurface()) {
+    if (this.shootCooldown <= 0 && this.isAboveSurface() && this.canSee(target)) {
       const bulletVel = vectorTo(this.pos, target.pos).normalize().mult(5);
       Bullet.addBullet(this.pos.copy(), bulletVel, 8, false);
       soundManager.play('alienShooting');

@@ -226,7 +226,7 @@ class RuinedShip {
   }
 
   dropOntoSurface() {
-    const surfaceY = getCachedSurfaceYAtX(this.pos.x);
+    const surfaceY = groundUnder(this.pos);
     this.pos.y = surfaceY - this.size / 2;
   }
 

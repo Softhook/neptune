@@ -90,12 +90,15 @@ class Alien extends Entity {
     const targetPos = this.determineTargetPosition();
     if (!targetPos) return;
 
-    const direction = vectorTo(this.pos, targetPos).normalize();
+    const way = wayTo(this, targetPos);
+    const direction = vectorTo(this.pos, way).normalize();
 
-    if (this.attackMode) {
+    if (way !== targetPos) {
+      direction.mult(0.5 * this.speed * moveFactor); // There is rock to go round first
+    } else if (this.attackMode) {
       // Use squared distance to avoid sqrt
       const distanceToTargetSq = distanceSq(targetPos, this.pos);
-      const desiredDistance = random(150, 220);
+      const desiredDistance = isUnderground(targetPos) ? random(60, 85) : random(150, 220); // They come in after the player
       const speedFactor = 0.5 * this.speed * moveFactor;
 
       const upperBound = desiredDistance + 50;
@@ -232,7 +235,7 @@ class Alien extends Entity {
   }
 
   shoot(target) {
-    if (this.shootCooldown <= 0 && this.isAboveSurface() && target && target.pos) {
+    if (this.shootCooldown <= 0 && this.isAboveSurface() && target && target.pos && this.canSee(target)) {
       const predictedPos = this.predictTargetPosition(target);
       const bulletVel = vectorTo(this.pos, predictedPos).normalize().mult(5);
       Bullet.addBullet(this.pos.copy(), bulletVel, 5, false);
@@ -254,7 +257,12 @@ class Alien extends Entity {
   }
 
   isAboveSurface() {
-    return this.pos.y < getCachedSurfaceYAtX(this.pos.x);
+    return !isRock(this.pos);
+  }
+
+  // In and around caves they only shoot at what they can see
+  canSee(target) {
+    return !(isUnderground(this.pos) || isUnderground(target.pos)) || hasClearView(this.pos, target.pos);
   }
 
   findNearestNest() {
@@ -262,15 +270,19 @@ class Alien extends Entity {
   }
 
   getRandomTarget() {
+    const somewhere = () => {
+      const x = random(worldWidth);
+      return createVector(x, min(random(height / 4, (3 * height) / 4), getSurfaceYAtX(x) - 60));
+    };
     if (!this.randomTarget) {
-      this.randomTarget = createVector(random(worldWidth), random(height / 4, (3 * height) / 4));
+      this.randomTarget = somewhere();
     } else {
       // Use squared distance for comparison
       const dx = wrapDx(this.pos.x - this.randomTarget.x);
       const dy = this.pos.y - this.randomTarget.y;
-      if (dx * dx + dy * dy < 2500) {
+      if (dx * dx + dy * dy < 2500 || this.randomTarget.y > getCachedSurfaceYAtX(this.randomTarget.x) - 20) { // Or the ground has risen over it
         // 50 * 50 = 2500
-        this.randomTarget = createVector(random(worldWidth), random(height / 4, (3 * height) / 4));
+        this.randomTarget = somewhere();
       }
     }
     return this.randomTarget;
@@ -343,7 +355,7 @@ class Alien extends Entity {
       ...MoonBase.moonBases.flatMap(base => base.balloons),
       ...turrets
     ];
-    return closestTo(this.pos, targets, this.shootingRange);
+    return closestTo(this.pos, targets.filter(target => this.canSee(target)), this.shootingRange);
   }
 
   takeDamage(amount) {

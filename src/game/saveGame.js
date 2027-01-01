@@ -99,6 +99,8 @@ class GameStateManager {
       world: {
         moonSurface: toSaved(moonSurface),
         landmarks: toSaved(landmarks),
+        hollows: moonSurface.flatMap(({ hollows }, i) => (hollows ? [{ i, hollows }] : [])),
+        cutFaces: moonSurface.flatMap(({ isCut }, i) => (isCut ? [i] : [])), // Or they would slide down after loading
         backgroundStars,
         alienPlantClusters: toSaved(AlienPlant.clusterCenters),
         ruinedBases: saveAll('ruinedBase', RuinedBase.ruinedBases),
@@ -173,6 +175,10 @@ class GameStateManager {
 
   static restoreWorld(world) {
     moonSurface = fromSaved(world.moonSurface);
+    for (const { i, hollows } of world.hollows || []) moonSurface[i].hollows = hollows.map(hollow => ({ ...hollow }));
+    for (const i of world.cutFaces || []) moonSurface[i].isCut = true;
+    looseRock = [];
+    caveChanges.push({ first: 0, last: moonSurface.length - 2 });
     landmarks = (world.landmarks || []).filter(({ kind }) => LANDMARKS[kind]);
     worldWidth = moonSurface[moonSurface.length - 1].x; // Older saves have a smaller world
     joinSurfaceEnds(); // In older saves the ends don't meet
@@ -194,7 +200,7 @@ class GameStateManager {
     ship = loadThing('ship', entities.ship) || ship;
     astronaut = loadThing('astronaut', entities.astronaut) || astronaut;
     pod = loadThing('pod', entities.pod);
-    const ground = getSurfaceYAtX(ship.pos.x);
+    const ground = groundUnder(ship.pos);
     if (ship.pos.y > ground) ship.pos.y = ground - ship.size / 2; // Ground from an older save may have moved
     if (!pod) placePodOnSurface();
     activeMissile = loadThing('missile', entities.activeMissile);

@@ -2,9 +2,12 @@ const MOON_SURFACE_DAY = [0, 0, 255];
 const MOON_SURFACE_NIGHT = [0, 0, 50];
 
 const SURFACE_STEP = 5; // Distance between the points of new ground
+const CUT_FACE = 55;
 const STEEPEST = 2.2; // Loose rock slides down anything steeper, so there are never needles or slots
 
 function generateMoonSurface() {
+  looseRock = [];
+  caveChanges.push({ first: 0, last: Math.round(worldWidth / SURFACE_STEP) - 1 });
   placeLandmarks();
   const count = Math.round(worldWidth / SURFACE_STEP),
     craters = oldCraters().filter(({ x, reach }) => [-1.7, 0, 1.7].every(part => !landmarkAt(x + part * reach))),
@@ -114,6 +117,8 @@ function surfaceChanged() {
   // Diamonds and tectonic shifts would in time wall the sky off, or sink the ground out of sight
   for (const point of moonSurface) point.y = constrain(point.y, HIGHEST_GROUND, height);
   slideLooseRock();
+  moonSurface.forEach(tidyRock);
+  findCaveMouths();
   moonSurface[moonSurface.length - 1].y = moonSurface[0].y;
   findShores();
   clearTerrainCache();
@@ -127,7 +132,14 @@ function slideLooseRock() {
     for (let n = 0; n < count * 2; n++) { // Twice round, as a slide can carry on past the seam
       const i = way * n,
         point = surfacePoint(i);
-      point.y = Math.max(point.y, surfacePoint(i - way).y - drop);
+      const beside = surfacePoint(i - way);
+      if (isAnyHollow(point) && point.hollows[0].roof < beside.y - 3) {
+        // It hangs over the way into a cave, so it is the edge of the rock itself that can't be too thick
+        point.y = Math.max(point.y, point.hollows[0].roof - 30);
+        continue;
+      }
+      // A face that has just been cut can stand upright, if it isn't too high
+      point.y = Math.max(point.y, beside.y - (point.isCut || beside.isCut ? CUT_FACE : drop));
     }
   }
 }
@@ -171,10 +183,15 @@ function reshapeSurface(x, reach, newHeight) {
   return { first, last };
 }
 
-// A bowl-shaped dent, with a low rim around it
+// A bowl-shaped dent in the top of the ground, with a low rim around it
 function digCrater(x, craterWidth, depth) {
   const reach = craterWidth / 2;
-  reshapeSurface(x, reach * 1.7, (point, away) => min(point.y + depth * 0.65 * craterShape(away / reach), height));
+  const { first, last } = reshapeSurface(x, reach * 1.7, (point, away) => {
+    point.isCut = false;
+    return min(point.y + depth * 0.65 * craterShape(away / reach), height);
+  });
+  looseRock.push({ first, last }); // It may have been holding something up
+  caveChanges.push({ first, last });
   surfaceChanged();
 }
 
@@ -182,7 +199,7 @@ function digCrater(x, craterWidth, depth) {
 function settleOnSurface() {
   const surfaceAt = x => min(getSurfaceYAtX(x), height);
   const settle = (items, heightOf = item => item.size / 2) => {
-    for (const item of items) item.pos.y = surfaceAt(item.pos.x) - heightOf(item);
+    for (const item of items) item.pos.y = min(groundUnder(item.pos), height) - heightOf(item);
   };
   const onTheGround = item => !item.isAnchoredToReed; // The others follow the tip of their reed
 
@@ -191,7 +208,10 @@ function settleOnSurface() {
   settle(AlienFortress.fortresses.filter(onTheGround));
   settle(turrets);
   settle(DrillRig.rigs);
+  settle(Shield.shields, () => 0);
+  settle(Wingman.wingmen.filter(wingman => wingman.isLanded));
   for (const plant of AlienPlant.plants) plant.targetPos.y = surfaceAt(plant.pos.x) - plant.size / 2;
+  if (pod && pod.pos && !pod.isPickedUp()) pod.pos.y = min(pod.pos.y, groundUnder(pod.pos) - pod.size / 2); // Never buried
   if (ship.isLanded) {
     ship.pos.y = min(ship.getSurfaceY(), height) - ship.size / 2; // Which may be the top of a base
     if (ship.hasGrabbedPod) ship.updatePodPosition();
@@ -199,13 +219,28 @@ function settleOnSurface() {
   RuinedShip.updatePositions();
 }
 
+// Once a step, everything that stands on the ground goes up or down with it, whatever made it move
+function followGround() {
+  // These hover a little above it, and can be picked up and put down elsewhere
+  const hovering = [pod && !pod.isPickedUp() && pod, ...SupplyRunMission.supplies, ...ArtifactRecoveryMission.artifacts, AlienArtifactMission.artifact, RescueMission.crashedShip];
+  for (const thing of hovering) {
+    if (!thing || !thing.pos) continue;
+    const { x, y } = thing.pos, ground = groundUnder(thing.pos), was = thing.groundWas;
+    if (was && Math.abs(wrapDx(was.x - x)) < 1 && Math.abs(was.ground - y) < 60) thing.pos.y += ground - was.ground;
+    thing.groundWas = { x, ground };
+  }
+  if (!hasGroundMoved) return;
+  hasGroundMoved = false;
+  settleOnSurface();
+}
+
 function touchesSurface(pos, radius) {
   const step = surfaceStep(),
     last = Math.floor((pos.x + radius) / step);
   for (let i = Math.floor((pos.x - radius) / step); i <= last; i++) {
-    const start = { x: i * step, y: surfacePoint(i).y },
-      end = { x: (i + 1) * step, y: surfacePoint(i + 1).y };
-    if (distToSegmentSq(pos, start, end) < radius * radius) return true;
+    let touches = false;
+    facesAt(i, (start, end) => (touches = touches || distToSegmentSq(pos, start, end) < radius * radius));
+    if (touches) return true;
   }
   return false;
 }

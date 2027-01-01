@@ -30,13 +30,13 @@ class Zapper extends Hunter {
       this.vel = awayFromShip;
     } else {
       // Move towards the ship when not on cooldown
-      const direction = vectorTo(this.pos, ship.pos)
+      const direction = vectorTo(this.pos, wayTo(this, ship.pos))
         .normalize()
         .mult(0.5 * moveFactor);
       this.vel.add(direction).limit(2 * moveFactor);
 
       // Check if close enough to zap - use squared distance
-      if (isWithin(this.pos, ship.pos, this.zapRadius)) {
+      if (isWithin(this.pos, ship.pos, this.zapRadius) && this.canSee(ship)) {
         this.zap();
       }
     }

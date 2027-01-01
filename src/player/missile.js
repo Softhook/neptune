@@ -103,7 +103,7 @@ class Missile extends Entity {
   }
 
   isBelowMoonSurface() {
-    return this.pos.y > getSurfaceYAtX(this.pos.x);
+    return isRock(this.pos);
   }
 
   enemies() {
@@ -123,6 +123,7 @@ class Missile extends Entity {
     this.active = false;
     explosions.push(new Explosion(this.pos, this.explosionRadius * 2, color(255, 0, 0), color(255, 100, 0)));
     soundManager.play('missileImpact');
+    if (isRock(this.pos) || touchesSurface(this.pos, this.size)) blastRock(this.pos, this.vel, 58, { width: 110, depth: 50 });
 
     // Damage nearby entities
     this.damageNearbyEntities();

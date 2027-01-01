@@ -89,6 +89,8 @@ function handlePlayingState() {
     debug.log(`camera following drone? ${cameraFollowsDrone} `);
     if (key === 'x') {
       handleXKeyInteraction();
+    } else if (isUnderground(thePlayer().pos) && 'strde'.includes(key)) {
+      announce('There is no room to build in here');
     } else if (isWalking) {
       handleWalkingKeys();
     } else {
@@ -215,7 +217,7 @@ function toggleWalkingState() {
     isWalking = true;
     astronaut.isInShip = false;
     astronaut.pos = ship.pos.copy();
-    astronaut.pos.y = getCachedSurfaceYAtX(astronaut.pos.x) - astronaut.size / 2;
+    astronaut.pos.y = groundUnder(ship.pos) - astronaut.size / 2;
   } else if (isWalking && astronaut.isCloseToShip()) {
     // Enter ship only if close enough
     isWalking = false;
@@ -229,7 +231,7 @@ function toggleWalkingState() {
     }
 
     ship.pos.x = astronaut.pos.x;
-    ship.pos.y = getCachedSurfaceYAtX(ship.pos.x) - ship.size / 2;
+    ship.pos.y = groundUnder(astronaut.pos) - ship.size / 2;
     ship.vel.set(0, 0);
     ship.angle = -PI / 2;
     ship.isLanded = true;

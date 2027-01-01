@@ -46,13 +46,12 @@ const LANDMARKS = {
   },
   // Flat-topped hills, all that is left of a higher plain
   mesas: {
-    reach: 580,
+    reach: 640,
     nouns: ['Mesas', 'Tablelands', 'Buttes'],
     shape: (across, land) => {
       const tops = [
-        { middle: -0.52, half: 0.13, high: 120 },
-        { middle: -0.02, half: 0.19, high: 215 },
-        { middle: 0.5, half: 0.09, high: 90 }
+        { middle: 0, half: 0.27, high: 235 }, // Big enough to dig caves in
+        { middle: 0.56, half: 0.09, high: 100 }
       ];
       return land - tops.reduce((highest, { middle, half, high }) => {
         const out = Math.max(0, Math.abs(across - middle) - half);
@@ -123,7 +122,7 @@ function placeLandmarks() {
     return list;
   };
   let room = worldWidth * 0.78;
-  const chosen = shuffle(['sea', ...shuffle(others)].filter(kind => {
+  const chosen = shuffle(['sea', 'mesas', ...shuffle(others.filter(kind => kind !== 'mesas'))].filter(kind => {
     const fits = room >= LANDMARKS[kind].reach * 2;
     if (fits) room -= LANDMARKS[kind].reach * 2;
     return fits;

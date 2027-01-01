@@ -114,7 +114,8 @@ function createWeather() {
 
 function populateWorld() {
   initializeWind();
-  new MoonBase(MoonBase.BASE_WIDTH, MoonBase.BASE_HEIGHT);
+  const x = testStart();
+  new MoonBase(MoonBase.BASE_WIDTH, MoonBase.BASE_HEIGHT, x === null ? undefined : createVector(x, getSurfaceYAtX(x) - MoonBase.BASE_HEIGHT));
   ship.placeOnMoonBase();
   AlienPlant.createNewCluster();
   AlienPlant.spawnNewPlant();

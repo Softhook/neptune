@@ -60,6 +60,22 @@ class Ship extends Entity {
     if (this.pos.y + this.size / 2 > this.getSurfaceY()) {
       this.checkImpact();
     }
+    if (!this.isLanded) this.hitRock();
+  }
+
+  // The roof and walls of a cave. A gentle knock bounces off, and a hard one is a crash, as it is on the ground
+  hitRock() {
+    const touch = touchesCave(this.pos, this.size / 2);
+    if (!touch) return;
+    const into = -(this.vel.x * touch.x + this.vel.y * touch.y);
+    this.pos.add(touch.x * touch.depth, touch.y * touch.depth);
+    if (into <= 0) return;
+    if (into >= this.safeLandingVelocity) {
+      energy -= 10000;
+      return;
+    }
+    this.vel.add(touch.x * into * 1.4, touch.y * into * 1.4);
+    if (into > 0.4) for (let n = 0; n < 5; n++) Particle.create(this.pos, p5.Vector.fromAngle(random(TWO_PI), random(0.3, 1.5)), random(3, 7), random(15, 35), color(random(60, 100)));
   }
 
   applyFriction() {
@@ -67,6 +83,7 @@ class Ship extends Entity {
   }
 
   applyWind() {
+    if (isUnderground(this.pos)) return; // There is none in there
     const windForce = this.parachuteDeployed ? wind.copy().mult(5) : wind.copy();
     this.vel.add(windForce.mult(1 - submersion(this)));
   }
@@ -136,8 +153,7 @@ class Ship extends Entity {
   shoot() {
     if (energy >= 1) {
       const bulletSpawnPos = this.calculateBulletSpawnPosition();
-      const surfaceY = getCachedSurfaceYAtX(bulletSpawnPos.x);
-      if (bulletSpawnPos.y <= surfaceY) {
+      if (!isRock(bulletSpawnPos)) {
         const bulletVel = p5.Vector.fromAngle(this.angle, this.bulletSpeed);
         Bullet.addBullet(bulletSpawnPos, bulletVel, 5, true);
         energy--;
@@ -153,8 +169,7 @@ class Ship extends Entity {
   shootBomb() {
     if (energy >= 50 && !this.isLanded) {
       const bombSpawnPos = this.calculateBombSpawnPosition();
-      const surfaceY = getCachedSurfaceYAtX(bombSpawnPos.x);
-      if (bombSpawnPos.y <= surfaceY) {
+      if (!isRock(bombSpawnPos)) {
         const bombVel = this.vel.copy().add(p5.Vector.fromAngle(this.angle + PI, this.bombSpeed));
         bombs.push(new Bomb(bombSpawnPos, bombVel, 10));
         energy -= 50;
@@ -243,7 +258,7 @@ class Ship extends Entity {
 
   getSurfaceY() {
     const base = this.findBaseUnder();
-    return base ? base.pos.y : getCachedSurfaceYAtX(this.pos.x);
+    return base && !isUnderground(this.pos) ? base.pos.y : groundUnder(this.pos);
   }
 
   placeOnMoonBase() {

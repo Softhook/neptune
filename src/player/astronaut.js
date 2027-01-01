@@ -78,14 +78,22 @@ class Astronaut extends Entity {
       this.vel.y += gravity.y * (this.isWet ? 0.4 : 1);
     } else {
       // If not jumping, follow the moon surface
-      const surfaceY = getCachedSurfaceYAtX(this.pos.x + this.vel.x);
-      this.vel.y = surfaceY - (this.pos.y + this.size / 2);
+      const feet = this.pos.y + this.size / 2, ahead = { x: this.pos.x + this.vel.x, y: this.pos.y };
+      const surfaceY = groundUnder(ahead);
+      if (isUnderground(this.pos) !== isUnderground(ahead) && isRock({ x: ahead.x, y: feet - this.size * 0.8 })) this.vel.x = 0; // The far end
+      else if (surfaceY > feet + 30) this.isJumping = true; // Off the edge
+      else this.vel.y = surfaceY - feet;
+    }
+    if (isUnderground(this.pos)) {
+      const touch = touchesCave({ x: this.pos.x + this.vel.x, y: this.pos.y + this.vel.y }, this.size / 2);
+      if (touch && touch.x * this.vel.x < 0) this.vel.x = 0;
+      if (touch && touch.y > 0.5 && this.vel.y < 0) this.vel.y = 0;
     }
 
     super.update();
 
     // Check for landing
-    const surfaceY = getCachedSurfaceYAtX(this.pos.x);
+    const surfaceY = groundUnder(this.pos);
     if (this.pos.y + this.size / 2 >= surfaceY) {
       this.pos.y = surfaceY - this.size / 2;
       this.vel.y = 0;
@@ -153,7 +161,7 @@ class Astronaut extends Entity {
   // How much of its speed it keeps walking that way: all of it on the flat and downhill, and less the steeper the climb
   climbPace(direction) {
     if (this.isJumping) return 1;
-    const ahead = 10, climb = getCachedSurfaceYAtX(this.pos.x) - getCachedSurfaceYAtX(this.pos.x + direction * ahead);
+    const ahead = 10, climb = groundUnder(this.pos) - groundUnder({ x: this.pos.x + direction * ahead, y: this.pos.y });
     return 1 / (1 + 0.8 * max(0, climb / ahead));
   }
 

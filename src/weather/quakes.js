@@ -61,7 +61,14 @@ class GroundShaker {
       heights[i] = newHeight(moonSurface[i].y, sum / (points * 2 + 1));
       sum += surfacePoint(i + points + 1).y - surfacePoint(i - points).y;
     }
-    heights.forEach((y, i) => (moonSurface[i].y = y));
+    heights.forEach((y, i) => {
+      const point = moonSurface[i];
+      if (!isAnyHollow(point)) { point.y = y; return; }
+      const move = constrain(y - point.y, -14, 14);
+      setAirs(point, airsAt(point).map(({ roof, floor }) => ({ roof: roof === SKY ? SKY : roof + move, floor: floor + move })));
+      looseRock.push({ first: i, last: i }); // The shaking brings weak roofs down
+      caveChanges.push({ first: i, last: i });
+    });
   }
 
   damageSurfaceEntities() {

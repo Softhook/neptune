@@ -59,8 +59,7 @@ class Bullet extends Entity {
     }
 
     // Check if bullet is below the surface
-    const surfaceY = getCachedSurfaceYAtX(this.pos.x);
-    if (this.pos.y > surfaceY) {
+    if (isRock(this.pos)) {
       this.active = false;
       return;
     }

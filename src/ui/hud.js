@@ -57,13 +57,14 @@ function drawHUD() {
     if (astronaut.isCloseToShip()) {
       text('Press X to enter ship', leftMargin, topMargin + 11 * lineHeight);
     }
+    if (isUnderground(astronaut.pos)) return; // There is no room to build
     text('Press T - turret', leftMargin, topMargin + 12 * lineHeight);
     text('Press S - shield', leftMargin, topMargin + 13 * lineHeight);
     if (!waterDepth(astronaut.pos.x)) text('Press D - base', leftMargin, topMargin + 14 * lineHeight);
     text('Press R - rig', leftMargin, topMargin + 15 * lineHeight);
   } else if (ship.isLanded) {
     text('Press X to exit ship', leftMargin, topMargin + 11 * lineHeight);
-    if (!waterDepth(ship.pos.x)) text('Press D - base', leftMargin, topMargin + 12 * lineHeight);
+    if (!waterDepth(ship.pos.x) && !isUnderground(ship.pos)) text('Press D - base', leftMargin, topMargin + 12 * lineHeight);
   }
 
   // Two-player mode info

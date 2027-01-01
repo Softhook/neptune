@@ -164,7 +164,7 @@ class AlienWorm {
     if (ship.isLanded) {
       if (!isWalking && !astronaut.ridingWalker) {
         for (const segment of this.segments) {
-          if (Math.abs(wrapDx(segment.pos.x - ship.pos.x)) < segment.size / 2) {
+          if (Math.abs(wrapDx(segment.pos.x - ship.pos.x)) < segment.size / 2 && !isUnderground(ship.pos)) {
             energy -= 800;
             break; // Only damage the ship once per frame
           }

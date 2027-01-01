@@ -34,7 +34,9 @@ const Camera3D = (() => {
     if (gameState === 'gameOver') return 'death';
     if (cameraFollowsMissile && activeMissile && activeMissile.active) return 'missile';
     if (cameraFollowsDrone && activeDrone && activeDrone.active) return 'wide';
+    if (isWalking && isUnderground(astronaut.pos)) return 'caveWalk';
     if (isWalking) return astronaut.ridingWalker ? 'walker' : 'walking';
+    if (isAtCave(ship.pos, 70)) return 'cave';
     return landedFor > SETTLE ? 'landed' : 'wide';
   }
 
@@ -45,6 +47,9 @@ const Camera3D = (() => {
     }),
     // Looks past the astronaut in the direction they face
     walking: () => ({ zoom: wary > 0 ? 1.35 : 1.6, yaw: astronaut.facing * -0.2, pitch: 0.07, roll: 0, hold: 0.7, frame: 610, pace: 0.03 }),
+    // Closer in, and level with the player, so that there is room to see above and below. Hardly turned, as walls would hide things
+    cave: () => ({ zoom: landedFor > SETTLE ? 1.75 : 1.42, yaw: 0, pitch: 0, roll: 0, hold: 0.75, frame: 500, pace: 0.045 }),
+    caveWalk: () => ({ zoom: 1.75, yaw: astronaut.facing * -0.08, pitch: 0, roll: 0, hold: 0.8, frame: 530, pace: 0.04 }),
     walker: () => ({ zoom: 1.2, yaw: astronaut.facing * -0.16, pitch: 0.05, roll: 0, hold: 0.5, frame: 610, pace: 0.03 }),
     // From behind, so you see what you are heading for
     missile: () => {

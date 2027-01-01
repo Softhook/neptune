@@ -19,8 +19,7 @@ class Bomb extends Entity {
     Bubble.trail(this, 5);
 
     // Check if bomb is below the surface
-    const surfaceY = getCachedSurfaceYAtX(this.pos.x);
-    if (this.pos.y > surfaceY) {
+    if (isRock(this.pos)) {
       return true; // Trigger collision if below surface
     }
 
@@ -69,7 +68,7 @@ class Bomb extends Entity {
     const colors = this.isWet ? [color(150, 200, 205), color(235, 245, 245)] : [];
     explosions.push(new Explosion(this.pos, this.explosionRadius * 2, ...colors));
     soundManager.play('shipBomb');
-    digCrater(this.pos.x, this.craterWidth, this.craterDepth);
+    blastRock(this.pos, this.vel, 30, { width: this.craterWidth, depth: this.craterDepth });
     settleOnSurface();
     this.damageAliens();
     AlienPlant.checkCollisionWithBomb(this);

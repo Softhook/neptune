@@ -53,7 +53,7 @@ const Scene3D = (() => {
   let renderer, scene, camera, fog, sun, hemi, engineLight, blastLight, boltLight;
   let land = [], landWidth = 0; // Every piece of ground, and the world width it was built for
   let strips = [], ground = null; // The ground as it was last drawn, see measureGround
-  let terrainDirty = true, repaint = false;
+  let terrainDirty = true, cavesDirty = true, repaint = false;
   let shipModel, earthModel, moonModel;
   let swarms = [];
   const swayTime = { value: 0 }, selfLight = { value: 0.4 }, rimLight = { value: null };
@@ -231,6 +231,7 @@ const Scene3D = (() => {
     landWidth = worldWidth;
     terrainDirty = true;
     buildFarTerrain();
+    Caves3D.start(makeMesh, addLand);
   }
 
   const ring = (list, i) => list[((i % list.length) + list.length) % list.length];
@@ -316,6 +317,7 @@ const Scene3D = (() => {
     if (!strips.length) {
       strips = [LIP, FRONT_SLOPE, BACK_SLOPE].map(({ each, rows }) => {
         const cols = Math.round(count / each), mesh = makeMesh(cols * (rows.length - 1) * 18);
+        Caves3D.openUp(mesh.material); // So that it can be seen through where there is a cave
         mesh.castShadow = true;
         addLand(mesh, 2000);
         const strip = { mesh, cols, rows: rows.length - 1, each };
@@ -939,16 +941,19 @@ const Scene3D = (() => {
       return { x: spot.x - shake.x, y: spot.y - shake.y, scale: spot.scale };
     },
 
-    terrainChanged() { terrainDirty = true; Water3D.groundChanged(); },
+    cavesChanged() { cavesDirty = true; },
+    terrainChanged() { terrainDirty = cavesDirty = true; Water3D.groundChanged(); },
 
     // Everything in 3D, in one picture
     drawTerrain(shakeX = 0, shakeY = 0) {
       if (landWidth !== worldWidth) buildLand();
       updateStains();
       if (terrainDirty) updateGround();
+      if (cavesDirty) { cavesDirty = false; Caves3D.rebuild(); }
       poseLand();
       matchCanvasSize();
       updateLights();
+      Caves3D.pose(1 - nightAmount());
       poseShip();
       poseEarth();
       poseMoon();

@@ -51,6 +51,7 @@ class Destroyer extends Hunter {
       if (distance > 50) {
         // Not yet over target
         this.isOverTarget = false;
+        direction.set(vectorTo(this.pos, wayTo(this, targetPos)));
         direction.normalize();
         direction.mult(this.acceleration * moveFactor);
         this.vel.add(direction);
