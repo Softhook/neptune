@@ -4302,25 +4302,11 @@ class UpgradeMenu {
     this.upgrades = upgrades;
     this.isOpen = false;
     this.selectedUpgrade = 0;
-    this.scrollOffset = 0;
-    this.itemHeight = 50;
-    this.scrollBarWidth = 20;
-    this.menuPadding = 80; // Space for title and instructions
-    this.scrollBarPadding = 2; // Padding for scroll bar
-    this.updateDimensions();
-  }
-
-  updateDimensions() {
-    this.menuWidth = min(600, width * 0.8); // Cap the width at 600 or 80% of screen width
-    this.menuHeight = min(500, height * 0.8); // Cap the height at 500 or 80% of screen height
-    this.menuX = (width - this.menuWidth) / 2;
-    this.menuY = (height - this.menuHeight) / 2;
   }
 
   toggle() {
     this.isOpen = !this.isOpen;
     if (this.isOpen) {
-      this.scrollOffset = 0;
       this.selectedUpgrade = 0;
       GameTimer.pauseAll(); // Pause all timers when menu is opened
     } else {
@@ -4329,74 +4315,7 @@ class UpgradeMenu {
   }
 
   draw() {
-    if (!this.isOpen) return;
-
-    push();
-    translate(this.menuX, this.menuY);
-
-    // Draw menu background
-    fill(100, 100, 255);
-    rect(0, 0, this.menuWidth, this.menuHeight);
-
-    // Draw menu title
-    textAlign(CENTER, TOP);
-    fill(255);
-    textSize(32);
-    text("UPGRADES", this.menuWidth / 2, 20);
-
-    const upgradeEntries = Object.entries(this.upgrades.availableUpgrades);
-    const totalUpgrades = upgradeEntries.length;
-
-    // Calculate visible items (ensure at least 1)
-    this.visibleItems = Math.max(1, Math.floor((this.menuHeight - this.menuPadding) / this.itemHeight));
-
-    // Calculate total menu height and max scroll
-    const totalContentHeight = totalUpgrades * this.itemHeight;
-    const visibleContentHeight = this.visibleItems * this.itemHeight;
-    const maxScroll = Math.max(0, totalContentHeight - visibleContentHeight);
-
-    // Draw upgrades
-    let y = 60;
-    textSize(20);
-    for (let i = 0; i < this.visibleItems; i++) {
-      const index = i + Math.floor(this.scrollOffset / this.itemHeight);
-      if (index >= totalUpgrades) break;
-
-      const [name, upgrade] = upgradeEntries[index];
-      fill(index === this.selectedUpgrade ? color(255, 255, 0) : 255);
-      textAlign(LEFT, TOP);
-      text(`${upgrade.description} - (${upgrade.level} of ${upgrade.maxLevel})`, 20, y);
-      textAlign(RIGHT, TOP);
-
-      //If option is too expensive or at max - make it red
-      if ((upgrade.cost > money)||(upgrade.level >= upgrade.maxLevel)){
-        fill(255,100,0);
-      }else{
-        fill(255);
-      }
-
-      text(`Cost: ${upgrade.cost}`, this.menuWidth - this.scrollBarWidth - 20, y);
-      y += this.itemHeight;
-    }
-
-    // Draw scroll bar if necessary
-    if (totalContentHeight > visibleContentHeight) {
-      const scrollBarHeight = (visibleContentHeight / totalContentHeight) * visibleContentHeight;
-      const scrollBarY = 60 + (this.scrollOffset / maxScroll) * (visibleContentHeight - scrollBarHeight);
-      fill(200);
-      rect(this.menuWidth - this.scrollBarWidth, 60, this.scrollBarWidth, visibleContentHeight);
-      fill(150);
-      rect(this.menuWidth - this.scrollBarWidth + this.scrollBarPadding, scrollBarY + this.scrollBarPadding,
-           this.scrollBarWidth - 2 * this.scrollBarPadding, scrollBarHeight - 2 * this.scrollBarPadding);
-    }
-
-    // Draw instructions
-    textAlign(CENTER, BOTTOM);
-    fill(255);
-    textSize(16);
-    text("ENTER to purchase, U to close", this.menuWidth / 2, this.menuHeight - 10);
-
-    pop();
+    if (this.isOpen) Menus.upgradeList(this.upgrades.availableUpgrades, this.selectedUpgrade);
   }
 
   handleInput(keyCode) {
@@ -4408,11 +4327,9 @@ class UpgradeMenu {
     switch (keyCode) {
       case UP_ARROW:
         this.selectedUpgrade = (this.selectedUpgrade - 1 + totalUpgrades) % totalUpgrades;
-        this.adjustScroll();
         break;
       case DOWN_ARROW:
         this.selectedUpgrade = (this.selectedUpgrade + 1) % totalUpgrades;
-        this.adjustScroll();
         break;
       case ENTER:
         const upgradeName = Object.keys(this.upgrades.availableUpgrades)[this.selectedUpgrade];
@@ -4432,26 +4349,8 @@ class UpgradeMenu {
     }
   }
 
-  adjustScroll() {
-    const totalUpgrades = Object.keys(this.upgrades.availableUpgrades).length;
-    const totalContentHeight = totalUpgrades * this.itemHeight;
-    const visibleContentHeight = this.visibleItems * this.itemHeight;
-    const maxScroll = Math.max(0, totalContentHeight - visibleContentHeight);
-
-    // Adjust scroll to keep the selected item in view
-    if (this.selectedUpgrade * this.itemHeight < this.scrollOffset) {
-      this.scrollOffset = this.selectedUpgrade * this.itemHeight;
-    } else if ((this.selectedUpgrade + 1) * this.itemHeight > this.scrollOffset + visibleContentHeight) {
-      this.scrollOffset = (this.selectedUpgrade + 1) * this.itemHeight - visibleContentHeight;
-    }
-
-    // Ensure scroll doesn't go out of bounds
-    this.scrollOffset = constrain(this.scrollOffset, 0, maxScroll);
-  }
-
   refresh() {
     this.selectedUpgrade = 0;
-    this.scrollOffset = 0;
     this.isOpen = false;
   }
 }
@@ -5749,6 +5648,22 @@ move() {
   }
 
   draw() {
+    if (!Scene3D.active) this.drawBody();
+    this.drawHealthBar();
+
+  // Draw freeze burst animation
+  if (this.currentBurstFrame > 0) {
+    let progress = this.currentBurstFrame / this.burstDefenseAnimationFrames;
+    let radius = this.burstDefenseRadius * (1 - progress);
+    noFill();
+    stroke(100, 100, 255, 255 * progress); // Blue freeze burst effect
+    strokeWeight(3 * progress);
+    ellipse(this.pos.x, this.pos.y, radius * 2);
+    noStroke();
+  }
+  }
+
+  drawBody() {
     push();
     translate(this.pos.x, this.pos.y);
     rotate(this.rotationAngle);
@@ -5786,19 +5701,6 @@ move() {
     rect(-10, -this.bodyHeight - 5, 20, 5);
 
     pop();
-
-    this.drawHealthBar();
-
-  // Draw freeze burst animation
-  if (this.currentBurstFrame > 0) {
-    let progress = this.currentBurstFrame / this.burstDefenseAnimationFrames;
-    let radius = this.burstDefenseRadius * (1 - progress);
-    noFill();
-    stroke(100, 100, 255, 255 * progress); // Blue freeze burst effect
-    strokeWeight(3 * progress);
-    ellipse(this.pos.x, this.pos.y, radius * 2);
-    noStroke();
-  }
   }
 
   drawLegs() {

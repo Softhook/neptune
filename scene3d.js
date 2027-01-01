@@ -362,11 +362,11 @@ const Scene3D = (() => {
     group.scale.setScalar(SHIP_SCALE);
     group.userData.flame = flame;
     group.traverse(part => part.layers.enable(SHIP_LAYER));
-    scene.add(group);
     return group;
   }
 
   function poseShip() {
+    shipModel.visible = gameState !== 'gameOver'; // By then it is a wreck
     const facing = Math.cos(ship.angle);
     shipModel.position.set(ship.pos.x, VIEW_HEIGHT - ship.pos.y, 0);
     shipModel.rotation.set(Objects3D.rollFor(ship.angle), 0, -ship.angle, 'ZYX');
@@ -619,6 +619,8 @@ const Scene3D = (() => {
     buildFarTerrain();
     buildCrystals();
     shipModel = buildShip();
+    scene.add(shipModel);
+    Stage3D.build(partMaterial, buildShip());
     earthModel = buildEarth();
     Bosses3D.build(scene, partMaterial);
     buildSwarms();
@@ -744,6 +746,17 @@ const Scene3D = (() => {
       camera.layers.set(0);
       renderer.render(scene, camera);
       Bosses3D.drawGlow(drawingContext);
+      copyToCanvas(0, 0, renderer.domElement.width, renderer.domElement.height);
+    },
+
+    // The title and victory scene, or just solid lettering over what is already drawn
+    drawStage(stage) {
+      matchCanvasSize();
+      if (stage.planet) Stage3D.drawSky(drawingContext, stage.planet);
+      const posed = Stage3D.pose(stage);
+      selfLight.value = 0.1;
+      swayTime.value = gameFrame / 60;
+      renderer.render(posed.scene, posed.camera);
       copyToCanvas(0, 0, renderer.domElement.width, renderer.domElement.height);
     },
 

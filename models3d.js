@@ -489,6 +489,33 @@ const Models3D = (() => {
     ];
   }
 
+  // A four-legged walking gun platform. Its back is along +y and it faces +x
+  function walker() {
+    const body = new Builder(), leg = new Builder(), window = new Builder();
+    body.add(new THREE.CylinderGeometry(0.42, 0.62, 0.42, 6), '#dfe6f8', o => { o.position.y = 0.42; o.scale.z = 0.8; });
+    body.add(new THREE.CylinderGeometry(0.62, 0.38, 0.2, 6), '#8f9bc0', o => { o.position.y = 0.11; o.scale.z = 0.8; });
+    body.add(new THREE.BoxGeometry(0.34, 0.14, 0.34), '#f0441f', at(-0.05, 0.7, 0));
+    body.add(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 6), '#5d6a94', o => { o.position.set(0.62, 0.52, 0); o.rotation.z = -Math.PI / 2 + 0.1; });
+    window.add(new THREE.IcosahedronGeometry(0.2, 1), '#7fe6ff', o => { o.position.set(0.4, 0.42, 0); o.scale.set(0.7, 0.8, 1.5); });
+    leg.add(new THREE.BoxGeometry(0.15, 0.44, 0.13), '#9aa6cc', o => { o.position.set(0.1, -0.17, 0); o.rotation.z = 0.5; });
+    leg.add(new THREE.BoxGeometry(0.11, 0.42, 0.1), '#6c789f', o => { o.position.set(0.12, -0.5, 0); o.rotation.z = -0.35; });
+    leg.add(new THREE.BoxGeometry(0.34, 0.08, 0.24), '#4a5580', at(0.07, -0.7, 0));
+    const steps = [[-0.32, 0.3, 0], [0.32, 0.3, Math.PI], [0.32, -0.3, Math.PI / 2], [-0.32, -0.3, Math.PI * 1.5]];
+    const legs = leg.build();
+    return [
+      { geometry: body.build() },
+      { geometry: window.build(), glow: true },
+      ...steps.map(([x, z, offset]) => ({
+        geometry: legs,
+        pose: (o, e) => {
+          const phase = e.legPhase - offset;
+          o.position.set(x, 0.08 + 0.12 * Math.max(0, Math.sin(phase)), z);
+          o.rotation.z = -0.4 * Math.cos(phase);
+        }
+      }))
+    ];
+  }
+
   function drone() {
     const body = new Builder(), blades = new Builder();
     body.add(new THREE.IcosahedronGeometry(0.55, 1), '#ffffff', o => { o.scale.y = 0.6; });
@@ -685,6 +712,6 @@ const Models3D = (() => {
     Builder, at,
     bar, flake, sliver, chip, meteor, diamond, rift, vortex, shield, idol, crate, relic, arrow, pad, earth,
     alien, hunter, zapper, destroyer, nest, fortress, bulbPlant, leafPlant, capPlant, reed, wormHead, wormBody,
-    base, pod, turret, rig, wingman, astronaut, bullet, bomb, balloon, missile, drone, fireball, shard, puff
+    base, pod, turret, rig, wingman, astronaut, walker, bullet, bomb, balloon, missile, drone, fireball, shard, puff
   };
 })();

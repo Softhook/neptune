@@ -203,6 +203,10 @@ const Objects3D = (() => {
       model: 'astronaut', list: people, tint: suitColor, front: true,
       place: (o, person) => { o.rotation.y = (person.facing || 1) > 0 ? -0.5 : Math.PI + 0.5; }
     },
+    {
+      model: 'walker', list: () => WalkerRobot.walkers, front: true,
+      place: (o, walker) => o.rotation.set(0, walker.direction > 0 ? -0.45 : Math.PI + 0.45, -walker.rotationAngle, 'ZYX')
+    },
     { model: 'wingman', list: () => Wingman.wingmen.filter(w => w.isActive), scale: 1.4, place: (o, w) => face(o, w.angle), front: true },
     { model: 'missile', list: () => (activeMissile && activeMissile.active ? [activeMissile] : []), scale: 1.9, place: (o, m) => face(o, along(m)), front: true },
     { model: 'drone', list: drones, scale: 2.2, place: hover, tint: d => (d === activeDrone ? [255, 255, 255] : [140, 170, 255]), front: true },

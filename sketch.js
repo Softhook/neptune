@@ -224,10 +224,10 @@ function draw() {
       displayLoadingScreen();
       break;
     case 'title':
-      displayTitleScreen();
+      Menus.title(versionManager.getVersionText());
       break;
     case 'start':
-      displayStartScreen();
+      Menus.start();
       break;
     case 'playing':
       drawGame();
@@ -239,7 +239,7 @@ function draw() {
       victory();
       break;
     case 'error':
-      displayErrorScreen();
+      Menus.error();
       break;
   }
 }
@@ -285,44 +285,10 @@ function getTimeOfDay() {
 }
 
 function displayLoadingScreen() {
-  background(0);
-  fill(255);
-
-  push();
-  imageMode(CENTER);
-  translate(1500, 0); // Translate to the top-right corner
-  rotate(gameFrame * 0.0005); // Slow rotation
-  image(neptuneImage, 0, 0); // Draw the image at the rotation center
-  pop();
-
-  textAlign(CENTER, CENTER);
-  textFont(font);
-  textSize(50);
-  text('Loading...', width / 2, height / 2 - 50);
-
-  // Draw loading bar
-  let barWidth = width * 0.6;
-  let barHeight = 20;
-  noFill();
-  stroke(255);
-  rect(width / 2 - barWidth / 2, height / 2, barWidth, barHeight);
-  fill(255);
-  noStroke();
-  rect(width / 2 - barWidth / 2, height / 2, barWidth * loadingProgress, barHeight);
-
+  Menus.loading(loadingProgress);
   if (loadingProgress >= 1) {
     gameState = 'title';
   }
-}
-
-function displayErrorScreen() {
-  background(0);
-  fill(255, 0, 0);
-  textAlign(CENTER, CENTER);
-  textSize(32);
-  text('An error occurred', width / 2, height / 2 - 50);
-  textSize(16);
-  text('Press any key to restart', width / 2, height / 2 + 50);
 }
 
 window.onerror = function(message, source, lineno, colno, error) { // Global error handler
@@ -910,112 +876,6 @@ function resetGame() {
   updateViewBoundaries();
 }
 
-function displayTitleScreen() {
-  background(0);
-
-  // Slowly rotating planet image
-  push();
-
-  imageMode(CENTER);
-  translate(1500, 0); // Translate to the top-right corner
-  rotate(gameFrame * 0.0005); // Slow rotation
-  image(neptuneImage, 0, 0); // Draw the image at the rotation center
-  pop();
-
-  textAlign(CENTER, CENTER);
-  textFont(font);
-  textSize(180);
-
-  // Slowly changing random colors
-  let r = sin(gameFrame * 0.02) * 127 + 180;
-  let g = sin(gameFrame * 0.03) * 127 + 180;
-  let b = sin(gameFrame * 0.01) * 127 + 180;
-  fill(r, g, b);
-  text("neptune", width / 2, height / 2);
-
-  fill(255);
-  text("NEPTUNE", width / 2, height / 2);
-
-    textSize(25);
-  text("CHRISTIAN NOLD + SEBASTIAN NOLD BORASCHI", width / 2, height / 2 + 120);
-  textSize(12);
-  // Display version from GitHub API
-  let versionText = versionManager ? versionManager.getVersionText() : "Version - Loading...";
-  text(versionText, width / 2, height / 2 + 160);
-
-  let pulseOpacity = sin(gameFrame * 0.05) * 127 + 128; // Value between 1 and 255
-  textSize(20);
-  fill(255, pulseOpacity);
-  text("PRESS ENTER", width / 2, height / 2 + 220);
-}
-
-function displayStartScreen() {
-  background(0);
-
-  push();
-  imageMode(CENTER);
-  translate(1500, 0); // Translate to the top-right corner
-  rotate(gameFrame * 0.0005); // Slow rotation
-  image(neptuneImage, 0, 0); // Draw the image at the rotation center
-  pop();
-
-  textAlign(CENTER, CENTER);
-  textFont(font);
-  textSize(80);
-
-    // Slowly changing random colors
-  let r = sin(gameFrame * 0.02) * 127 + 180;
-  let g = sin(gameFrame * 0.03) * 127 + 180;
-  let b = sin(gameFrame * 0.01) * 127 + 180;
-
-  fill(r, g, b);
-  text("neptune", width / 2, height / 4- 170);
-  fill(255);
-  text("NEPTUNE", width / 2, height / 4- 170);
-
-  textSize(30);
-  let pulseOpacity = sin(gameFrame * 0.005) * 127 + 128; // Value between 1 and 255
-  fill(255,pulseOpacity,pulseOpacity);
-  text("PRESS 1 FOR SOLO OR 2 FOR HUMAN vs. ALIEN PLAYER", width / 2, height / 4 - 80);
-
-  fill(255);
-  textSize(16);
-  let instructions = [
-"Objective:",
-"DESTROY THE ALIEN ECOSYSTEM AND BRING RED HYRODOGEN PODS TO YOUR BASE.",
-"",
-"SHIP CONTROLS:",
-"LEFT - RIGHT ARROW KEYS: STEER SHIP",
-"UP ARROW: SHIP THRUST",
-"SPACE BAR: SHOOT",
-"DOWN ARROW: DROP BOMB",
-"A: TOGGLE PARACHUTE",
-"",
-"ASTRONAUT CONTROLS",
-"LEFT - RIGHT ARROW KEYS: WALK",
-"UP - DOWN ARROW KEYS: TARGETING",
-"SPACE BAR: THROW BOMB - HOLD FOR LONGER THROW",
-"Z: JUMP",
-"T: PLACE TURRET",
-"S: PLACE SHIELD",
-"R: PLACE DRILL RIG (IN HYDROGEN ZONES)",
-"E: LAUNCH WALKER ROBOT",
-"",
-"Q: LAUNCH WINGMAN DRONE",
-"W: LAUNCH GUIDED MISSILE",
-"X: ENTER OR EXIT - SHIP OR WALKER ROBOT",
-"D: DEPLOY BASE",
-"U: BUY UPGRADES",
-"F5: SAVE GAME",
-"F6: LOAD GAME",
-  ];
-
-  for (let i = 0; i < instructions.length; i++) {
-    text(instructions[i], width / 2, height / 4 + i * 25);
-  }
-  textFont(font);
-}
-
 function keyPressed() {
   switch (gameState) {
     case 'error':
@@ -1255,10 +1115,6 @@ function windowResized() {
   if (gameState === 'playing') {
     updateCamera();
     updateViewBoundaries();
-  }
-
-  if (upgradeMenu) {
-    upgradeMenu.updateDimensions();
   }
 }
 
@@ -1637,20 +1493,16 @@ function displayGameOver() {
     announcer.dispose();
     soundManager.play('gameOver');
     gameOverSoundPlayed = true;
-
-    cameraOffset = 0; // Center the camera
-    updateViewBoundaries(); // Recalculate viewLeft, viewRight, etc.
   }
 
+  // The world stays behind the message, where the ship went down
+  push();
+  translate(-cameraOffset, 0);
   drawBackground();
-  fill(255);
-  textSize(80);
-  textAlign(CENTER, CENTER);
-  text('Game over', width / 2, height / 2-100);
-  textSize(40);
-  text(`Level: ${level}`, width / 2, height / 2+40);
-  textSize(16);
-  text('Press ENTER', width / 2, height / 2 + 80);
+  drawSurface();
+  if (Scene3D.active) Scene3D.drawForeground();
+  pop();
+  Menus.gameOver();
 }
 
 function victory() {
@@ -1668,24 +1520,7 @@ function victory() {
     gameOverSoundPlayed = true;
   }
 
-  background(0);
-
-    // Slowly rotating planet image
-  push();
-    translate(width/2, height/2); // Translate to the top-right corner
-  imageMode(CENTER);
-  rotate(gameFrame * 0.0005); // Slow rotation
-  image(earthImage, 0, 0); // Draw the image at the rotation center
-  pop();
-
-  textSize(80);
-  textAlign(CENTER, CENTER);
-  text('Congratulations Commander', width / 2, height / 2-100);
-  text('You have saved Earth!', width / 2, height / 2);
-  textSize(40);
-  text(`Level: ${level}`, width / 2, height / 2+80);
-  textSize(16);
-  text('Press ENTER', width / 2, height / 2 + 120);
+  Menus.victory();
 }
 
 function startNewLevel() {
