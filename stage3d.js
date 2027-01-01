@@ -160,8 +160,10 @@ const Stage3D = (() => {
         letter.add(mesh(geometry, materials));
       };
       add(character, 34, 0, [face, edge]);
-      // The font's small letters are decorated versions of its capitals. They show through from behind
-      if (character.toLowerCase() !== character) add(character.toLowerCase(), 20, -12, [accent, accent]);
+      // The font's small letters are decorated versions of its capitals. They show through from behind.
+      // The two share some outlines, so they must not overlap in depth, or those walls flicker.
+      // With its bevels the capital starts at z = -4, and this ends just short of that
+      if (character.toLowerCase() !== character) add(character.toLowerCase(), 14, -22.5, [accent, accent]);
       group.add(letter);
       letters.push(letter);
     });
