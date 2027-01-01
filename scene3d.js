@@ -45,7 +45,7 @@ const Scene3D = (() => {
   let renderer, scene, camera, fog, sun, hemi, engineLight, blastLight, boltLight;
   let slopeMeshes = [], nearMesh, nearHeights = [], nearSmooth = [];
   let terrainDirty = true, repaint = false;
-  let shipModel, earthModel;
+  let shipModel, earthModel, moonModel;
   let swarms = [];
   const swayTime = { value: 0 }, selfLight = { value: 0.4 };
 
@@ -405,6 +405,38 @@ const Scene3D = (() => {
     earthModel.rotation.set(0.35, gameFrame * 0.0012, 0.2);
   }
 
+  // --- Neptune's moon ---
+  const moonSpot = () => ({ x: width * 0.78 - cameraOffset * 0.045 + 60, y: 175, r: 62 }); // On screen
+  const moonColor = horizon => mixColor(horizon, [245, 240, 235], 0.55);
+
+  function buildMoon() {
+    const material = partMaterial(false);
+    material.fog = false;
+    const mesh = new THREE.Mesh(Models3D.moon()[0].geometry, material);
+    scene.add(mesh);
+    return mesh;
+  }
+
+  function poseMoon() {
+    moonModel.visible = !atEarth;
+    if (atEarth) return;
+    const { x, y, r } = moonSpot();
+    moonModel.position.set(cameraOffset + x, VIEW_HEIGHT - y, 0);
+    moonModel.scale.setScalar(r);
+    moonModel.rotation.set(0.1, 0.35 * Math.sin(gameFrame * 0.0008), 0.25);
+    sendBack(moonModel, EARTH_Z);
+    const [, middle, horizon] = skyColors();
+    moonModel.material.color.copy(toColor(moonColor(horizon))).multiplyScalar(mix(0.56, 0.74, nightAmount()));
+    moonModel.material.emissive.copy(toColor(middle)).multiplyScalar(0.42 * (1 - Weather3D.light().eclipse)); // The sky shines through its dark side
+  }
+
+  // Moves something far into the distance, without changing where it is on screen or how big it looks
+  function sendBack(object, z) {
+    const away = (LENS - z) / LENS, middle = cameraOffset + width / 2;
+    object.position.set(middle + (object.position.x - middle) * away, EYE_HEIGHT + (object.position.y - EYE_HEIGHT) * away, z);
+    object.scale.multiplyScalar(away);
+  }
+
   // --- Everything else ---
   // Each swarm draws every object of one kind, with one instanced mesh per part of its model
   const FROZEN = '#6fd0ff';
@@ -445,13 +477,18 @@ const Scene3D = (() => {
       mesh.frustumCulled = false;
       mesh.count = 0;
       if (swarm.front) mesh.layers.enable(FRONT_LAYER);
+      if (swarm.withShip) mesh.layers.enable(SHIP_LAYER);
       scene.add(mesh);
     }
   }
 
   function buildSwarms() {
-    swarms = [...Objects3D.types, ...Weather3D.types, ...Bosses3D.types].map(type => {
+    swarms = [...Objects3D.types, ...Weather3D.types, ...Effects3D.types, ...Bosses3D.types].map(type => {
       const parts = Models3D[type.model](type.option).map(part => ({ ...part, material: partMaterial(part.glow) }));
+      for (const { material } of parts) {
+        if (type.fog === false) material.fog = false;
+        if (type.opacity) Object.assign(material, { transparent: true, opacity: type.opacity, depthWrite: false });
+      }
       const swarm = { ...type, parts, visible: 0 };
       makeSwarmMeshes(swarm, 16);
       return swarm;
@@ -622,13 +659,15 @@ const Scene3D = (() => {
     scene.add(shipModel);
     Stage3D.build(partMaterial, buildShip());
     earthModel = buildEarth();
+    moonModel = buildMoon();
     Bosses3D.build(scene, partMaterial);
     buildSwarms();
     ready = true;
   }
 
   // --- Sky, drawn with the 2D canvas behind the hills ---
-  function drawMoon(ctx, x, y, r, [top, middle, horizon], dark) {
+  // The light around the moon. The moon itself is a model, see poseMoon
+  function drawMoonlight(ctx, { x, y, r }, horizon, dark) {
     if (dark > 0) { // In an eclipse the moon turns black, ringed with light
       const corona = ctx.createRadialGradient(x, y, r * 0.95, x, y, r * 2.6);
       corona.addColorStop(0, css([255, 244, 214], dark));
@@ -637,34 +676,16 @@ const Scene3D = (() => {
       ctx.fillStyle = corona;
       ctx.fillRect(x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
     }
-    const face = mixColor(mixColor(horizon, [245, 240, 235], 0.55), [3, 4, 12], dark);
+    const face = mixColor(moonColor(horizon), [3, 4, 12], dark);
     const halo = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 3.2);
     halo.addColorStop(0, css(face, 0.28));
     halo.addColorStop(1, css(face, 0));
     ctx.fillStyle = halo;
     ctx.fillRect(x - r * 3.2, y - r * 3.2, r * 6.4, r * 6.4);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, TWO_PI);
-    ctx.fillStyle = css(face);
-    ctx.fill();
-    ctx.clip();
-    ctx.fillStyle = css(top, 0.13);
-    for (let i = 0; i < 7; i++) {
-      ctx.beginPath();
-      ctx.arc(x + (hash(i + 60) - 0.5) * r * 1.6, y + (hash(i + 70) - 0.5) * r * 1.6, r * (0.08 + hash(i + 80) * 0.2), 0, TWO_PI);
-      ctx.fill();
-    }
-    ctx.beginPath(); // Unlit side
-    ctx.rect(x - r * 2, y - r * 2, r * 4, r * 4);
-    ctx.arc(x - r * 0.32, y - r * 0.24, r * 1.06, 0, TWO_PI);
-    ctx.fillStyle = css(mixColor(top, middle, 0.4), 0.8);
-    ctx.fill('evenodd');
-    ctx.restore();
   }
 
   function drawSky() {
-    const ctx = drawingContext, colors = skyColors(), [top, middle, horizon] = colors;
+    const ctx = drawingContext, [top, middle, horizon] = skyColors();
     const viewWidth = width, night = nightAmount(), scroll = cameraOffset;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -702,7 +723,7 @@ const Scene3D = (() => {
         ctx.stroke();
       });
       ctx.restore();
-      drawMoon(ctx, viewWidth * 0.78 - scroll * 0.045 + 60, 175, 62, colors, dark);
+      drawMoonlight(ctx, moonSpot(), horizon, dark);
     }
 
     // Thin cloud bands, stretched sideways
@@ -728,6 +749,7 @@ const Scene3D = (() => {
   return {
     init,
     drawSky,
+    sendBack,
     get active() { return ready && enabled && !renderer.getContext().isContextLost(); },
     toggle() { enabled = !enabled; },
     terrainChanged() { terrainDirty = true; },
@@ -740,6 +762,7 @@ const Scene3D = (() => {
       updateLights();
       poseShip();
       poseEarth();
+      poseMoon();
       Bosses3D.pose();
       poseSwarms();
       poseCamera(shakeX, shakeY);

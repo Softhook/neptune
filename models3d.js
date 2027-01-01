@@ -326,10 +326,13 @@ const Models3D = (() => {
     pad.add(new THREE.CylinderGeometry(2.4, 4.5, 30, 6), '#aab4ee', at(45, 15, -4));
 
     const dish = new Builder();
-    dish.add(new THREE.SphereGeometry(13, 9, 4, 0, TAU, 0, 1.05), '#eef1ff', o => {
-      o.rotation.x = -Math.PI / 2 - 0.35;
-      o.position.set(0, 10, 9);
-    });
+    for (const [size, color, side] of [[13, '#eef1ff', 1], [12.4, '#b4c0ee', -1]]) { // Back, then the hollow front
+      dish.add(new THREE.SphereGeometry(size, 9, 4, 0, TAU, 0, 1.05), color, o => {
+        o.rotation.x = -Math.PI / 2 - 0.35;
+        o.position.set(0, 10, 9);
+        o.scale.x = side; // Mirrored, which makes it face inwards
+      });
+    }
     dish.add(new THREE.ConeGeometry(1.4, 9, 4), '#ff9a55', o => { o.rotation.x = 1.2; o.position.set(0, 5, 0); });
 
     const lights = new Builder();
@@ -614,25 +617,93 @@ const Models3D = (() => {
   }
 
   // --- Mission items ---
-  // Half a wire dome, one unit in radius
-  function shield() {
-    const wires = new Builder(), corners = new THREE.IcosahedronGeometry(1, 1).attributes.position, seen = new Set();
+  // The edges of a faceted ball one unit in radius, leaving out any that go below `lowest`
+  function wireBall(detail, thick, lowest = -2) {
+    const wires = new Builder(), corners = new THREE.IcosahedronGeometry(1, detail).attributes.position, seen = new Set();
     const up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < corners.count; i += 3) {
       const face = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(corners, i + k));
       face.forEach((a, k) => {
         const b = face[(k + 1) % 3];
         const key = [a, b].map(v => v.toArray().map(n => (n + 0).toFixed(2).replace('-0.00', '0.00')).join()).sort().join('|');
-        if (seen.has(key) || a.y < -0.05 || b.y < -0.05) return;
+        if (seen.has(key) || a.y < lowest || b.y < lowest) return;
         seen.add(key);
-        wires.add(new THREE.CylinderGeometry(0.011, 0.011, a.distanceTo(b), 4), '#ffffff', o => {
+        wires.add(new THREE.CylinderGeometry(thick, thick, a.distanceTo(b), 4), '#ffffff', o => {
           o.position.copy(a).add(b).multiplyScalar(0.5);
           o.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
         });
       });
     }
+    return wires;
+  }
+
+  // Half a wire dome
+  function shield() {
+    const wires = wireBall(1, 0.011, -0.05);
     wires.add(new THREE.TorusGeometry(1, 0.018, 4, 40), '#ffffff', o => { o.rotation.x = Math.PI / 2; });
     return [{ geometry: wires.build(), glow: true, tinted: true }];
+  }
+
+  // Two crackling shells that turn against each other, around a ship that has been zapped
+  const cage = () => [
+    { geometry: wireBall(0, 0.024).build(), glow: true, color: () => '#5fb4ff', pose: (o, e, t) => o.rotation.set(t * 1.3, t * 1.9, 0) },
+    { geometry: wireBall(0, 0.014).build(), glow: true, color: () => '#d8f4ff', pose: (o, e, t) => { o.rotation.set(-t * 2.1, 0.6, -t * 1.7); o.scale.setScalar(0.86); } }
+  ];
+
+  // --- Parachute: a striped canopy on cords that meet at the ship ---
+  function parachute() {
+    const GORES = 10, WIDE = TAU / GORES, DEEP = 1.3;
+    const canopy = new Builder(), cords = new Builder(), up = new THREE.Vector3(0, 1, 0);
+    const gore = (i, size) => {
+      const shape = new THREE.SphereGeometry(size, 2, 4, i * WIDE, WIDE, 0, DEEP);
+      shape.translate(0, -Math.cos(DEEP) * size, 0); // Its rim is at y = 0
+      shape.scale(1 / Math.sin(DEEP), 0.9, 1 / Math.sin(DEEP));
+      return shape;
+    };
+    for (let i = 0; i < GORES; i++) {
+      canopy.add(gore(i, 1), i % 2 ? '#f0441f' : '#f4f7ff');
+      canopy.add(gore(i, 0.97), i % 2 ? '#8d93b8' : '#8c2a20', o => { o.scale.x = -1; }); // Mirrored, which makes it face inwards
+      const a = i * WIDE, rim = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), ship = new THREE.Vector3(0, -1, 0);
+      const cord = new THREE.CylinderGeometry(0.018, 0.018, rim.distanceTo(ship), 3);
+      cords.add(cord, '#dfe5f5', o => {
+        o.position.copy(rim).add(ship).multiplyScalar(0.5);
+        o.quaternion.setFromUnitVectors(up, rim.clone().sub(ship).normalize());
+      });
+    }
+    canopy.add(new THREE.CylinderGeometry(0.1, 0.14, 0.06, GORES), '#ffc14a', at(0, 0.66, 0));
+    const size = craft => craft.parachuteSize * 0.62, drop = craft => craft.size * 2.5;
+    return [
+      {
+        geometry: canopy.build(),
+        pose: (o, e) => {
+          const full = Effects3D.fullness();
+          o.position.y = drop(e);
+          o.scale.set(size(e) * full, size(e) * (1.35 - 0.35 * full), size(e) * full);
+        }
+      },
+      {
+        geometry: cords.build(),
+        pose: (o, e) => {
+          o.position.y = drop(e);
+          o.scale.set(size(e) * Effects3D.fullness(), drop(e), size(e) * Effects3D.fullness());
+        }
+      }
+    ];
+  }
+
+  // A unit length of rope, along x
+  function cord() {
+    const rope = new THREE.CylinderGeometry(0.5, 0.5, 1.02, 5);
+    rope.rotateZ(Math.PI / 2);
+    return [{ geometry: new Builder().add(rope, '#ffffff').build(), tinted: true }];
+  }
+
+  // Shows where the astronaut will throw: darts along +x, from -1 to 1
+  function pointer() {
+    const darts = new Builder();
+    for (const [x, size] of [[-0.75, 0.2], [-0.15, 0.27]]) darts.add(new THREE.OctahedronGeometry(size, 0), '#ffc14a', o => { o.position.x = x; o.scale.y = o.scale.z = 0.7; });
+    darts.add(new THREE.ConeGeometry(0.42, 0.9, 4), '#ff7a3a', o => { o.position.x = 0.6; o.rotation.z = -Math.PI / 2; });
+    return [{ geometry: darts.build(), glow: true }];
   }
 
   // The alien artefact: a lumpy green growth around a glowing heart
@@ -708,9 +779,38 @@ const Models3D = (() => {
     return [{ geometry: globe.build() }, { geometry: clouds.build() }];
   }
 
+  // Neptune's moon Triton, dented by craters
+  function moon() {
+    const craters = Array.from({ length: 13 }, (_, i) => ({
+      middle: new THREE.Vector3().setFromSphericalCoords(1, 0.4 + (i + 0.5) / 13 * 2.3, ((i * 0.618 + 0.1) % 1 - 0.5) * 2.9), reach: 0.13 + hash(i + 50) ** 2 * 0.3
+    }));
+    const ball = new THREE.IcosahedronGeometry(1, 5), flat = ball.index ? ball.toNonIndexed() : ball, p = flat.attributes.position;
+    const spot = new THREE.Vector3(), surface = new Builder();
+    const depth = () => craters.reduce((most, { middle, reach }) => Math.max(most, 1 - spot.angleTo(middle) / reach), 0);
+    const inside = [];
+    for (let i = 0; i < p.count; i += 3) {
+      spot.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) spot.add(new THREE.Vector3().fromBufferAttribute(p, i + k));
+      spot.normalize();
+      inside.push(depth());
+    }
+    for (let i = 0; i < p.count; i++) {
+      spot.fromBufferAttribute(p, i);
+      spot.multiplyScalar(1 - 0.09 * Math.min(1, depth() * 2));
+      p.setXYZ(i, spot.x, spot.y, spot.z);
+    }
+    inside.forEach((deep, n) => {
+      const facet = new THREE.BufferGeometry();
+      facet.setAttribute('position', new THREE.Float32BufferAttribute(Array.from(p.array.slice(n * 9, n * 9 + 9)), 3));
+      surface.add(facet, deep > 0.3 ? '#8d8398' : deep > 0 ? '#b3a6b0' : hash(n) > 0.5 ? '#f5ece2' : '#ebe0da');
+    });
+    return [{ geometry: surface.build() }];
+  }
+
   return {
     Builder, at,
-    bar, flake, sliver, chip, meteor, diamond, rift, vortex, shield, idol, crate, relic, arrow, pad, earth,
+    bar, flake, sliver, chip, meteor, diamond, rift, vortex, shield, idol, crate, relic, arrow, pad, earth, moon,
+    parachute, cage, cord, pointer,
     alien, hunter, zapper, destroyer, nest, fortress, bulbPlant, leafPlant, capPlant, reed, wormHead, wormBody,
     base, pod, turret, rig, wingman, astronaut, walker, bullet, bomb, balloon, missile, drone, fireball, shard, puff
   };

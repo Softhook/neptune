@@ -1216,15 +1216,13 @@ class Astronaut extends Entity {
   }
 
   draw() {
-    if (this.isInShip) return; // Skip drawing if in ship
+    if (this.isInShip || Scene3D.active) return; // Skip drawing if in ship
 
-      if (!Scene3D.active) {
-        push();
-        translate(this.pos.x, this.pos.y);
-        scale(this.facing, 1); // Flip the sprite based on facing
-        image(this.sprite, -this.size / 2, -this.size / 2);
-        pop();
-      }
+      push();
+      translate(this.pos.x, this.pos.y);
+      scale(this.facing, 1); // Flip the sprite based on facing
+      image(this.sprite, -this.size / 2, -this.size / 2);
+      pop();
 
       // Draw targeting line
       stroke(255); // White color
@@ -1241,7 +1239,7 @@ class Astronaut extends Entity {
       noStroke();
 
       // Draw pod if astronaut is carrying it
-      if (this.hasGrabbedPod && pod && !Scene3D.active) {
+      if (this.hasGrabbedPod && pod) {
         fill(255, 0, 0);
         ellipse(this.pos.x, this.pos.y - this.size / 2 - 5, pod.size / 2, pod.size / 2);
       }
@@ -1489,15 +1487,15 @@ class Ship extends Entity {
   draw() {
     push();
     translate(this.pos.x, this.pos.y);
-    this.parachuteDeployed && this.drawParachute();
     if (!Scene3D.active) {
+      this.parachuteDeployed && this.drawParachute();
       rotate(this.angle);
       fill(255);
       triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
     }
     pop();
-    Scene3D.active && Scene3D.drawShip();
-    this.isZapped && this.drawForcefield();
+    if (Scene3D.active) Scene3D.drawShip();
+    else if (this.isZapped) this.drawForcefield();
   }
 
   thrust() {
@@ -2844,12 +2842,11 @@ class Turret extends Entity {
   }
 
   draw() {
+    if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
-    if (!Scene3D.active) {
-      fill(200);
-      triangle(0, -10, -10, 10, 10, 10);
-    }
+    fill(200);
+    triangle(0, -10, -10, 10, 10, 10);
     pop();
 
         // Draw freeze burst animation
@@ -2996,6 +2993,7 @@ class Explosion {
   }
 
   draw() {
+    if (Scene3D.active) return;
     push();
     noFill();
     let alpha = map(this.lifetime, 30, 0, 255, 0);
@@ -3006,11 +3004,9 @@ class Explosion {
     ellipse(this.pos.x, this.pos.y, this.currentSize);
 
     // Inner circle
-    if (!Scene3D.active) {
-      stroke(this.innerColor.levels[0], this.innerColor.levels[1], this.innerColor.levels[2], alpha);
-      strokeWeight(2);
-      ellipse(this.pos.x, this.pos.y, this.currentSize * 0.7);
-    }
+    stroke(this.innerColor.levels[0], this.innerColor.levels[1], this.innerColor.levels[2], alpha);
+    strokeWeight(2);
+    ellipse(this.pos.x, this.pos.y, this.currentSize * 0.7);
 
     pop();
   }
@@ -3696,20 +3692,19 @@ applyWind() {
   }
 
   draw() {
-    if (!Scene3D.active) {
-      push();
-      translate(this.pos.x, this.pos.y);
+    if (Scene3D.active) return;
+    push();
+    translate(this.pos.x, this.pos.y);
 
-      fill(255);
-      // Draw the main body (a saucer-like shape)
-      ellipse(0, 0, this.size * 2, this.size); // Main body
+    fill(255);
+    // Draw the main body (a saucer-like shape)
+    ellipse(0, 0, this.size * 2, this.size); // Main body
 
-      // Draw some propellers or details on the drone (e.g., smaller circles)
-      fill(150);
-      ellipse(0, -this.size / 2, 10, 5); // Top propeller
-      ellipse(0, this.size / 2, 10, 5); // Bottom propeller
-      pop();
-    }
+    // Draw some propellers or details on the drone (e.g., smaller circles)
+    fill(150);
+    ellipse(0, -this.size / 2, 10, 5); // Top propeller
+    ellipse(0, this.size / 2, 10, 5); // Bottom propeller
+    pop();
 
         // Draw freeze burst animation
     if (this.currentBurstFrame > 0) {
@@ -4065,6 +4060,7 @@ class BarrageBalloon extends Bomb {
   }
 
   draw() {
+    if (Scene3D.active) return;
     push();
     // Draw tether
     strokeWeight(0.3);
@@ -4073,10 +4069,8 @@ class BarrageBalloon extends Bomb {
     line(this.anchorX, surfaceY, this.pos.x, this.pos.y);
 
     // Draw balloon
-    if (!Scene3D.active) {
-      fill(200, 200, 0);
-      ellipse(this.pos.x, this.pos.y, this.size);
-    }
+    fill(200, 200, 0);
+    ellipse(this.pos.x, this.pos.y, this.size);
 
     pop();
   }
@@ -5652,7 +5646,7 @@ move() {
     this.drawHealthBar();
 
   // Draw freeze burst animation
-  if (this.currentBurstFrame > 0) {
+  if (this.currentBurstFrame > 0 && !Scene3D.active) {
     let progress = this.currentBurstFrame / this.burstDefenseAnimationFrames;
     let radius = this.burstDefenseRadius * (1 - progress);
     noFill();

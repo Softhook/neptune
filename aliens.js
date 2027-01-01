@@ -427,7 +427,7 @@ class Nest extends Entity {
     pop();
 
     // Draw burst defense animation
-    if (this.currentBurstFrame > 0) {
+    if (this.currentBurstFrame > 0 && !Scene3D.active) {
       let progress = this.currentBurstFrame / this.burstDefenseAnimationFrames;
       let radius = this.burstDefenseRadius * (1 - progress);
       noFill();
@@ -661,7 +661,7 @@ class AlienFortress extends Nest {
     pop();
 
     // Draw burst defense animation
-    if (this.currentBurstFrame > 0) {
+    if (this.currentBurstFrame > 0 && !Scene3D.active) {
       let progress = this.currentBurstFrame / this.burstDefenseAnimationFrames;
       let radius = this.burstDefenseRadius * (1 - progress);
       noFill();
@@ -1514,13 +1514,12 @@ class Zapper extends Hunter {
   }
 
   draw() {
+    if (Scene3D.active) return;
     push();
     translate(this.pos.x, this.pos.y);
 
-    if (!Scene3D.active) {
-      fill(this.color);
-      ellipse(0, 0, this.size, this.size);
-    }
+    fill(this.color);
+    ellipse(0, 0, this.size, this.size);
 
     // Draw zap explosion effect
     if (this.zapExplosionTimer > 0) {

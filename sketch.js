@@ -1329,9 +1329,10 @@ function drawBackground() {
     drawRotatingEarth();
   }
 
-  drawShootingStars();
-
-  drawWindLinesOptimized();
+  if (!Scene3D.active) {
+    drawShootingStars();
+    drawWindLinesOptimized();
+  }
 }
 
 // The original single-colour sky, used when 3D graphics are off
