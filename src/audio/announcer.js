@@ -7,7 +7,7 @@ class Announcement {
     this.maxQueueSize = 30;
     this.delayed = new Set(); // Timers of announcements that are still to come
     this.state = 'idle';
-    this.currentUtterance = null;
+    this.currentUtterance = null; // Never read. Chrome may drop speech that nothing refers to, and then it never ends
     this.volume = 1.0;
     this.rate = 1.0;
     this.pitch = 1.0;

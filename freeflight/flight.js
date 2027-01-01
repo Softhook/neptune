@@ -4,7 +4,8 @@
 // pushes along the nose and gravity pulls down, as in the main game. The simulation runs at a fixed
 // 60 steps a second, and drawing blends between the last two steps.
 (() => {
-  const { near, apart, clamp, mix, smooth, hash } = Land;
+  const { clamp, mix, smooth } = Maths3D;
+  const { near, apart, hash } = Land;
 
   // --- Things to tune ---
   const FLIGHT = {

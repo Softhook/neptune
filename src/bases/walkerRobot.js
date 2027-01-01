@@ -13,7 +13,6 @@ class WalkerRobot extends Entity {
     this.maxHealth = 300;
     this.speed = 0.5;
     this.direction = random() < 0.5 ? -1 : 1; // -1 for left, 1 for right
-    this.legAngle = 0;
     this.legSpeed = 0.03;
     this.shootCooldown = 0;
     this.shootRange = 250;

@@ -49,12 +49,8 @@ const Scene3D = (() => {
   let swarms = [];
   const swayTime = { value: 0 }, selfLight = { value: 0.4 };
 
-  // --- Small maths helpers (independent of p5's random state) ---
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const mix = (a, b, t) => a + (b - a) * t;
-  const mixColor = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
-  const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const { clamp, mix, mixColor, smooth, hash } = Maths3D;
+
   // Smooth noise that repeats after `period` whole steps of x, so it can go round the world
   const valueNoise = (x, y, period) => {
     const i = Math.floor(x), j = Math.floor(y);

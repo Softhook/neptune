@@ -4,10 +4,9 @@
 // Effects3D.types has the same form as the table in objects3d.js.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
 const Effects3D = (() => {
-  const { hash } = Objects3D;
+  const { clamp, hash } = Maths3D;
   const TAU = Math.PI * 2;
   let along; // The x axis. Made on first use, so that this file loads without Three.js
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // A straight piece between two points. x and y are as in the game, and z points towards the player
   const rod = (a, b, thick, rgb) => ({ pos: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, a, b, thick, rgb, seed: 1 });

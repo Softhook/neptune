@@ -8,10 +8,8 @@
 // instead, so things that glow stay visible.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
 const Weather3D = (() => {
-  const { hash, seedOf } = Objects3D;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const mix = (a, b, t) => a + (b - a) * t;
-  const mixColor = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+  const { clamp, mixColor, hash } = Maths3D;
+  const { seedOf } = Objects3D;
   const wrap = (v, span) => ((v % span) + span) % span;
   const groundAt = x => getCachedSurfaceYAtX(x);
 

@@ -10,9 +10,7 @@ const Land = (() => {
   const LOWEST = -160;
   const BEND = 3e-5;          // How sharply the ground curves away, which makes it feel like a small planet
 
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const mix = (a, b, t) => a + (b - a) * t;
-  const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const { clamp, mix, smooth } = Maths3D;
   const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 269.5 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const ring = (v, size) => ((v % size) + size) % size;
   const near = (v, middle) => v - SIZE * Math.round((v - middle) / SIZE);
@@ -235,5 +233,5 @@ const Land = (() => {
     scenery = sceneryMeshes.flatMap(list => list.items);
   }
 
-  return { SIZE, BEND, build, follow, height, normal, near, apart, findSpot, crater, flatten, clearScenery, bend, clamp, mix, smooth, hash };
+  return { SIZE, BEND, build, follow, height, normal, near, apart, findSpot, crater, flatten, clearScenery, bend, hash };
 })();

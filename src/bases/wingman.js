@@ -23,10 +23,6 @@ class Wingman extends Ship {
     this.maxForce = 0.09;
     this.thrustPower = 0.09;
     this.isThrusting = false;
-    this.stuckTimer = 0;
-    this.stuckThreshold = 60;
-    this.correctionDuration = 30;
-    this.isCorrectingStuckState = false;
 
     this.hoverOffset = createVector(0, 0);
     this.hoverAngle = 0;
@@ -61,7 +57,6 @@ class Wingman extends Ship {
     if (this.isActive) {
       this.updateAI();
       this.applyBehaviors();
-      this.checkIfStuck();
       this.ensureAboveSurface();
       super.update();
 
@@ -400,26 +395,6 @@ class Wingman extends Ship {
     rect(0, 0, healthWidth, this.healthBarHeight);
 
     pop();
-  }
-
-  checkIfStuck() {
-    const nearSurface = this.pos.y + this.size / 2 > getCachedSurfaceYAtX(this.pos.x) - 10;
-    const movingSlowly = this.vel.mag() < 0.2;
-    const velocityStagnant = this.vel.mag() < 0.2 && this.stuckTimer > 20;
-
-    if ((nearSurface && movingSlowly) || velocityStagnant) {
-      this.stuckTimer++;
-      if (this.stuckTimer >= this.stuckThreshold) {
-        this.initiateStuckCorrection();
-      }
-    } else {
-      this.stuckTimer = 0;
-    }
-  }
-
-  initiateStuckCorrection() {
-    this.isCorrectingStuckState = true;
-    this.correctionDuration = 30;
   }
 
   findNearestEnemy() {

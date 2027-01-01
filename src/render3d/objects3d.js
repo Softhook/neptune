@@ -13,13 +13,11 @@
 //   fog     false for things in the sky that haze must not hide
 // Reads game state only. Nothing here may change it.
 const Objects3D = (() => {
+  const { clamp, hash } = Maths3D;
   const LEAN = 0.5; // Tilts flying things towards the camera so their wings are visible
   const seeds = new WeakMap();
   const leaning = new WeakMap(); // Smoothed tilt of hovering things, for looks only
   let nextSeed = 1;
-
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
   // A steady number for each object, so that identical models don't move in step
   function seedOf(item) {
@@ -242,5 +240,5 @@ const Objects3D = (() => {
     }
   ];
 
-  return { types, seedOf, rollFor, hash };
+  return { types, seedOf, rollFor };
 })();

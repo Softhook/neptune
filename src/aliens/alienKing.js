@@ -20,7 +20,6 @@ class AlienKing extends AlienQueen {
     this.leaveDelay = 120000; // 2 minutes
 
     this.laserCooldown = 0;
-    this.laserMaxCooldown = 300;
     this.laserDuration = 120;
     this.laserCurrentDuration = 0;
     this.laserTarget = null;

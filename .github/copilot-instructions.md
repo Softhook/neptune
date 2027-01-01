@@ -16,10 +16,10 @@ The game is plain scripts that share one global scope, listed in `index.htm` in 
 - `src/effects/` - explosions, particles, freezing bursts, and `createSprite()` for pictures that are painted once
 - `src/audio/` - sound effects, music, wind, spoken announcements and the story they tell
 - `src/ui/` - `view.js` (camera and draw order), `hud.js`, `menus.js` (every screen outside play, drawing only)
-- `src/render3d/` - the 3D look: `scene3d.js` (renderer, terrain, lights), `models3d.js` (models built in code), `objects3d.js` (which thing uses which model), `weather3d.js`, `effects3d.js`, `bosses3d.js`, `stage3d.js` (title and victory screens)
+- `src/render3d/` - the 3D look: `scene3d.js` (renderer, terrain, lights), `maths3d.js` (small sums they share), `models3d.js` (models built in code), `objects3d.js` (which thing uses which model), `weather3d.js`, `effects3d.js`, `bosses3d.js`, `stage3d.js` (title and victory screens)
 - `lib/` - p5.js and Three.js
 - `tests/` - see Testing below
-- `freeflight/` - Separate prototype of flying freely in full 3D. Shares only `lib/three.min.js`, `src/render3d/models3d.js` and `assets/` with the game
+- `freeflight/` - Separate prototype of flying freely in full 3D. Shares only `lib/three.min.js`, `maths3d.js` and `models3d.js` from `src/render3d/`, and `assets/` with the game
 
 A variable used by several files belongs in `core/state.js`. Put a new file in `index.htm` as well: `npm test` checks that nothing is missing.
 
@@ -215,9 +215,4 @@ debug.error("error");         // Error tracking with history
 - **Use view culling** with `isInView()` for off-screen entities
 
 ## Documentation
-Older notes and reports are in `docs/`. They describe the 2D renderer:
-- **OPTIMIZATIONS.md** - Detailed technical documentation of 23 optimizations
-- **PERFORMANCE_TESTS.md** - Testing methodology and validation procedures
-- **PERFORMANCE_README.md** - Quick start guide for FPS monitoring and benchmarks
-- **SUMMARY.md** - High-level overview and performance metrics
-- **performance-benchmarks.js** - Older snippets for the browser console. `npm run bench` replaces them
+- **docs/CONTROL_PLAN.md** - Ideas for simpler controls, not built yet

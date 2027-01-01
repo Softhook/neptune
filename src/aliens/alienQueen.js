@@ -13,7 +13,6 @@ class AlienQueen extends Entity {
     this.maxHealth = 350; //350
     this.health = this.maxHealth;
     this.spawnCooldownTime = 250;
-    this.movementSpeed = 1.5;
     this.baseColor = color(200, 0, 200);
     this.colorOffset = 0;
     this.direction = random() < 0.5 ? -1 : 1; // Random initial direction

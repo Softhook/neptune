@@ -3,7 +3,7 @@
 // One unit is one pixel at z = 0, with (0, 0) in the middle of the screen and y pointing up.
 // Scene3D owns the renderer; this file only builds the scene and poses it each frame.
 const Stage3D = (() => {
-  const { hash } = Objects3D;
+  const { hash } = Maths3D;
   const TAU = Math.PI * 2;
   const LENS = 1570;
   const LETTER_SIZE = 180;

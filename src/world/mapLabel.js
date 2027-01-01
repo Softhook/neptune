@@ -7,7 +7,6 @@ class MapLabel {
   static MAX_FAUNA_LABELS = 6;
   static MAX_ABOVE_LABELS = 6;
   static DETECTION_RADIUS_X = 300; // for de-duplication and proximity
-  static ACTIVE_RADIUS_X = 500; // when camera center is within this, show label
   static SCAN_INTERVAL_MS = 15000; // periodic scan
   static scanTimerKey = 'mapLabelsScan';
   static cameraShakeY = 0; // Set when the game is drawn, as labels shake with the ground

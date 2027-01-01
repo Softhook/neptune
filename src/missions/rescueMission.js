@@ -1,15 +1,12 @@
 class RescueMission extends Mission {
   static crashedShip = null;
   static strandedAstronaut = null;
-  static missionLevel = 0;
   static missionTimerKey = 'rescueMission';
   static missionDuration = 9000; // Until a hunter comes. There is no limit
-  static savedValues = ['missionLevel'];
   static savedThings = { strandedAstronaut: 'strandedAstronaut', crashedShip: 'ruinedShip' };
 
   static startMission() {
     if (this.isActive) return;
-    this.missionLevel = level;
     this.isActive = true; // Set active state
 
     soundManager.play('gameOver');
@@ -101,7 +98,6 @@ class RescueMission extends Mission {
   static resetMission() {
     this.strandedAstronaut = null;
     this.crashedShip = null;
-    this.missionLevel = 0;
     this.isActive = false; // Reset active state
     GameTimer.clearTimer(this.missionTimerKey);
   }

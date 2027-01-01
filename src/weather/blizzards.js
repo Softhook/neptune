@@ -8,7 +8,6 @@ class Blizzard {
     this.isActive = false;
     this.duration = Blizzard.TOTAL_DURATION;
     this.alpha = 0;
-    this.windStrength = 0;
     this.visibility = 1;
     this.particles = [];
     this.maxParticles = maxParticles;
@@ -22,7 +21,6 @@ class Blizzard {
     this.isActive = true;
     this.duration = Blizzard.TOTAL_DURATION;
     this.alpha = 0;
-    this.windStrength = random(2, 5);
     for (let i = 0; i < this.maxParticles; i++) {
       this.particles.push({
         pos: createVector(random(worldWidth), random(height)),

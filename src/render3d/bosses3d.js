@@ -8,13 +8,10 @@
 // right, v runs up, and a distance of 1 is the outer edge.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
 const Bosses3D = (() => {
-  const { hash } = Objects3D;
+  const { clamp, mix, mixColor, hash } = Maths3D;
   const { Builder, at } = Models3D;
   const TAU = Math.PI * 2;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const mix = (a, b, t) => a + (b - a) * t;
   const rgb = c => c.levels.slice(0, 3);
-  const lerpRgb = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 
   const FACETS = 5;               // How finely the body is divided into triangles
   const DEPTH = 0.62;             // Thickness compared with the radius
@@ -314,7 +311,7 @@ const Bosses3D = (() => {
         mesh.position.set(Math.cos(angle) * far, Math.sin(angle) * far * 0.22 - R * 0.05 + Math.cos(angle) * R * 0.12, -Math.sin(angle) * far * 0.8);
         mesh.rotation.set(time * 2 + i, time + i, 0);
         mesh.scale.setScalar(R * 0.045);
-        paint(mesh, lerpRgb(glare, [255, 255, 255], 0.25));
+        paint(mesh, mixColor(glare, [255, 255, 255], 0.25));
       }
     }
     return { group, update };
@@ -341,7 +338,7 @@ const Bosses3D = (() => {
     look.health = boss.health;
     const hurt = clamp(1 - (gameFrame - look.hurtAt) / 10, 0, 1);
     model.group.position.set(boss.pos.x, VIEW_HEIGHT - boss.pos.y, 0);
-    model.update(boss, time, look, lerpRgb(color, [255, 255, 255], hurt * 0.7));
+    model.update(boss, time, look, mixColor(color, [255, 255, 255], hurt * 0.7));
   }
 
   const alive = () => [alienQueen, alienKing].filter(boss => boss && boss.isAlive);

@@ -11,7 +11,7 @@
 // Tentacles sway in the vertex shader, driven by the `sway` attribute.
 const Models3D = (() => {
   const TAU = Math.PI * 2;
-  const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const { hash } = Maths3D;
 
   // Collects shapes into one geometry
   class Builder {
