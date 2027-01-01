@@ -14,7 +14,26 @@ function fillDamage() {
 }
 
 function drawInView(things, sizeOf = thing => thing.size) {
-  for (const thing of things) if (isInView(thing.pos, sizeOf(thing))) thing.draw();
+  for (const thing of things) if (isInView(thing.pos, sizeOf(thing))) drawAt(thing.pos, () => thing.draw());
+}
+
+// Where something in the world is on screen. In 3D the camera may have moved in, or round to one side
+function screenSpot(pos) {
+  return (Scene3D.active && Scene3D.spotOf(pos)) || { x: pos.x - cameraOffset, y: pos.y, scale: 1 };
+}
+
+// Runs draw, moving and resizing what it draws around pos to match the 3D picture
+function drawAt(pos, draw) {
+  const spot = Scene3D.active && Scene3D.spotOf(pos);
+  if (!spot) {
+    draw();
+    return;
+  }
+  push();
+  translate(spot.x + cameraOffset - pos.x * spot.scale, spot.y - pos.y * spot.scale);
+  scale(spot.scale);
+  draw();
+  pop();
 }
 
 function updateCamera() {
@@ -142,13 +161,15 @@ function drawGame() {
   upgradeMenu.draw();
 }
 
-// The world stays behind the message, where the ship went down
+// The world stays behind the message, where the ship went down. The explosion comes first
 function drawGameOver() {
   push();
   translate(-cameraOffset, 0);
   drawBackground();
   drawSurface();
+  Particle.drawParticles();
+  drawInView(explosions, explosion => explosion.currentSize);
   pop();
   if (Scene3D.active) Scene3D.drawLens();
-  Menus.gameOver();
+  if (gameFrame - gameOverAt > GAME_OVER_DELAY) Menus.gameOver();
 }

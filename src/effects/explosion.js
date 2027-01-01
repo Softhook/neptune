@@ -35,4 +35,13 @@ class Explosion {
   isFinished() {
     return this.lifetime <= 0;
   }
+
+  static updateExplosions() {
+    for (let i = explosions.length - 1; i >= 0; i--) {
+      explosions[i].update();
+      if (explosions[i].isFinished()) {
+        explosions.splice(i, 1);
+      }
+    }
+  }
 }

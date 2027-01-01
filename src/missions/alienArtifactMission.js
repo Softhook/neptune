@@ -189,7 +189,7 @@ class AlienArtifact extends Entity {
     }
 
     // Display health bar above the artifact
-    this.drawHealthBar();
+    drawAt(this.pos, () => this.drawHealthBar());
   }
 
   drawHealthBar() {

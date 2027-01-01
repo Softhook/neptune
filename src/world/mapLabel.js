@@ -16,6 +16,7 @@ class MapLabel {
   static _labelsVersion = 0;
   static _layoutCache = {
     camOffset: null,
+    moved: false,
     width: null,
     height: null,
     labelsVersion: -1,
@@ -351,13 +352,17 @@ class MapLabel {
     const cam = cameraOffset | 0; // integer snap for stability
     const w = width | 0,
       h = height | 0;
+    const moved = Scene3D.active && Camera3D.active; // The 3D camera has moved in, and may still be moving
     const needRecalc =
+      moved ||
+      MapLabel._layoutCache.moved ||
       MapLabel._layoutCache.camOffset !== cam ||
       MapLabel._layoutCache.width !== w ||
       MapLabel._layoutCache.height !== h ||
       MapLabel._layoutCache.labelsVersion !== MapLabel._labelsVersion ||
       MapLabel._layoutCache.textSize !== MapLabel._lastTextSize;
     if (!needRecalc) return;
+    MapLabel._layoutCache.moved = moved;
     MapLabel._layoutCache.camOffset = cam;
     MapLabel._layoutCache.width = w;
     MapLabel._layoutCache.height = h;
@@ -391,9 +396,8 @@ class MapLabel {
     // Collect candidates (classify using surface Y without shake to avoid jitter)
     for (let i = 0; i < MapLabel.labels.length; i++) {
       const l = MapLabel.labels[i];
-      const screenX = l.pos.x - cameraOffset;
+      const { x: screenX, y: surfY } = screenSpot({ x: l.pos.x, y: getCachedSurfaceYAtX(l.pos.x) });
       if (screenX < 0 || screenX > width) continue;
-      const surfY = getCachedSurfaceYAtX(l.pos.x);
 
       if (l._textWidth == null) {
         l._textWidth = Math.max(1, textWidth(l.name));

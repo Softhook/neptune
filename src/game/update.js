@@ -35,6 +35,7 @@ function updateGame() {
   Turret.updateTurrets();
   Bullet.updateBullets();
   Bomb.updateBombs();
+  Explosion.updateExplosions();
   Particle.updateParticles();
   RuinedShip.updatePositions();
   WalkerRobot.updateWalkers();
@@ -155,12 +156,34 @@ function startNewLevel() {
   );
 }
 
+// For looks only: everything else has stopped by now, so nothing can be hurt
+function blowUpPlayer() {
+  gameOverAt = gameFrame;
+  cameraFollowsMissile = cameraFollowsDrone = false; // Look at the player, wherever the camera was
+  updateCamera();
+  updateViewBoundaries();
+
+  const { pos } = thePlayer();
+  explosions.push(new Explosion(pos, 190, color(225, 96, 34), color(240, 180, 96)));
+  for (let i = 1; i <= 4; i++) {
+    const near = createVector(pos.x + random(-45, 45), pos.y + random(-45, 20));
+    GameTimer.after(i * 170, () => explosions.push(new Explosion(near, random(60, 110), color(220, 80, 30), color(90, 80, 75))));
+  }
+  for (let i = 0; i < 70; i++) {
+    const smoke = i % 3 > 0, vel = p5.Vector.fromAngle(random(TWO_PI), smoke ? random(0.2, 1.3) : random(1.5, 4.5));
+    if (smoke) vel.y -= 0.35; // It rises
+    Particle.create(pos, vel, smoke ? random(16, 38) : random(4, 9), random(60, 150), smoke ? color(random(28, 62)) : color(214, 104, 38));
+  }
+  soundManager.play('missileImpact');
+}
+
 // What is left to do once the player has won or lost
 function endGame() {
   if (ship.hasGrabbedPod) {
     pod.carrierKilled(ship.pos.copy());
     ship.hasGrabbedPod = false;
   }
+  if (gameState === 'gameOver') blowUpPlayer();
   RuinedShip.createFromShip(ship);
   soundManager.stop('shipThrust');
   soundManager.stop('warning');

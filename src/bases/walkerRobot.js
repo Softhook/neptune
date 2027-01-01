@@ -171,7 +171,7 @@ class WalkerRobot extends Entity {
 
   draw() {
     if (!Scene3D.active) this.drawBody();
-    this.drawHealthBar();
+    drawAt(this.pos, () => this.drawHealthBar());
 
     drawBurst(this);
   }

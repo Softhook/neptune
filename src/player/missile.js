@@ -188,7 +188,7 @@ class Missile extends Entity {
 
   static drawMissile() {
     if (activeMissile && activeMissile.active) {
-      activeMissile.draw();
+      drawAt(activeMissile.pos, () => activeMissile.draw());
     }
   }
 }

@@ -408,7 +408,7 @@ const Bosses3D = (() => {
     // A soft glow in the sky around each boss, drawn before the hills
     drawGlow(ctx) {
       for (const boss of alive()) {
-        const [x, y, r] = [boss.pos.x, boss.pos.y, boss.size / 2], color = boss === alienKing ? dull(rgb(alienKing.currentColor), 0.5, 0.8) : [88, 104, 52];
+        const spot = screenSpot(boss.pos), [x, y, r] = [spot.x + cameraOffset, spot.y, boss.size / 2 * spot.scale], color = boss === alienKing ? dull(rgb(alienKing.currentColor), 0.5, 0.8) : [88, 104, 52];
         const glow = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 1.7);
         glow.addColorStop(0, `rgba(${color.join()},0.5)`);
         glow.addColorStop(1, `rgba(${color.join()},0)`);

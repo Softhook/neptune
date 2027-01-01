@@ -91,6 +91,8 @@ function stepSimulation() {
     updateGame();
   } else if (gameState === 'gameOver') {
     updateBackground();
+    Explosion.updateExplosions();
+    Particle.updateParticles();
   }
   if (wasPlaying && gameState !== 'playing') endGame();
 }

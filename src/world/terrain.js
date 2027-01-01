@@ -107,7 +107,7 @@ function settleOnSurface() {
   settle(DrillRig.rigs);
   for (const plant of AlienPlant.plants) plant.targetPos.y = surfaceAt(plant.pos.x) - plant.size / 2;
   if (ship.isLanded) {
-    settle([ship]);
+    ship.pos.y = min(ship.getSurfaceY(), height) - ship.size / 2; // Which may be the top of a base
     if (ship.hasGrabbedPod) ship.updatePodPosition();
   }
   RuinedShip.updatePositions();

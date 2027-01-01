@@ -80,7 +80,7 @@ class MoonBase {
         if (base.drone && base.drone.active) {
           base.drone.draw();
         }
-        base.draw();
+        drawAt(base.pos, () => base.draw());
       }
     }
   }

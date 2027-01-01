@@ -5,6 +5,9 @@
 // lands on exactly the same pixel as its 2D position. Objects that have not been converted yet
 // can therefore be drawn by p5 on top and still line up.
 //
+// At key moments camera3d.js moves the camera in and round to one side. Then the two no longer line up,
+// and whatever p5 draws on top has to ask spotOf() where things are.
+//
 // World coordinates: x is the same as in the game, y is flipped (VIEW_HEIGHT - pos.y), and
 // z points towards the player.
 //
@@ -16,6 +19,8 @@ const Scene3D = (() => {
   const HORIZON_Y = VIEW_HEIGHT - EYE_HEIGHT;
   const NEAR = 400;
   const FAR = 5200;
+  const CLOSE_NEAR = 100;     // The same when the camera has moved in
+  const CLOSE_FAR = 9000;
 
   const COL_STEP = 10;        // Matches TERRAIN_CACHE_RESOLUTION, so the mesh is the collision surface
   const SMOOTH_COLS = 9;      // Columns either side used to tell hills from spikes
@@ -159,7 +164,7 @@ const Scene3D = (() => {
     for (const { copies, reach } of land) {
       copies.forEach((copy, i) => {
         copy.position.x = (lap + i - 1) * worldWidth;
-        copy.visible = Math.abs(copy.position.x + worldWidth / 2 - middle) < worldWidth / 2 + reach;
+        copy.visible = Math.abs(copy.position.x + worldWidth / 2 - middle) < worldWidth / 2 + reach + (Camera3D.active ? 3000 : 0); // From one side you see further
       });
     }
   }
@@ -469,9 +474,14 @@ const Scene3D = (() => {
 
   // Moves something far into the distance, without changing where it is on screen or how big it looks
   function sendBack(object, z) {
-    const away = (LENS - z) / LENS, middle = cameraOffset + width / 2;
-    object.position.set(middle + (object.position.x - middle) * away, EYE_HEIGHT + (object.position.y - EYE_HEIGHT) * away, z);
+    const { x, y, away } = farAway(object.position.x, object.position.y, z);
+    object.position.set(x, y, z);
     object.scale.multiplyScalar(away);
+  }
+
+  function farAway(x, y, z) {
+    const away = (LENS - z) / LENS, middle = cameraOffset + width / 2;
+    return { x: middle + (x - middle) * away, y: EYE_HEIGHT + (y - EYE_HEIGHT) * away, away };
   }
 
   // --- Everything else ---
@@ -638,14 +648,39 @@ const Scene3D = (() => {
   }
 
   // --- Per-frame updates ---
+  const pan = { x: 0, y: 0 }, shake = { x: 0, y: 0 };
+
   function poseCamera(shakeX, shakeY) {
-    const viewWidth = width;
-    const k = NEAR / LENS;
+    const viewWidth = width, close = Camera3D.active, near = close ? CLOSE_NEAR : NEAR, far = close ? CLOSE_FAR : FAR;
+    const k = near / LENS;
     camera.position.set(cameraOffset - shakeX + viewWidth / 2, EYE_HEIGHT + shakeY, LENS);
+    camera.rotation.set(0, 0, 0);
+    Object.assign(shake, { x: shakeX, y: shakeY });
+    Object.assign(pan, { x: 0, y: 0 });
+    fog.near = LENS + 20;
+    if (close) {
+      // Turns around the player and moves towards them, which leaves them at the same place on screen. Then the
+      // picture slides to put them where the shot wants them
+      const { zoom, yaw, pitch, roll, focus, panX, panY } = Camera3D.shot;
+      const middle = new THREE.Vector3(camera.position.x, VIEW_HEIGHT - focus + shakeY, 0);
+      camera.rotation.set(pitch, yaw, roll, 'YXZ');
+      camera.position.sub(middle).applyQuaternion(camera.quaternion).divideScalar(zoom).add(middle);
+      Object.assign(pan, { x: panX, y: panY });
+      fog.near = LENS / zoom + 20;
+    }
+    fog.far = fog.near + 2580;
     camera.projectionMatrix.makePerspective(
-      -viewWidth / 2 * k, viewWidth / 2 * k, (VIEW_HEIGHT - EYE_HEIGHT) * k, -EYE_HEIGHT * k, NEAR, FAR
+      (-viewWidth / 2 - pan.x) * k, (viewWidth / 2 - pan.x) * k, (VIEW_HEIGHT - EYE_HEIGHT + pan.y) * k, (pan.y - EYE_HEIGHT) * k, near, far
     );
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.updateMatrixWorld();
+  }
+
+  // Where a point in the 3D world is on screen, and how much bigger things there look than in the wide shot.
+  // What is behind the camera counts as far off to its side
+  function project(x, y, z) {
+    const point = new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse), scale = LENS / Math.max(50, -point.z);
+    return { x: width / 2 + point.x * scale + pan.x, y: HORIZON_Y - point.y * scale + pan.y, scale };
   }
 
   function updateLights() {
@@ -720,7 +755,7 @@ const Scene3D = (() => {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene();
-    fog = scene.fog = new THREE.Fog('#ffffff', LENS + 20, LENS + 2600);
+    fog = scene.fog = new THREE.Fog('#ffffff', LENS + 20, LENS + 2600); // Moves with the camera, see poseCamera
     rimLight.value = new THREE.Color();
     camera = new THREE.PerspectiveCamera(34, 1, NEAR, FAR);
 
@@ -774,10 +809,15 @@ const Scene3D = (() => {
   function drawSky() {
     const ctx = drawingContext, [top, middle, horizon] = skyColors();
     const viewWidth = width, night = nightAmount(), scroll = cameraOffset;
+    Camera3D.update();
+    poseCamera(0, 0);
+    // How far the sky has moved on screen, as the camera turns
+    const sky = Camera3D.active ? project(cameraOffset + viewWidth / 2, EYE_HEIGHT, EARTH_Z) : null;
+    const slideX = sky ? sky.x - viewWidth / 2 : 0, slideY = sky ? sky.y - HORIZON_Y : 0;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.scale(ctx.canvas.width / viewWidth, ctx.canvas.height / VIEW_HEIGHT);
-    const gradient = ctx.createLinearGradient(0, 0, 0, HORIZON_Y + 170);
+    const gradient = ctx.createLinearGradient(0, slideY, 0, HORIZON_Y + 170 + slideY);
     gradient.addColorStop(0, css(top));
     gradient.addColorStop(0.55, css(middle));
     gradient.addColorStop(1, css(horizon));
@@ -789,9 +829,10 @@ const Scene3D = (() => {
     if (starlight > 0.1) {
       const span = viewWidth + 40;
       for (const star of backgroundStars) {
-        const x = (((star.x * 1.7 - scroll * 0.03) % span) + span) % span - 20;
-        const y = star.y * 0.62;
-        const fade = 1 - smooth(HORIZON_Y * 0.5, HORIZON_Y + 200, y);
+        const x = (((star.x * 1.7 - scroll * 0.03 + slideX) % span) + span) % span - 20;
+        let y = star.y * 0.62 + slideY;
+        const fade = 1 - smooth(HORIZON_Y * 0.5, HORIZON_Y + 200, y - slideY);
+        if (slideY > 0 && fade < 0.5) y -= VIEW_HEIGHT * 0.62; // The stars near the horizon hardly show, so they fill the gap above
         ctx.fillStyle = `rgba(255,255,255,${(starlight * fade * 0.7 * (0.55 + 0.35 * Math.sin(gameFrame * 0.03 + star.x))).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(x, y, star.size * 0.6, 0, TWO_PI);
@@ -801,7 +842,7 @@ const Scene3D = (() => {
 
     if (!atEarth) { // Neptune's rings and its moon Triton
       ctx.save();
-      ctx.translate(viewWidth * 0.55 - 30 * Math.sin(scroll / worldWidth * TWO_PI), 1080); // Sways once per lap
+      ctx.translate(viewWidth * 0.55 - 30 * Math.sin(scroll / worldWidth * TWO_PI) + slideX, 1080 + slideY); // Sways once per lap
       [[3, 0.14], [9, 0.07], [4, 0.2], [16, 0.06]].forEach(([thickness, alpha], i) => {
         ctx.strokeStyle = css(mixColor(horizon, [200, 196, 180], 0.5), alpha);
         ctx.lineWidth = thickness;
@@ -810,14 +851,19 @@ const Scene3D = (() => {
         ctx.stroke();
       });
       ctx.restore();
-      drawMoonlight(ctx, moonSpot(), horizon, dark);
+      const moon = moonSpot();
+      if (sky) {
+        const far = farAway(cameraOffset + moon.x, VIEW_HEIGHT - moon.y, EARTH_Z), spot = project(far.x, far.y, EARTH_Z);
+        Object.assign(moon, { x: spot.x, y: spot.y, r: moon.r * far.away * spot.scale });
+      }
+      drawMoonlight(ctx, moon, horizon, dark);
     }
 
     // Banks of smog, stretched sideways. Most are darker than the sky behind them
     for (let i = 0; i < 10; i++) {
       const span = viewWidth + 900;
-      const x = (((i * 297 - scroll * 0.06 + gameFrame * 0.1) % span) + span) % span - 450;
-      const y = 90 + hash(i + 5) * (HORIZON_Y - 40), r = 330 + hash(i + 2) * 170;
+      const x = (((i * 297 - scroll * 0.06 + gameFrame * 0.1 + slideX) % span) + span) % span - 450;
+      const y = 90 + hash(i + 5) * (HORIZON_Y - 40) + slideY, r = 330 + hash(i + 2) * 170;
       const cloud = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
       const pale = i % 4 === 0, c = pale ? mixColor(horizon, [210, 204, 184], 0.25) : mixColor(top, [14, 13, 14], 0.45);
       cloud.addColorStop(0, css(c, (pale ? 0.24 : 0.28) * (1 - 0.8 * dark)));
@@ -874,6 +920,15 @@ const Scene3D = (() => {
     sendBack,
     get active() { return ready && enabled && !renderer.getContext().isContextLost(); },
     toggle() { enabled = !enabled; },
+
+    // Where a position in the game is on screen, apart from any shaking of the ground, while the camera has
+    // moved in. Null when everything is where the 2D game has it
+    spotOf(pos) {
+      if (!Camera3D.active) return null;
+      const spot = project(pos.x, VIEW_HEIGHT - pos.y, 0);
+      return { x: spot.x - shake.x, y: spot.y - shake.y, scale: spot.scale };
+    },
+
     terrainChanged() { terrainDirty = true; },
 
     // Everything in 3D, in one picture

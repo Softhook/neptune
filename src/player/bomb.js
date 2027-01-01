@@ -92,13 +92,5 @@ class Bomb extends Entity {
         bombs.splice(i, 1);
       }
     }
-
-    // Update and remove finished explosions
-    for (let i = explosions.length - 1; i >= 0; i--) {
-      explosions[i].update();
-      if (explosions[i].isFinished()) {
-        explosions.splice(i, 1);
-      }
-    }
   }
 }

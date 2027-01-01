@@ -377,7 +377,7 @@ class Wingman extends Ship {
         pop();
       }
 
-      this.drawHealthBar();
+      drawAt(this.pos, () => this.drawHealthBar());
     }
   }
 

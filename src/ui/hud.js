@@ -86,7 +86,7 @@ function drawPodIndicator() {
   // Don't show indicator if pod is picked up by ship or astronaut
   if (pod.pickedUpByShip || pod.pickedUpByAstronaut) return;
 
-  const podScreenPos = createVector(pod.pos.x - cameraOffset, pod.pos.y);
+  const podScreenPos = screenSpot(pod.pos);
 
   // Determine the reference position based on camera mode
   let playerPos;
@@ -98,7 +98,7 @@ function drawPodIndicator() {
     playerPos = thePlayer().pos;
   }
 
-  const playerScreenPos = createVector(playerPos.x - cameraOffset, playerPos.y);
+  const playerScreenPos = screenSpot(playerPos);
 
   // Check if pod is off-screen
   if (podScreenPos.x < 0 || podScreenPos.x > width || podScreenPos.y < 0 || podScreenPos.y > height) {

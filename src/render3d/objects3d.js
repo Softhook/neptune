@@ -113,7 +113,7 @@ const Objects3D = (() => {
 
   function people() {
     const list = [];
-    if (!astronaut.isInShip) list.push(astronaut);
+    if (!astronaut.isInShip && gameState !== 'gameOver') list.push(astronaut); // By then they have been blown up
     const stranded = RescueMission.strandedAstronaut;
     if (stranded) list.push(stranded);
     return list;

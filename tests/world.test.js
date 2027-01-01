@@ -95,4 +95,9 @@ describe('the world', { concurrency: 4 }, () => {
     });
     for (const drop of r) assert.ok(Math.abs(drop - 20) < 2, `dropped by ${drop}`);
   }));
+
+  test('a landed ship stands on its base, not on the rock under it', play(async ({ run }) => {
+    const gap = await run(() => { Lab.step(60); return ship.pos.y + ship.size / 2 - MoonBase.moonBases[0].pos.y; });
+    assert.ok(Math.abs(gap) < 0.01, `it is ${gap} too low`);
+  }));
 });

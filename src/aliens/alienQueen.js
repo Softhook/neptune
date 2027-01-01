@@ -298,7 +298,7 @@ class AlienQueen extends Entity {
 
     if (Scene3D.active) {
       noStroke();
-      this.drawHealthBar();
+      drawAt(this.pos, () => this.drawHealthBar());
       return;
     }
 
@@ -315,7 +315,7 @@ class AlienQueen extends Entity {
     }
     endShape(CLOSE);
 
-    this.drawHealthBar();
+    drawAt(this.pos, () => this.drawHealthBar());
 
     if (this.currentBurstFrame > 0) {
       this.drawBurstDefense();
