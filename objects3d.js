@@ -10,7 +10,6 @@
 //   front   true to draw in front of p5's bosses and scenery, rather than among the hills
 //   shadow  false for things too small or bright to cast one
 //   withShip  true to draw again together with the ship, for things wrapped around it
-//   opacity  below 1 for things you can see through (default 1)
 //   fog     false for things in the sky that haze must not hide
 // Reads game state only. Nothing here may change it.
 const Objects3D = (() => {

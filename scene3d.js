@@ -487,7 +487,6 @@ const Scene3D = (() => {
       const parts = Models3D[type.model](type.option).map(part => ({ ...part, material: partMaterial(part.glow) }));
       for (const { material } of parts) {
         if (type.fog === false) material.fog = false;
-        if (type.opacity) Object.assign(material, { transparent: true, opacity: type.opacity, depthWrite: false });
       }
       const swarm = { ...type, parts, visible: 0 };
       makeSwarmMeshes(swarm, 16);

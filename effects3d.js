@@ -1,5 +1,5 @@
 // Cords, forces and things in the sky, in 3D: the parachute, the zapped ship's cage, shock rings, balloon
-// tethers, the astronaut's aim, shooting stars and the wind.
+// tethers, the astronaut's aim and shooting stars.
 //
 // Effects3D.types has the same form as the table in objects3d.js.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
@@ -8,7 +8,6 @@ const Effects3D = (() => {
   const TAU = Math.PI * 2;
   let along; // The x axis. Made on first use, so that this file loads without Three.js
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const wrap = (v, span) => ((v % span) + span) % span;
 
   // A straight piece between two points. x and y are as in the game, and z points towards the player
   const rod = (a, b, thick, rgb) => ({ pos: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, a, b, thick, rgb, seed: 1 });
@@ -120,34 +119,6 @@ const Effects3D = (() => {
     return list;
   }
 
-  // Thin twisting ribbons of ice dust, as long and as fast as the wind is strong
-  const gust = { x: 0, y: 0, frame: 0 };
-  function streamers() {
-    const power = clamp(windForce / maxWindForce, 0, 1);
-    const steps = clamp(gameFrame - gust.frame, 0, 10);
-    gust.frame = gameFrame;
-    const strength = Math.hypot(wind.x, wind.y);
-    if (power < 0.03 || !strength) return [];
-    const dx = wind.x / strength, dy = wind.y / strength, pieces = 16, list = [];
-    gust.x += dx * steps * (0.8 + 4 * power);
-    gust.y += dy * steps * (0.8 + 4 * power);
-    for (let i = 0; i < 30; i++) {
-      const depth = hash(i + 210), near = 1 / (1 + depth * 1.5), long = (110 + 300 * power) * (0.6 + hash(i + 31) * 0.8) * near;
-      const span = width + 2 * long + 200, tall = 640 + 2 * long;
-      const x = wrap(hash(i + 900) * span + (gust.x - cameraOffset) * near, span) - long - 100 + cameraOffset;
-      const y = wrap(hash(i + 400) * tall + gust.y * near, tall) - long;
-      const spot = k => {
-        const back = k / pieces * long, sway = Math.sin(back * 0.022 + gameFrame * 0.025 + i * 1.7) * (8 + 18 * power) * near;
-        return { x: x - dx * back - dy * sway, y: y - dy * back + dx * sway, z: 0 };
-      };
-      for (let k = 0; k < pieces; k++) {
-        const piece = rod(spot(k), spot(k + 1), (2 + 8 * power) * near * Math.sin(Math.PI * (k + 0.6) / (pieces + 0.2)), [240, 248, 255]);
-        list.push(Object.assign(piece, { far: -260 - depth * 2200, twist: k * 0.24 + gameFrame * 0.02 + i }));
-      }
-    }
-    return list;
-  }
-
   const rgbOf = item => item.rgb;
 
   const types = [
@@ -168,15 +139,6 @@ const Effects3D = (() => {
     {
       model: 'bar', list: shooting, tint: rgbOf, shadow: false, fog: false,
       place: (o, piece) => { placeRod(o, piece); Scene3D.sendBack(o, -2900); }
-    },
-    {
-      model: 'bar', list: streamers, tint: rgbOf, shadow: false, opacity: 0.34,
-      place: (o, piece) => {
-        placeRod(o, piece);
-        o.rotateX(piece.twist);
-        o.scale.z = 0.3;
-        Scene3D.sendBack(o, piece.far);
-      }
     }
   ];
 
