@@ -93,8 +93,7 @@ class Ship extends Entity {
       triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
     }
     pop();
-    if (Scene3D.active) Scene3D.drawShip();
-    else if (this.isZapped) this.drawForcefield();
+    if (!Scene3D.active && this.isZapped) this.drawForcefield();
   }
 
   thrust() {

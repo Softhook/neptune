@@ -25,11 +25,11 @@ const Stage3D = (() => {
   const PLANETS = {
     neptune: {
       photo: () => neptuneImage, middle: [0.504, 0.498], reach: 0.482,
-      x: () => width / 2, y: 470, radius: 940, sun: [-0.88, 0.02, 0.36], air: '#3f6dff'
+      x: () => width / 2, y: 470, radius: 940, sun: [-0.88, 0.02, 0.36], air: '#4a6a8c'
     },
     earth: {
       photo: () => earthImage, middle: [0.498, 0.501], reach: 0.482,
-      x: () => 0, y: -20, radius: 455, sun: [-0.74, 0.5, 0.34], air: '#5fa8ff'
+      x: () => 0, y: -20, radius: 455, sun: [-0.74, 0.5, 0.34], air: '#7d98b0'
     }
   };
   const PLANET_Z = -900, AWAY = (LENS - PLANET_Z) / LENS; // Drawn this much bigger to make up for the distance
@@ -62,7 +62,8 @@ const Stage3D = (() => {
         void main() {
           vec3 n = normalize(spot);
           vec3 color = texture2D(photo, middle + (turn * n).xy * reach).rgb;
-          float day = smoothstep(-0.12, 0.95, dot(n, sun));
+          color = mix(vec3(dot(color, vec3(0.3, 0.59, 0.11))), color, 0.72) * vec3(0.9, 0.92, 0.9); // Drained, like the game
+          float day = smoothstep(-0.05, 1.05, dot(n, sun));
           float edge = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
           gl_FragColor = vec4(color * (0.025 + 1.15 * day) + air * edge * day * 0.55, 1.0);
         }`
@@ -88,7 +89,7 @@ const Stage3D = (() => {
     group.userData.parts = Models3D[name]().map(part => {
       const object = new THREE.InstancedMesh(part.geometry, makeMaterial(part.glow), 1);
       object.setMatrixAt(0, new THREE.Matrix4());
-      object.setColorAt(0, new THREE.Color(part.tinted ? tint : '#ffffff'));
+      object.setColorAt(0, new THREE.Color(part.tinted ? tint : part.color ? part.color({ attackMode: true }) : '#ffffff'));
       object.frustumCulled = false;
       group.add(object);
       return object;
@@ -96,7 +97,7 @@ const Stage3D = (() => {
     return group;
   }
 
-  const ALIENS = ['#35d64c', '#2fb84a', '#299c46'];
+  const ALIENS = ['#7fe070', '#70cc62', '#62b856'];
 
   function circle(angle, wide, lift) { // A tilted loop around the lettering, nearer parts higher up
     return new THREE.Vector3(Math.cos(angle) * wide, lift + Math.sin(angle) * 185, Math.sin(angle) * 420);
@@ -142,8 +143,8 @@ const Stage3D = (() => {
   }
 
   function buildWords(text) {
-    const group = new THREE.Group(), face = new THREE.MeshStandardMaterial({ color: '#f6f9ff', roughness: 0.5, flatShading: true });
-    face.emissive.set('#5c6070');
+    const group = new THREE.Group(), face = new THREE.MeshStandardMaterial({ color: '#b9b6a8', roughness: 0.7, flatShading: true });
+    face.emissive.set('#34342f');
     const edge = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, flatShading: true });
     const accent = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, flatShading: true });
     const advance = part => font.font.getAdvanceWidth(part, LETTER_SIZE);
@@ -184,10 +185,10 @@ const Stage3D = (() => {
       letter.position.y = 5 * Math.sin(time * 1.4 + i * 0.7);
       letter.rotation.y = 0.07 * Math.sin(time * 1.1 + i * 0.5);
     });
-    const glow = new THREE.Color(color || `hsl(${Math.round(time * 14 + 190) % 360}, 90%, 62%)`);
+    const glow = new THREE.Color(color || `hsl(${Math.round(time * 14 + 190) % 360}, 45%, 52%)`);
     accent.color.copy(glow);
     accent.emissive.copy(glow).multiplyScalar(0.35);
-    edge.color.copy(glow).lerp(new THREE.Color('#20307c'), 0.55);
+    edge.color.copy(glow).lerp(new THREE.Color('#1c2024'), 0.6);
   }
 
   // The sky: almost black, with faint stars and a thin glow of air on the sunlit side of the planet
@@ -224,7 +225,7 @@ const Stage3D = (() => {
       camera.position.z = LENS;
       const sun = new THREE.DirectionalLight('#fff2dc', 1.1);
       sun.position.set(-900, 600, 700);
-      scene.add(sun, new THREE.HemisphereLight('#7f9cff', '#0a0e2c', 0.3));
+      scene.add(sun, new THREE.HemisphereLight('#8a9aa4', '#121214', 0.45));
       flyers = {
         ship,
         aliens: ALIENS.map(color => buildModel('alien', color)),

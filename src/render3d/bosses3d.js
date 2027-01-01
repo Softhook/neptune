@@ -8,19 +8,19 @@
 // right, v runs up, and a distance of 1 is the outer edge.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
 const Bosses3D = (() => {
-  const { clamp, mix, mixColor, hash } = Maths3D;
-  const { Builder, at } = Models3D;
+  const { clamp, mix, mixColor, hash, dull } = Maths3D;
+  const { Builder, roughen } = Models3D;
   const TAU = Math.PI * 2;
   const rgb = c => c.levels.slice(0, 3);
 
-  const FACETS = 5;               // How finely the body is divided into triangles
+  const FACETS = 11;              // How finely the body is divided into triangles
   const DEPTH = 0.62;             // Thickness compared with the radius
 
   let scene, makeMaterial;
 
   // A mesh that takes a colour each frame. It is instanced so that it can share the swarms' material
-  function addPart(group, geometry, glow = false) {
-    const mesh = new THREE.InstancedMesh(geometry, makeMaterial(glow), 1);
+  function addPart(group, geometry, { glow = false, size = 1, veins = false } = {}) {
+    const mesh = new THREE.InstancedMesh(geometry, makeMaterial(glow, { size, veins, wet: true }), 1);
     mesh.setMatrixAt(0, new THREE.Matrix4());
     mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     mesh.castShadow = !glow;
@@ -40,18 +40,22 @@ const Bosses3D = (() => {
       const ball = new THREE.IcosahedronGeometry(1, FACETS); // Three separate corners for every triangle
       this.directions = ball.attributes.position.array;
       this.bumps = new Float32Array(this.directions.length / 3);
+      this.folds = new Float32Array(this.bumps.length); // Lumps and wrinkles towards the player, which leave the edge alone
+      this.angles = this.bumps.map((_, i) => Math.atan2(this.directions[i * 3 + 1], this.directions[i * 3]));
       const colors = new Float32Array(this.directions.length);
       for (let i = 0; i < this.bumps.length; i++) { // Corners that touch get the same bump
         const [x, y, z] = [0, 1, 2].map(k => Math.round(this.directions[i * 3 + k] * 50));
-        this.bumps[i] = 0.98 + 0.06 * hash(x + y * 3 + z * 7);
-        if (i % 3 === 0) colors.fill(0.72 + 0.32 * hash(i), i * 3, i * 3 + 9);
+        this.bumps[i] = 0.98 + 0.05 * hash(x + y * 3 + z * 7);
+        const [a, b] = [x / 50, y / 50], sag = Math.sin(a * 9 + Math.sin(b * 7) * 1.6) * Math.cos(b * 8 - a * 3);
+        this.folds[i] = 0.96 + 0.06 * sag + 0.05 * hash(x * 5 + y + z * 3);
+        if (i % 3 === 0) colors.fill((0.6 + 0.3 * hash(i)) * (0.86 + 0.28 * sag), i * 3, i * 3 + 9);
       }
       this.geometry = new THREE.BufferGeometry();
       this.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.directions.length), 3));
       this.geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.directions.length), 3));
       this.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       this.radii = new Float32Array(72);
-      this.mesh = addPart(group, this.geometry);
+      this.mesh = addPart(group, this.geometry, { size: 150, veins: true }); // In world units, unlike everything riding on it
     }
 
     // How far the edge is from the middle in a given direction (radians, anticlockwise)
@@ -85,10 +89,10 @@ const Bosses3D = (() => {
     update(boss, time) {
       this.measure(boss);
       this.depth = boss.size / 2 * DEPTH * (1 + 0.04 * Math.sin(time * 2)); // Breathes towards the player only
-      const { directions, bumps } = this, positions = this.geometry.attributes.position;
+      const { directions, bumps, folds, angles } = this, positions = this.geometry.attributes.position;
       for (let i = 0; i < bumps.length; i++) {
-        const x = directions[i * 3], y = directions[i * 3 + 1], r = this.radiusAt(Math.atan2(y, x)) * bumps[i];
-        positions.setXYZ(i, x * r, y * r, directions[i * 3 + 2] * this.depth * bumps[i]);
+        const x = directions[i * 3], y = directions[i * 3 + 1], r = this.radiusAt(angles[i]) * bumps[i];
+        positions.setXYZ(i, x * r, y * r, directions[i * 3 + 2] * this.depth * folds[i]);
       }
       positions.needsUpdate = true;
     }
@@ -104,16 +108,17 @@ const Bosses3D = (() => {
   // --- Shared parts ---
   function eyeball(group, irisColor) {
     const eye = new THREE.Group();
-    addPart(eye, new Builder().add(new THREE.IcosahedronGeometry(1, 2), '#fdf6ff').build());
+    addPart(eye, new Builder().add(new THREE.IcosahedronGeometry(1, 2), '#b9a77c').build());
     eye.look = new THREE.Group();
-    eye.iris = addPart(eye.look, new Builder().add(new THREE.CylinderGeometry(0.6, 0.6, 0.12, 9), '#ffffff', o => {
-      o.position.z = 0.86;
-      o.rotation.x = Math.PI / 2;
-    }).build(), true);
-    eye.pupil = addPart(eye.look, new Builder().add(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 7), '#0c0818', o => {
+    eye.iris = addPart(eye.look, new Builder().add(new THREE.CylinderGeometry(0.46, 0.46, 0.12, 9), '#ffffff', o => {
       o.position.z = 0.96;
       o.rotation.x = Math.PI / 2;
-    }).build(), true);
+    }).build(), { glow: true });
+    eye.pupil = addPart(eye.look, new Builder().add(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 4), '#080605', o => { // A slit
+      o.position.z = 1.02;
+      o.rotation.x = Math.PI / 2;
+      o.scale.x = 0.26;
+    }).build(), { glow: true });
     paint(eye.iris, irisColor);
     eye.add(eye.look);
     group.add(eye);
@@ -160,37 +165,39 @@ const Bosses3D = (() => {
     return builder.build();
   }
 
+  const SICKLY = [158, 132, 48];
+
   // --- The Queen: a brood mother covered in eggs, with one great eye ---
   function buildQueen() {
     const group = new THREE.Group(), body = new SoftBody(group), riders = [];
     const ride = (geometry, u, v, options = {}) => {
-      const mesh = addPart(group, geometry, options.glow);
+      const mesh = addPart(group, geometry, { glow: options.glow });
       riders.push({ mesh, u, v, sink: 0.97, ...options });
       return mesh;
     };
 
     for (let i = 0; i < 9; i++) { // Crown of horns
       const angle = mix(0.16, 0.84, i / 8) * Math.PI, middle = 1 - Math.abs(i - 4) / 4;
-      ride(horn(0.24 + middle * 0.2, 0.065, (4 - i) * 0.12, '#ffb8ee', '#fff4d6'), Math.cos(angle) * 0.93, Math.sin(angle) * 0.93, { sink: 0.96 });
+      ride(horn(0.24 + middle * 0.2, 0.065, (4 - i) * 0.12, '#6b5a4e', '#a8997a'), Math.cos(angle) * 0.93, Math.sin(angle) * 0.93, { sink: 0.96 });
     }
     for (let i = 0; i < 26; i++) { // Eggs, thickest around the bottom
       const angle = Math.PI * (1.02 + 0.96 * hash(i * 3 + 1)), out = 0.5 + 0.42 * hash(i * 5 + 2), size = 0.06 + 0.075 * hash(i + 11);
-      const egg = new Builder().add(new THREE.IcosahedronGeometry(1, 1), i % 3 ? '#a6ff7a' : '#e6ffb0', o => o.scale.set(0.85, 1.15, 0.85)).build();
+      const egg = new Builder().add(roughen(new THREE.IcosahedronGeometry(1, 1), 0.82, 0.3), i % 3 ? '#9a8a4c' : '#6f6a3a', o => o.scale.set(0.85, 1.15, 0.85)).build();
       ride(egg, Math.cos(angle) * out, Math.sin(angle) * out, { size, beat: i });
     }
     for (let i = 0; i < 12; i++) { // Feelers from the lower sides
       const side = i % 2 ? 1 : -1, angle = -0.12 - Math.floor(i / 2) * 0.13;
-      ride(feeler(0.55 + hash(i) * 0.3, -side * (1.3 + hash(i + 5)), i, i % 4 < 2 ? '#ff9ae0' : '#c56bff'), side * Math.cos(angle) * 0.95, Math.sin(angle) * 0.95, { sink: 0.95 });
+      ride(feeler(0.55 + hash(i) * 0.3, -side * (1.3 + hash(i + 5)), i, i % 4 < 2 ? '#6e4650' : '#46303e'), side * Math.cos(angle) * 0.95, Math.sin(angle) * 0.95, { sink: 0.95 });
     }
 
-    const mainEye = eyeball(group, [130, 255, 90]);
-    const smallEyes = [[-0.5, 0.42], [0.5, 0.42], [-0.68, 0.12], [0.68, 0.12]].map(([u, v]) => ({ eye: eyeball(group, [130, 255, 90]), u, v }));
+    const mainEye = eyeball(group, SICKLY);
+    const smallEyes = [[-0.5, 0.42], [0.5, 0.42], [-0.68, 0.12], [0.68, 0.12]].map(([u, v]) => ({ eye: eyeball(group, SICKLY), u, v }));
     const lids = [-1, 1].map(side => ({
       side, mesh: addPart(group, new Builder().add(new THREE.SphereGeometry(1.12, 9, 5, 0, TAU, 0, 1.15), '#ffffff', o => {
         if (side < 0) o.rotation.x = Math.PI;
       }).build())
     }));
-    const jaws = [-1, 1].map(side => ({ side, mesh: addPart(group, horn(0.3, 0.07, -side * 1.3, '#ffe2b8', '#ffffff')) }));
+    const jaws = [-1, 1].map(side => ({ side, mesh: addPart(group, horn(0.3, 0.07, -side * 1.3, '#8a7a5c', '#b8a884')) }));
 
     function update(queen, time, gaze, color) {
       body.update(queen, time);
@@ -213,7 +220,7 @@ const Bosses3D = (() => {
       for (const { side, mesh } of lids) {
         mesh.position.copy(mainEye.position);
         mesh.scale.setScalar(R * 0.27);
-        mesh.rotation.x = side * mix(angry ? -0.75 : -0.35, 0.55, blink);
+        mesh.rotation.x = side * mix(angry ? -0.6 : -0.12, 0.55, blink);
         paint(mesh, color.map(c => c * 0.75));
       }
       for (const { side, mesh } of jaws) {
@@ -225,55 +232,60 @@ const Bosses3D = (() => {
     return { group, update };
   }
 
-  // --- The King: armoured, crowned and angry ---
-  const KING_EYES = [[255, 226, 90], [255, 60, 50], [90, 255, 246]]; // By phase
+  // --- The King: a horned skull with too many eyes ---
+  const KING_EYES = [[214, 160, 52], [214, 48, 28], [96, 176, 166]]; // By phase
 
   function buildKing() {
     const group = new THREE.Group(), body = new SoftBody(group), riders = [];
     const ride = (geometry, u, v, options = {}) => {
-      const mesh = addPart(group, geometry, options.glow);
+      const mesh = addPart(group, geometry, { glow: options.glow });
       riders.push({ mesh, u, v, sink: 0.97, ...options });
       return mesh;
     };
 
-    for (let i = 0; i < 9; i++) { // Crown: a band of gold, with a spike and a jewel on each piece
-      const angle = mix(0.2, 0.8, i / 8) * Math.PI, tall = i % 2 ? 0.19 : 0.3, piece = new Builder();
-      piece.add(new THREE.BoxGeometry(0.235, 0.12, 0.13), i % 2 ? '#e8a92c' : '#ffcf4a', at(0, 0.02, 0));
-      piece.add(new THREE.ConeGeometry(0.1, tall, 4), '#ffdc6a', o => { o.position.y = 0.06 + tall / 2; o.rotation.y = Math.PI / 4; });
-      ride(piece.build(), Math.cos(angle) * 0.9, Math.sin(angle) * 0.9, { sink: 1 });
-      ride(new Builder().add(new THREE.OctahedronGeometry(0.045, 0), i % 2 ? '#ff5a7a' : '#7ff0ff', at(0, 0.03, 0.08)).build(),
-        Math.cos(angle) * 0.9, Math.sin(angle) * 0.9, { sink: 1, glow: true });
+    for (let i = 0; i < 15; i++) { // His crown is his own skull, splitting into spires
+      const angle = mix(0.16, 0.84, i / 14) * Math.PI + (hash(i) - 0.5) * 0.1, middle = 1 - Math.abs(i - 7) / 7;
+      const tall = 0.12 + middle * 0.2 + hash(i * 3 + 2) * 0.24, out = i % 3 === 1 ? 0.74 : 0.93;
+      ride(horn(tall, 0.05 + hash(i + 8) * 0.045, (7 - i) * 0.06 + (hash(i + 4) - 0.5) * 0.7, i % 3 ? '#4f463c' : '#332d29', i % 3 ? '#93866c' : '#6a5e4c'),
+        Math.cos(angle) * out, Math.sin(angle) * out, { sink: 0.95 });
+    }
+    for (let i = 0; i < 9; i++) { // Sores, with fire under them
+      const angle = mix(0.22, 0.8, i / 8) * Math.PI, out = 0.66 + 0.2 * hash(i + 31), size = 0.02 + 0.022 * hash(i + 5);
+      const crack = new Builder().add(new THREE.OctahedronGeometry(1, 0), '#b5401a', o => { o.scale.set(size * 0.6, 0.012, size * 2.2); o.rotation.y = hash(i) * 3; });
+      ride(crack.build(), Math.cos(angle) * out, Math.sin(angle) * out, { sink: 1.02, glow: true });
     }
     for (let i = 0; i < 22; i++) { // Armour plates down the sides
       const side = i % 2 ? 1 : -1, row = Math.floor(i / 2), angle = 0.42 - row * 0.16;
       const out = row % 2 ? 0.72 : 0.93;
-      ride(new Builder().add(new THREE.ConeGeometry(0.15, 0.13, 5), row % 2 ? '#4a4668' : '#5d587e').build(),
+      ride(new Builder().add(new THREE.ConeGeometry(0.15, 0.13, 5), row % 2 ? '#38343a' : '#4c464a').build(),
         side * Math.cos(angle) * out, Math.sin(angle) * out);
     }
     for (const side of [-1, 1]) { // Great curved horns
-      ride(horn(0.62, 0.12, side * 1.5, '#d8cdb8', '#fffaf0'), side * 0.93, 0.36, { sink: 0.93 });
+      ride(horn(0.62, 0.12, side * 1.5, '#6e6350', '#a59778'), side * 0.93, 0.36, { sink: 0.93 });
     }
 
-    const eyes = [[0, 0.3, 0.17], [-0.38, 0.17, 0.125], [0.38, 0.17, 0.125]].map(([u, v, size]) => ({
-      eye: eyeball(group, KING_EYES[0]), u, v, size,
-      brow: addPart(group, new Builder().add(new THREE.BoxGeometry(2.5, 0.55, 0.7), '#4a4668', at(0, 0.95, 0.55)).build())
-    }));
+    const eyes = [[0.03, 0.29, 0.125], [-0.36, 0.17, 0.095], [0.34, 0.2, 0.08], [-0.2, 0.4, 0.05], [0.23, 0.42, 0.042], [-0.53, 0.05, 0.048], [0.5, 0.03, 0.06]].map(([u, v, size], i) => {
+      const socket = new Builder();
+      socket.add(roughen(new THREE.TorusGeometry(1.12, 0.5, 5, 9), 0.84, 0.3), i % 2 ? '#2b2622' : '#37302a', o => { o.position.z = 0.25; o.rotation.z = i; });
+      socket.add(new THREE.IcosahedronGeometry(1.3, 1), '#0a0706', o => { o.scale.z = 0.3; });
+      return { eye: eyeball(group, KING_EYES[0]), u, v, size, socket: addPart(group, socket.build()) };
+    });
 
-    const mouth = addPart(group, new Builder().add(new THREE.IcosahedronGeometry(1, 2), '#1a0820').build(), true);
+    const mouth = addPart(group, new Builder().add(roughen(new THREE.IcosahedronGeometry(1, 2), 0.84, 0.26), '#0e0606').build(), { glow: true });
     const rows = [1, -1].map(side => {
       const teeth = new Builder();
-      for (let i = 0; i < 9; i++) {
-        const x = (i - 4) / 4.6;
-        teeth.add(new THREE.ConeGeometry(0.075, 0.2 + 0.1 * (i % 2), 4), '#fff8e6', o => {
-          o.position.set(x * 0.95, -side * 0.09 + side * 0.02, 0.28 * Math.sqrt(1 - x * x));
-          if (side > 0) o.rotation.x = Math.PI;
+      for (let i = 0; i < 13; i++) { // The two rows are half a tooth apart, so that they cross
+        const x = (i - 6 + side * 0.25) / 6.8, seed = i * 3 + side * 5 + 9, long = (0.2 + 0.3 * hash(seed)) * (1 - 0.45 * x * x);
+        teeth.add(new THREE.ConeGeometry(0.035 + 0.03 * hash(seed + 1), long, 4), ['#9c8b64', '#75654a', '#584a38'][Math.floor(hash(seed + 2) * 3)], o => {
+          o.position.set(x * 0.98, -side * (long / 2 - 0.04), 0.28 * Math.sqrt(1 - x * x) + side * 0.02);
+          o.rotation.set(side > 0 ? Math.PI : 0, 0, (hash(seed + 3) - 0.5) * 0.35);
         });
       }
       return { side, mesh: addPart(group, teeth.build()) };
     });
 
     const orbit = Array.from({ length: 12 }, (_, i) => ({ // Shards of power circling him
-      i, mesh: addPart(group, new Builder().add(new THREE.OctahedronGeometry(1, 0), '#ffffff', o => o.scale.set(0.6, 1.3, 0.6)).build(), true)
+      i, mesh: addPart(group, new Builder().add(new THREE.OctahedronGeometry(1, 0), '#ffffff', o => o.scale.set(0.6, 1.3, 0.6)).build(), { glow: true })
     }));
 
     function update(king, time, gaze, color) {
@@ -285,16 +297,16 @@ const Bosses3D = (() => {
         rideOut(mesh, body, u, v, sink);
         mesh.scale.setScalar(R);
       }
-      eyes.forEach(({ eye, u, v, size, brow }, i) => {
+      eyes.forEach(({ eye, u, v, size, socket }, i) => {
         eye.position.copy(body.point(u + gaze.u * 0.06, v + gaze.v * 0.05, 0.97));
         eye.scale.setScalar(R * size);
         const charge = firing && i === 0;
         eye.iris.scale.setScalar(charge ? 1.35 + 0.15 * Math.sin(time * 40) : 1);
         paint(eye.iris, charge ? [255, 110, 70] : glare);
         watch(eye, gaze);
-        brow.position.copy(eye.position);
-        brow.scale.setScalar(R * size);
-        brow.rotation.set(0.25, 0, i === 0 ? 0 : (i === 1 ? -0.42 : 0.42));
+        rideOut(socket, body, u, v, 0.985);
+        socket.rotateX(-Math.PI / 2); // Made to face along z
+        socket.scale.setScalar(R * size);
       });
       const open = roaring ? 0.24 : 0.12 + 0.025 * Math.sin(time * 2.4);
       const middle = body.point(gaze.u * 0.05, -0.32, 0.95);
@@ -311,7 +323,7 @@ const Bosses3D = (() => {
         mesh.position.set(Math.cos(angle) * far, Math.sin(angle) * far * 0.22 - R * 0.05 + Math.cos(angle) * R * 0.12, -Math.sin(angle) * far * 0.8);
         mesh.rotation.set(time * 2 + i, time + i, 0);
         mesh.scale.setScalar(R * 0.045);
-        paint(mesh, mixColor(glare, [255, 255, 255], 0.25));
+        paint(mesh, glare.map(v => v * 0.7));
       }
     }
     return { group, update };
@@ -338,7 +350,7 @@ const Bosses3D = (() => {
     look.health = boss.health;
     const hurt = clamp(1 - (gameFrame - look.hurtAt) / 10, 0, 1);
     model.group.position.set(boss.pos.x, VIEW_HEIGHT - boss.pos.y, 0);
-    model.update(boss, time, look, mixColor(color, [255, 255, 255], hurt * 0.7));
+    model.update(boss, time, look, mixColor(mixColor(color, [150, 126, 112], 0.25), [255, 255, 255], hurt * 0.8));
   }
 
   const alive = () => [alienQueen, alienKing].filter(boss => boss && boss.isAlive);
@@ -366,7 +378,7 @@ const Bosses3D = (() => {
       const age = 1 - boss.currentBurstFrame / boss.burstDefenseAnimationFrames, spread = 1 - (1 - age) ** 3;
       const reach = Math.max(boss.burstDefenseRadius, boss.size * 0.62), r = mix(boss.size * 0.45, reach, spread);
       const count = 56, spot = i => ({ x: boss.pos.x + Math.cos(i / count * TAU) * r, y: boss.pos.y + Math.sin(i / count * TAU) * r });
-      for (let i = 0; i < count; i++) list.push(bar(spot(i), spot(i + 0.72), 1 + 9 * (1 - age), i % 2 ? [255, 120, 110] : [255, 196, 150], -20));
+      for (let i = 0; i < count; i++) list.push(bar(spot(i), spot(i + 0.72), 1 + 9 * (1 - age), i % 2 ? [184, 66, 46] : [206, 142, 104], -20));
     }
     return list;
   }
@@ -396,7 +408,7 @@ const Bosses3D = (() => {
     // A soft glow in the sky around each boss, drawn before the hills
     drawGlow(ctx) {
       for (const boss of alive()) {
-        const [x, y, r] = [boss.pos.x, boss.pos.y, boss.size / 2], color = boss === alienKing ? rgb(alienKing.currentColor) : [70, 255, 120];
+        const [x, y, r] = [boss.pos.x, boss.pos.y, boss.size / 2], color = boss === alienKing ? dull(rgb(alienKing.currentColor), 0.5, 0.8) : [88, 104, 52];
         const glow = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 1.7);
         glow.addColorStop(0, `rgba(${color.join()},0.5)`);
         glow.addColorStop(1, `rgba(${color.join()},0)`);

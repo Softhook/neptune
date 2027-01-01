@@ -49,84 +49,123 @@ const Models3D = (() => {
 
   const at = (x, y, z) => o => o.position.set(x, y, z);
 
-  function eyes(list) {
-    const builder = new Builder();
-    for (const [x, y, z, r] of list) {
-      builder.add(new THREE.SphereGeometry(r, 8, 6), '#ffffff', at(x, y, z));
-      builder.add(new THREE.SphereGeometry(r * 0.5, 6, 5), '#10142e', at(x, y, z + r * 0.62));
+  // Pushes the corners of a shape in and out. Corners that share a position move together
+  function roughen(shape, least, extra) {
+    const p = shape.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const bulge = least + extra * hash(Math.round(p.getX(i) * 50) + Math.round(p.getY(i) * 50) * 3 + Math.round(p.getZ(i) * 50) * 7);
+      p.setXYZ(i, p.getX(i) * bulge, p.getY(i) * bulge, p.getZ(i) * bulge);
     }
+    return shape;
+  }
+
+  // Small lights in sunken sockets, as [x, y, z, radius]
+  function embers(list, color = '#ffffff') {
+    const builder = new Builder();
+    for (const [x, y, z, r] of list) builder.add(new THREE.IcosahedronGeometry(r, 1), color, at(x, y, z));
     return builder.build();
   }
 
-  // Jellyfish: a faceted dome with one eye and trailing tentacles
+  // A spine or tooth from one point towards another
+  function spine(builder, [x, y, z], [dx, dy, dz], length, width, color, swayAt) {
+    const out = new THREE.Vector3(dx, dy, dz).normalize();
+    return builder.add(new THREE.ConeGeometry(width, length, 4), color, o => {
+      o.position.set(x + out.x * length / 2, y + out.y * length / 2, z + out.z * length / 2);
+      o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
+    }, swayAt);
+  }
+
+  // A thin limb through a list of points, tapering to nothing
+  function limb(builder, points, width, color, swayAt) {
+    const up = new THREE.Vector3(0, 1, 0), last = points.length - 1;
+    for (let i = 0; i < last; i++) {
+      const a = new THREE.Vector3(...points[i]), b = new THREE.Vector3(...points[i + 1]), wide = k => width * (1 - 0.85 * k / last);
+      builder.add(new THREE.CylinderGeometry(wide(i + 1), wide(i), a.distanceTo(b) * 1.08, 4), color, o => {
+        o.position.copy(a).add(b).multiplyScalar(0.5);
+        o.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+      }, swayAt);
+    }
+    return builder;
+  }
+
+  // A diseased float: a sagging, lopsided sac with a toothed slit, trailing torn tentacles
   function alien() {
-    const body = new Builder();
-    body.add(new THREE.SphereGeometry(1, 9, 5, 0, TAU, 0, 1.75), '#ffffff', at(0, -0.1, 0));
-    body.add(new THREE.CylinderGeometry(0.97, 0.7, 0.2, 9), '#7f8f8a', at(0, -0.32, 0));
-    for (let i = 0; i < 7; i++) {
-      const a = i * TAU / 7, x = Math.cos(a) * 0.62, z = Math.sin(a) * 0.62;
-      const tentacle = new THREE.CylinderGeometry(0.12, 0.03, 1.35, 4, 4);
-      body.add(tentacle, i % 2 ? '#a9b8b2' : '#c4d0cb', at(x, -1.05, z), (px, py) => {
-        const reach = Math.max(0, -0.4 - py) * 0.3;
+    const body = new Builder(), bone = new Builder();
+    body.add(roughen(new THREE.IcosahedronGeometry(1, 2), 0.76, 0.34), '#c9cfc2', o => { o.position.set(0, 0.06, 0); o.scale.set(1.02, 0.88, 0.92); });
+    for (const [x, y, z, r] of [[-0.62, 0.36, 0.3, 0.42], [0.5, 0.56, -0.1, 0.36], [0.66, -0.2, 0.36, 0.34]]) { // Growths
+      body.add(roughen(new THREE.IcosahedronGeometry(r, 1), 0.8, 0.35), '#8f9884', at(x, y, z));
+    }
+    for (let i = 0; i < 11; i++) { // Torn skirt
+      const a = i * TAU / 11;
+      spine(body, [Math.cos(a) * 0.72, -0.3, Math.sin(a) * 0.66], [Math.cos(a) * 0.35, -1, Math.sin(a) * 0.35], 0.5 + hash(i) * 0.5, 0.2, '#5d6654');
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = i * TAU / 9 + 0.3, long = 1.1 + hash(i + 20) * 1.3, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5;
+      const points = Array.from({ length: 6 }, (_, k) => [
+        x * (1 + k * 0.12) + (hash(i * 9 + k) - 0.5) * 0.22 * k * 0.5, -0.45 - long * k / 5, z * (1 + k * 0.1)
+      ]);
+      limb(body, points, 0.11 + hash(i + 3) * 0.05, i % 2 ? '#6f7864' : '#454c3e', (px, py) => {
+        const reach = Math.max(0, -0.5 - py) * 0.24;
         return [reach, 0, reach * 0.5, i * 1.3];
       });
     }
-    return [
-      { geometry: body.build(), tinted: true },
-      { geometry: eyes([[0, 0.12, 0.86, 0.32]]), glow: true, color: e => (e.attackMode ? '#ff6a4a' : '#ffffff') }
-    ];
-  }
+    for (let i = 0; i < 5; i++) spine(body, [(i - 2) * 0.3, 0.74 - Math.abs(i - 2) * 0.1, -0.1], [(i - 2) * 0.35, 1, -0.5], 0.3 + hash(i + 60) * 0.35, 0.1, '#4a5042');
 
-  // Manta-shaped arrow, nose along +x and its back along +y
-  function hunter() {
-    const outline = new THREE.Shape();
-    outline.moveTo(1.5, 0);
-    outline.quadraticCurveTo(0.6, -0.35, -0.3, -1.6);
-    outline.quadraticCurveTo(-0.2, -0.7, -0.7, -0.4);
-    outline.lineTo(-1, 0);
-    outline.lineTo(-0.7, 0.4);
-    outline.quadraticCurveTo(-0.2, 0.7, -0.3, 1.6);
-    outline.quadraticCurveTo(0.6, 0.35, 1.5, 0);
-    const wings = new THREE.ExtrudeGeometry(outline, {
-      depth: 0.1, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.09, bevelSegments: 1, curveSegments: 4
-    });
-    const body = new Builder();
-    body.add(wings, '#c8ff00', o => { o.rotation.x = -Math.PI / 2; });
-    body.add(new THREE.ConeGeometry(0.36, 2.1, 5), '#7fa800', o => {
-      o.position.set(0.1, 0.14, 0);
-      o.rotation.z = -Math.PI / 2;
-    });
-    for (const side of [-1, 1]) {
-      body.add(new THREE.CylinderGeometry(0.02, 0.09, 1.2, 4, 4), '#9ccc00', o => {
-        o.position.set(-1.35, 0, side * 0.17);
-        o.rotation.z = Math.PI / 2;
-      }, x => {
-        const reach = Math.max(0, -0.8 - x) * 0.32;
-        return [0, reach, reach * 0.6, side];
-      });
+    bone.add(new THREE.IcosahedronGeometry(0.36, 1), '#0b0908', o => { o.position.set(0.04, -0.2, 0.66); o.scale.set(1.25, 0.6, 0.6); });
+    for (let i = 0; i < 7; i++) {
+      const x = -0.34 + i * 0.125;
+      spine(bone, [x, i % 2 ? -0.38 : -0.03, 0.87 - x * x], [0, i % 2 ? 1 : -1, 0.1], 0.18 + hash(i) * 0.14, 0.055, '#b5a888');
     }
     return [
-      { geometry: body.build() },
-      { geometry: new Builder()
-        .add(new THREE.SphereGeometry(0.15, 7, 5), '#ff5a3a', at(0.72, 0.3, -0.16))
-        .add(new THREE.SphereGeometry(0.15, 7, 5), '#ff5a3a', at(0.72, 0.3, 0.16)).build(), glow: true }
+      { geometry: body.build(), tinted: true },
+      { geometry: bone.build() },
+      {
+        geometry: embers([[-0.36, 0.27, 0.77, 0.14], [0.3, 0.36, 0.74, 0.1], [-0.08, 0.5, 0.72, 0.08], [0.5, 0.14, 0.7, 0.075]]), glow: true,
+        color: e => (e.attackMode ? '#ff4a1c' : '#d2b04c')
+      }
     ];
   }
 
-  // Spiked core inside a spinning ring. The ring and sparks shut down while it recharges
+  // A gaunt ray with torn wings and a bare spine, nose along +x and its back along +y
+  function hunter() {
+    const outline = new THREE.Shape();
+    const edge = [[1.25, 0.12], [0.5, 0.42], [0.15, 0.95], [-0.45, 1.75], [-0.38, 1.25], [-0.75, 1.3], [-0.5, 0.85], [-0.98, 0.72], [-0.62, 0.42], [-1.15, 0.2]];
+    outline.moveTo(1.5, 0);
+    for (const [x, y] of edge) outline.lineTo(x, y);
+    for (const [x, y] of [...edge].reverse()) outline.lineTo(x, -y);
+    const wings = new THREE.ExtrudeGeometry(outline, { depth: 0.06, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.06, bevelSegments: 1 });
+    const body = new Builder(), bone = new Builder();
+    body.add(wings, '#8d8a2c', o => { o.rotation.x = -Math.PI / 2; });
+    body.add(roughen(new THREE.IcosahedronGeometry(0.5, 1), 0.8, 0.4), '#4f4c22', o => { o.position.set(0.15, 0.1, 0); o.scale.set(2.1, 0.62, 0.7); });
+    for (const side of [-1, 1]) {
+      for (const [x, z] of [[0.15, 0.9], [-0.4, 1.65], [-0.62, 0.95]]) { // Bones of the wing
+        limb(body, [[0.45, 0.14, side * 0.15], [x * 0.5 + 0.2, 0.2, side * z * 0.55], [x, 0.1, side * z]], 0.08, '#2f2d18');
+      }
+      spine(bone, [1.2, 0.02, side * 0.2], [1, -0.15, -side * 0.28], 0.75, 0.09, '#a89a78'); // Mandibles
+    }
+    for (let i = 0; i < 7; i++) spine(bone, [0.75 - i * 0.28, 0.34 - i * 0.03, 0], [-0.7, 1, 0], 0.42 - i * 0.03, 0.08, '#8c7f62');
+    const tail = Array.from({ length: 6 }, (_, k) => [-0.95 - k * 0.3, 0.05, 0]);
+    const lash = x => { const reach = Math.max(0, -0.8 - x) * 0.3; return [0, reach, reach * 0.6, 1]; };
+    limb(body, tail, 0.12, '#3a3819', lash);
+    spine(body, [-2.35, 0.05, 0], [-1, 0.3, 0], 0.4, 0.12, '#3a3819', lash);
+    return [
+      { geometry: body.build() },
+      { geometry: bone.build() },
+      { geometry: embers([[0.95, 0.25, -0.18, 0.07], [0.95, 0.25, 0.18, 0.07], [0.72, 0.32, -0.21, 0.05], [0.72, 0.32, 0.21, 0.05]], '#ff4d22'), glow: true }
+    ];
+  }
+
+  // A tumour bristling with spines, caged in a broken hoop. The hoop and sparks die down while it recharges
   function zapper() {
     const core = new Builder();
-    core.add(new THREE.IcosahedronGeometry(0.72, 0), '#b04be0');
+    core.add(roughen(new THREE.IcosahedronGeometry(0.78, 1), 0.72, 0.42), '#6a3f7c');
     const corners = new THREE.IcosahedronGeometry(1, 0).attributes.position, seen = new Set();
     for (let i = 0; i < corners.count; i++) {
       const v = new THREE.Vector3().fromBufferAttribute(corners, i);
       const key = v.toArray().map(n => n.toFixed(2)).join();
       if (seen.has(key)) continue;
       seen.add(key);
-      core.add(new THREE.ConeGeometry(0.2, 0.75, 4), '#f0b4ff', o => {
-        o.position.copy(v).multiplyScalar(0.92);
-        o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
-      });
+      spine(core, v.clone().multiplyScalar(0.5).toArray(), v.toArray(), 0.65 + hash(i) * 0.75, 0.13, i % 2 ? '#8d7c8e' : '#3c2a44');
     }
 
     const sparks = new Builder();
@@ -139,18 +178,23 @@ const Models3D = (() => {
         const bar = new THREE.BoxGeometry(length, 0.09 - k * 0.012, 0.05);
         bar.rotateZ(Math.atan2(to[1] - start[1], to[0] - start[0]));
         bar.translate((start[0] + to[0]) / 2, (start[1] + to[1]) / 2, 0);
-        sparks.add(bar, '#8ff4ff', o => { o.rotation.z = a; });
+        sparks.add(bar, '#9cc8d2', o => { o.rotation.z = a; });
         from = to;
       }
+    }
+
+    const hoop = new Builder(); // In uneven pieces
+    for (const [from, length] of [[0, 1.3], [1.75, 0.8], [2.9, 1.5], [4.9, 0.55], [5.65, 0.35]]) {
+      hoop.add(new THREE.TorusGeometry(1.5, 0.06, 4, Math.ceil(length * 5), length), '#ffffff', o => { o.rotation.z = from; });
     }
 
     const ready = e => !(e.zapCooldown > 0);
     return [
       { geometry: core.build(), pose: (o, e, t) => o.rotation.set(t * 0.5, t * 0.8, 0) },
       {
-        geometry: new Builder().add(new THREE.TorusGeometry(1.6, 0.07, 4, 28), '#ffffff').build(), glow: true,
+        geometry: hoop.build(), glow: true,
         pose: (o, e, t) => o.rotation.set(1.2 + 0.3 * Math.sin(t), t * 0.7, 0),
-        color: e => (ready(e) ? '#ff9dff' : '#5a3a78')
+        color: e => (ready(e) ? '#b878c8' : '#30233a')
       },
       {
         geometry: sparks.build(), glow: true,
@@ -163,29 +207,29 @@ const Models3D = (() => {
     ];
   }
 
-  // Armoured saucer with a gun underneath and a row of lights
+  // A bloated armoured tick. Plates of shell overlap along its back, and it lets its bombs fall from a sac underneath
   function destroyer() {
-    const body = new Builder();
-    body.add(new THREE.CylinderGeometry(0.65, 1.75, 0.62, 8), '#4fdcae', at(0, 0.32, 0));
-    body.add(new THREE.CylinderGeometry(1.75, 1.05, 0.45, 8), '#23805f', at(0, -0.21, 0));
-    body.add(new THREE.CylinderGeometry(0.42, 0.55, 0.3, 8), '#b6ffe4', at(0, 0.76, 0));
-    body.add(new THREE.CylinderGeometry(0.14, 0.22, 0.9, 6), '#1a4f46', at(0, -0.85, 0));
-    for (let i = 0; i < 4; i++) {
-      const a = i * TAU / 4 + 0.78;
-      body.add(new THREE.CylinderGeometry(0.08, 0.05, 0.8, 5), '#1f6a55', o => {
-        o.position.set(Math.cos(a) * 1.15, -0.65, Math.sin(a) * 1.15);
-        o.rotation.set(Math.sin(a) * -0.5, 0, Math.cos(a) * 0.5);
-      });
+    const body = new Builder(), lights = new Builder();
+    body.add(roughen(new THREE.IcosahedronGeometry(1, 2), 0.82, 0.25), '#3a4640', o => { o.position.y = 0.02; o.scale.set(1.5, 0.5, 0.95); });
+    for (let i = 0; i < 6; i++) { // Plates, from the head at +x to the tail
+      const x = 1.15 - i * 0.46, big = Math.sqrt(Math.max(0.1, 1 - (x / 1.9) ** 2));
+      const plate = roughen(new THREE.SphereGeometry(0.92 * big, 7, 3, 0, TAU, 0, 1.25), 0.9, 0.18);
+      body.add(plate, i % 2 ? '#7d9184' : '#5c6e62', o => { o.position.set(x, -0.12, 0); o.scale.set(0.5, 1.05, 1.15); o.rotation.z = -0.3 + i * 0.1; });
+      spine(body, [x - 0.1, 0.72 * big, 0], [-0.6, 1, 0], 0.35 + hash(i + 4) * 0.35, 0.1, '#2b332e');
+      if (i && i < 5) lights.add(new THREE.BoxGeometry(0.05, 0.3, 0.1), '#ffffff', o => { o.position.set(x + 0.23, 0.16, 0.98 * big); o.rotation.z = 0.25; });
     }
-    const lights = new Builder();
-    for (let i = 0; i < 10; i++) {
-      const a = i * TAU / 10;
-      lights.add(new THREE.SphereGeometry(0.13, 6, 5), '#ffffff', at(Math.sin(a) * 1.5, 0.2, Math.cos(a) * 1.5));
+    for (let i = 0; i < 8; i++) { // Hooked legs, hanging loose
+      const side = i % 2 ? 1 : -1, x = 0.95 - Math.floor(i / 2) * 0.58, out = 0.5 + hash(i) * 0.3;
+      limb(body, [[x, -0.15, side * 0.6], [x + 0.25, 0.05, side * (0.9 + out * 0.5)], [x + 0.1 + hash(i + 8) * 0.2, -0.75, side * (0.95 + out * 0.3)], [x - 0.15, -1.15 - hash(i + 2) * 0.3, side * 0.75]], 0.1, '#29312c');
     }
-    const turn = (o, e, t) => { o.rotation.y = t * 0.6; };
+    body.add(roughen(new THREE.IcosahedronGeometry(0.5, 1), 0.8, 0.35), '#6e4a38', o => { o.position.set(-0.15, -0.55, 0); o.scale.set(1.15, 0.95, 1); }); // The sac
+    body.add(new THREE.CylinderGeometry(0.2, 0.13, 0.35, 6), '#1c1512', at(-0.15, -1.05, 0));
+    for (const side of [-1, 1]) spine(body, [1.45, -0.08, side * 0.2], [1, -0.5, -side * 0.15], 0.6, 0.11, '#8d8468');
+    lights.add(new THREE.IcosahedronGeometry(0.09, 1), '#ffffff', at(1.38, 0.16, 0.32)).add(new THREE.IcosahedronGeometry(0.06, 1), '#ffffff', at(1.24, 0.28, 0.42));
+    const turn = (o, e, t) => { o.rotation.set(0, 0.45 * Math.sin(t * 0.35), 0.05 * Math.sin(t * 0.9)); };
     return [
       { geometry: body.build(), pose: turn },
-      { geometry: lights.build(), glow: true, pose: turn, color: e => (e.isOverTarget ? '#ff6a4a' : '#fff3b0') }
+      { geometry: lights.build(), glow: true, pose: turn, color: e => (e.isOverTarget ? '#ff4220' : '#c08a3a') }
     ];
   }
 
@@ -193,42 +237,50 @@ const Models3D = (() => {
   const LUMPS = [[-0.55, 0.2, 0, 0.72], [0.55, 0.15, 0.1, 0.66], [0, 0.72, -0.05, 0.6], [0, 0.1, 0.5, 0.58], [0.1, 0.2, -0.6, 0.66]];
 
   function lumps(body) {
-    LUMPS.forEach(([x, y, z, r], i) => body.add(new THREE.IcosahedronGeometry(r, 1), i % 2 ? '#d5ddd8' : '#ffffff', at(x, y, z)));
-    for (let i = 0; i < 8; i++) { // Roots
-      const a = i * TAU / 8;
-      body.add(new THREE.ConeGeometry(0.14, 1.1, 4), '#6f7f76', o => {
-        o.position.set(Math.cos(a) * 1.05, -0.45, Math.sin(a) * 1.05);
-        o.rotation.set(-Math.sin(a) * 0.95, 0, Math.cos(a) * 0.95);
-      });
+    LUMPS.forEach(([x, y, z, r], i) => body.add(roughen(new THREE.IcosahedronGeometry(r, 1), 0.8, 0.35), i % 2 ? '#a3ab9c' : '#cfd4c6', at(x, y, z)));
+    for (let i = 0; i < 11; i++) { // Roots, crawling away over the ground
+      const a = i * TAU / 11 + hash(i) * 0.4, far = 1.35 + hash(i + 5) * 0.6, x = Math.cos(a), z = Math.sin(a);
+      limb(body, [[x * 0.6, 0.1, z * 0.6], [x * 1.05, -0.15, z * 1], [x * far * 0.85, -0.6, z * far * 0.75], [x * far, -1.05, z * far * 0.8]], 0.17, i % 2 ? '#5b6355' : '#3f463b');
     }
     return body;
   }
 
-  // A clump of egg sacs, each with an eye looking out
+  // A clump of rotting sacs, split open, with something smouldering inside
   function nest() {
     const body = lumps(new Builder());
     const holes = [[-0.62, 0.3, 0.7], [0.62, 0.25, 0.74], [0, 0.82, 0.56], [-0.05, 0.05, 1.07]];
-    for (const [x, y, z] of holes) body.add(new THREE.TorusGeometry(0.19, 0.07, 5, 9), '#56665c', at(x, y, z));
+    const inside = new Builder(), glow = new Builder();
+    holes.forEach(([x, y, z], i) => {
+      const lean = o => { o.position.set(x, y, z); o.rotation.z = hash(i + 2) * 3; };
+      body.add(roughen(new THREE.TorusGeometry(0.22, 0.09, 5, 8), 0.85, 0.3), '#4b5245', o => { lean(o); o.scale.set(1.25, 0.8, 1); });
+      inside.add(new THREE.IcosahedronGeometry(0.2, 1), '#0c0a08', o => { lean(o); o.scale.set(1.2, 0.75, 0.5); });
+      glow.add(new THREE.IcosahedronGeometry(0.1, 1), '#ffffff', o => { lean(o); o.position.z += 0.07; o.scale.set(1.3, 0.45, 0.6); });
+    });
+    for (let i = 0; i < 6; i++) spine(body, [(i - 2.5) * 0.34, 0.75 + hash(i) * 0.3, -0.15], [(i - 2.5) * 0.25, 1, 0], 0.35 + hash(i + 7) * 0.4, 0.09, '#3a4036');
     return [
       { geometry: body.build(), tinted: true },
-      { geometry: eyes(holes.map(([x, y, z]) => [x, y, z, 0.15])), glow: true }
+      { geometry: inside.build() },
+      { geometry: glow.build(), glow: true, color: () => '#c8892e' }
     ];
   }
 
   // A nest grown into a crowned stronghold
   function fortress() {
-    const body = lumps(new Builder());
-    for (let i = 0; i < 9; i++) {
-      const a = i * TAU / 9, tall = i % 2 ? 1 : 1.5;
-      body.add(new THREE.ConeGeometry(0.17, tall, 4), '#8d9a92', o => {
-        o.position.set(Math.cos(a) * 0.72, 0.75 + tall * 0.3, Math.sin(a) * 0.72);
-        o.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
-      });
+    const body = lumps(new Builder()), dark = new Builder(), glow = new Builder();
+    for (let i = 0; i < 13; i++) { // Crooked towers of bone
+      const a = i * TAU / 13, tall = 0.9 + hash(i + 3) * 1.15, x = Math.cos(a) * 0.68, z = Math.sin(a) * 0.68;
+      const lean = (hash(i) - 0.5) * 0.5;
+      limb(body, [[x, 0.5, z], [x * 1.15, 0.5 + tall * 0.5, z * 1.1], [x * 1.1 + lean, 0.5 + tall, z]], 0.17, i % 3 ? '#8a8578' : '#55544a');
     }
-    body.add(new THREE.CylinderGeometry(1.18, 1.3, 0.3, 9), '#4c5852', at(0, -0.3, 0));
+    body.add(roughen(new THREE.CylinderGeometry(1.18, 1.42, 0.45, 9), 0.9, 0.2), '#33352f', at(0, -0.35, 0));
+    for (const [x, y, z, tall] of [[-0.5, 0.35, 0.82, 0.34], [0.5, 0.33, 0.86, 0.3], [0.02, 0.5, 0.8, 0.55], [0.27, 0.05, 1.06, 0.24], [-0.24, 0.02, 1.06, 0.26]]) { // Slits, with a furnace behind them
+      dark.add(new THREE.IcosahedronGeometry(1, 1), '#0b0807', o => { o.position.set(x, y, z); o.scale.set(tall * 0.42, tall * 0.72, 0.16); });
+      glow.add(new THREE.OctahedronGeometry(1, 0), '#ffffff', o => { o.position.set(x, y, z + 0.13); o.scale.set(tall * 0.13, tall * 0.5, 0.06); });
+    }
     return [
       { geometry: body.build(), tinted: true },
-      { geometry: eyes([[-0.5, 0.35, 0.82, 0.17], [0.5, 0.35, 0.86, 0.17], [0, 0.6, 0.72, 0.26]]), glow: true, color: () => '#ff8a6a' }
+      { geometry: dark.build() },
+      { geometry: glow.build(), glow: true, color: () => '#d8481c' }
     ];
   }
 
@@ -238,11 +290,12 @@ const Models3D = (() => {
     for (let i = 0; i < 7; i++) {
       const a = i * 2.4, lean = 0.15 + hash(i + 3) * 0.55, tall = 0.95 + hash(i + 8) * 0.75;
       const x = Math.cos(a) * Math.sin(lean), y = Math.cos(lean), z = Math.sin(a) * Math.sin(lean);
-      plant.add(new THREE.CylinderGeometry(0.035, 0.07, tall, 4), '#5d7f63', o => {
+      plant.add(new THREE.CylinderGeometry(0.035, 0.07, tall, 4), '#4a5046', o => {
         o.position.set(x * tall / 2, y * tall / 2 - 0.8, z * tall / 2);
         o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x, y, z));
       });
-      plant.add(new THREE.IcosahedronGeometry(0.17 + hash(i) * 0.12, 0), i % 2 ? '#ffffff' : '#d9d9d9', at(x * tall, y * tall - 0.8, z * tall));
+      plant.add(roughen(new THREE.IcosahedronGeometry(0.19 + hash(i) * 0.14, 1), 0.7, 0.5), i % 2 ? '#d6d2c6' : '#8f8a80', at(x * tall, y * tall - 0.8, z * tall));
+      spine(plant, [x * tall, y * tall - 0.9, z * tall], [x * 0.3, -1, 0], 0.3 + hash(i + 4) * 0.45, 0.05, '#6b6a5c'); // Drips
     }
     return [{ geometry: plant.build(), tinted: true }];
   }
@@ -254,7 +307,7 @@ const Models3D = (() => {
       const leaf = new THREE.ConeGeometry(0.17, tall, 4);
       leaf.scale(1, 1, 0.4);
       leaf.translate(0, tall / 2, 0);
-      plant.add(leaf, ['#ffffff', '#c9d2cc', '#9fb0a5'][i % 3], o => {
+      plant.add(leaf, ['#cbc7b8', '#88877a', '#4e4f46'][i % 3], o => {
         o.position.y = -0.85;
         o.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean);
       });
@@ -265,8 +318,12 @@ const Models3D = (() => {
   function capPlant() {
     const plant = new Builder();
     for (const [x, z, tall, r] of [[0, 0, 1.45, 0.62], [-0.5, 0.2, 0.95, 0.42], [0.52, 0.1, 0.75, 0.38], [0.15, 0.45, 0.45, 0.28]]) {
-      plant.add(new THREE.CylinderGeometry(r * 0.2, r * 0.32, tall, 5), '#a9b5ad', at(x, tall / 2 - 0.85, z));
-      plant.add(new THREE.ConeGeometry(r, r * 0.75, 8), '#ffffff', at(x, tall - 0.85 + r * 0.25, z));
+      plant.add(new THREE.CylinderGeometry(r * 0.2, r * 0.32, tall, 5), '#777468', at(x, tall / 2 - 0.85, z));
+      plant.add(roughen(new THREE.ConeGeometry(r, r * 0.75, 8, 2), 0.82, 0.3), '#cdc8b8', at(x, tall - 0.85 + r * 0.25, z));
+      for (let i = 0; i < 6; i++) { // Rags hanging from the rim
+        const a = i * TAU / 6 + r * 9;
+        spine(plant, [x + Math.cos(a) * r * 0.85, tall - 0.88, z + Math.sin(a) * r * 0.85], [0, -1, 0], r * (0.5 + hash(i + r * 30)), 0.05, '#67665a');
+      }
       plant.add(new THREE.CylinderGeometry(r * 0.95, r * 0.4, r * 0.2, 8), '#8d9a92', at(x, tall - 0.85 - r * 0.2, z));
     }
     return [{ geometry: plant.build(), tinted: true }];
@@ -275,38 +332,28 @@ const Models3D = (() => {
   // One joint of a reed, a unit long
   const reed = () => [{ geometry: new Builder().add(new THREE.CylinderGeometry(0.88, 1, 1.06, 5), '#ffffff').build(), tinted: true }];
 
-  // Worm: faces +x
+  // Worm: a blind maw ringed with teeth. Faces +x
   function wormHead() {
-    const head = new Builder();
-    head.add(new THREE.IcosahedronGeometry(1, 1), '#ffffff', o => { o.scale.set(1.1, 0.85, 0.9); });
-    for (const side of [-1, 1]) {
-      head.add(new THREE.ConeGeometry(0.2, 0.95, 4), '#6b746f', o => {
-        o.position.set(1.15, -0.15, side * 0.36);
-        o.rotation.set(side * 0.3, 0, -Math.PI / 2);
-      });
-      head.add(new THREE.ConeGeometry(0.12, 0.8, 4), '#c4ccc8', o => {
-        o.position.set(0.1, 0.95, side * 0.35);
-        o.rotation.set(side * 0.35, 0, 0.3);
-      });
+    const head = new Builder(), maw = new Builder();
+    head.add(roughen(new THREE.IcosahedronGeometry(1, 2), 0.82, 0.28), '#c4c4b6', o => { o.scale.set(1.15, 0.9, 0.92); });
+    head.add(roughen(new THREE.TorusGeometry(0.62, 0.2, 5, 10), 0.9, 0.2), '#8b7f74', o => { o.position.x = 0.85; o.rotation.y = Math.PI / 2; });
+    for (let i = 0; i < 7; i++) spine(head, [0.45 - (i % 4) * 0.35, 0.6, (i - 3) * 0.17], [-0.6, 1, (i - 3) * 0.15], 0.45 + hash(i) * 0.5, 0.1, '#4a4b42');
+    maw.add(new THREE.IcosahedronGeometry(0.6, 1), '#0d0707', o => { o.position.x = 0.9; o.scale.x = 0.35; });
+    for (const [count, radius, x, long] of [[11, 0.62, 1.05, 0.5], [7, 0.36, 1.05, 0.3]]) {
+      for (let i = 0; i < count; i++) {
+        const a = i * TAU / count, y = Math.cos(a), z = Math.sin(a);
+        spine(maw, [x, y * radius, z * radius], [0.9, -y * 0.75, -z * 0.75], long * (0.8 + hash(i) * 0.5), 0.07, '#b3a482');
+      }
     }
-    const look = new Builder();
-    for (const side of [-1, 1]) {
-      look.add(new THREE.SphereGeometry(0.24, 8, 6), '#ffffff', at(0.55, 0.32, side * 0.66));
-      look.add(new THREE.SphereGeometry(0.13, 6, 5), '#10142e', at(0.68, 0.34, side * 0.8));
-    }
-    return [{ geometry: head.build(), tinted: true }, { geometry: look.build(), glow: true }];
+    return [{ geometry: head.build(), tinted: true }, { geometry: maw.build() }];
   }
 
   function wormBody() {
     const body = new Builder();
-    body.add(new THREE.IcosahedronGeometry(1, 1), '#e2e8e5', o => { o.scale.set(0.95, 0.8, 0.85); });
-    body.add(new THREE.ConeGeometry(0.22, 0.7, 4), '#8f9a94', at(0, 0.95, 0));
-    for (const side of [-1, 1]) {
-      body.add(new THREE.ConeGeometry(0.1, 0.9, 4), '#7c8781', o => {
-        o.position.set(0, -0.35, side * 0.9);
-        o.rotation.x = side * 2.1;
-      });
-    }
+    body.add(roughen(new THREE.IcosahedronGeometry(1, 1), 0.84, 0.28), '#a9a99b', o => { o.scale.set(0.95, 0.82, 0.88); });
+    body.add(roughen(new THREE.CylinderGeometry(0.98, 0.92, 0.5, 8), 0.9, 0.16), '#56574d', o => { o.rotation.z = Math.PI / 2; o.scale.set(0.9, 1, 0.9); }); // A band of shell
+    for (const lean of [-0.4, 0, 0.4]) spine(body, [0, 0.72, lean * 0.9], [-0.5, 1, lean], 0.6 - Math.abs(lean) * 0.5, 0.13, '#3d3e36');
+    for (const side of [-1, 1]) limb(body, [[0, -0.3, side * 0.7], [0.15, -0.1, side * 1.15], [-0.1, -0.95, side * 1.3]], 0.11, '#45463d');
     return [{ geometry: body.build(), tinted: true }];
   }
 
@@ -316,35 +363,41 @@ const Models3D = (() => {
   function base() {
     const pad = new Builder();
     const flatten = o => { o.scale.z = 0.62; };
-    pad.add(new THREE.CylinderGeometry(50, 50, 4, 12), '#a9b5ec', o => { flatten(o); o.position.y = -2; });
-    pad.add(new THREE.CylinderGeometry(49, 38, 13, 12), '#6f78d8', o => { flatten(o); o.position.y = -10.5; });
-    pad.add(new THREE.CylinderGeometry(20, 20, 0.8, 12), '#ff9a55', o => { flatten(o); o.position.y = 0.2; });
-    pad.add(new THREE.CylinderGeometry(15, 15, 0.9, 12), '#b9c4f2', o => { flatten(o); o.position.y = 0.4; });
-    for (const x of [-32, -11, 11, 32]) pad.add(new THREE.CylinderGeometry(2, 3, 34, 5), '#4a529c', at(x, -32, 0));
-    pad.add(new THREE.SphereGeometry(16, 9, 5, 0, TAU, 0, Math.PI / 2), '#9db8ff', at(-24, 0, -24));
-    pad.add(new THREE.CylinderGeometry(7, 8, 14, 7), '#aab4ee', at(6, 7, -26));
-    pad.add(new THREE.CylinderGeometry(2.4, 4.5, 30, 6), '#aab4ee', at(45, 15, -4));
+    const box = (w, h, d, color, x, y, z) => pad.add(new THREE.BoxGeometry(w, h, d), color, at(x, y, z));
+    box(100, 4, 62, '#8f9297', 0, -2, 0); // Deck, on a frame of girders
+    for (const z of [-27, 27]) box(96, 5, 4, '#5a5d62', 0, -7, z);
+    for (const x of [-45, -23, 0, 23, 45]) box(3, 5, 56, '#4b4e53', x, -7.5, 0);
+    pad.add(new THREE.CylinderGeometry(20, 20, 0.8, 8), '#b07a3c', o => { flatten(o); o.position.y = 0.2; });
+    pad.add(new THREE.CylinderGeometry(16, 16, 0.9, 8), '#6f7275', o => { flatten(o); o.position.y = 0.4; });
+    for (const x of [-38, -13, 13, 38]) {
+      pad.add(new THREE.CylinderGeometry(1.8, 2.4, 40, 5), '#4d5056', at(x, -28, 0));
+      pad.add(new THREE.CylinderGeometry(0.9, 0.9, 38, 4), '#3f4247', o => { o.position.set(x + (x < 0 ? 12 : -12), -26, 0); o.rotation.z = x < 0 ? 0.75 : -0.75; });
+    }
+    box(30, 15, 13, '#7c8084', -28, 7.5, -23); // Bunker, with plant on the roof
+    box(33, 2, 15, '#54575b', -28, 15, -23);
+    box(8, 5, 7, '#66696d', -35, 18.5, -23);
+    pad.add(new THREE.CylinderGeometry(1.6, 2, 20, 6), '#5d5148', at(-19, 24, -25));
+    for (const x of [1, 14]) pad.add(new THREE.CylinderGeometry(5.6, 5.6, 17, 8), '#84756a', at(x, 8.5, -25)); // Fuel tanks
+    box(20, 2, 3, '#4b4e53', 7, 12, -18);
+    pad.add(new THREE.CylinderGeometry(1.8, 3.6, 30, 4), '#74787c', at(45, 15, -4));
 
     const dish = new Builder();
-    for (const [size, color, side] of [[13, '#eef1ff', 1], [12.4, '#b4c0ee', -1]]) { // Back, then the hollow front
+    for (const [size, color, side] of [[13, '#a7a9a8', 1], [12.4, '#6d7073', -1]]) { // Back, then the hollow front
       dish.add(new THREE.SphereGeometry(size, 9, 4, 0, TAU, 0, 1.05), color, o => {
         o.rotation.x = -Math.PI / 2 - 0.35;
         o.position.set(0, 10, 9);
         o.scale.x = side; // Mirrored, which makes it face inwards
       });
     }
-    dish.add(new THREE.ConeGeometry(1.4, 9, 4), '#ff9a55', o => { o.rotation.x = 1.2; o.position.set(0, 5, 0); });
+    dish.add(new THREE.ConeGeometry(1.4, 9, 4), '#8a5a34', o => { o.rotation.x = 1.2; o.position.set(0, 5, 0); });
 
     const lights = new Builder();
-    for (let i = 0; i < 12; i++) {
-      const a = i * TAU / 12;
-      lights.add(new THREE.SphereGeometry(1.7, 6, 5), '#ffffff', at(Math.cos(a) * 49, -4.5, Math.sin(a) * 31));
-    }
-    lights.add(new THREE.SphereGeometry(3, 6, 5), '#ffffff', at(-24, 6, -9));
+    for (const x of [-48, -16, 16, 48]) lights.add(new THREE.BoxGeometry(2.6, 1.6, 1.5), '#ffffff', at(x, -4, 31));
+    for (const x of [-37, -31, -25]) lights.add(new THREE.BoxGeometry(3.8, 2.2, 1), '#ffffff', at(x, 9.5, -16.4));
     return [
       { geometry: pad.build() },
       { geometry: dish.build(), pose: (o, e) => { o.position.set(45, 30, -4); o.rotation.y = e.radarAngle || 0; } },
-      { geometry: lights.build(), glow: true, color: e => (e.health < e.maxHealth * 0.5 ? '#ff5a4a' : '#8fe9ff') }
+      { geometry: lights.build(), glow: true, color: e => (e.health < e.maxHealth * 0.5 ? '#e0402a' : '#e2b66a') }
     ];
   }
 
@@ -355,7 +408,7 @@ const Models3D = (() => {
     return [
       { geometry: shell.build(), pose: (o, e, t) => o.rotation.set(0.3, t, 0) },
       {
-        geometry: new Builder().add(new THREE.TorusGeometry(1.2, 0.06, 4, 24), '#ff9a80').build(), glow: true,
+        geometry: new Builder().add(new THREE.TorusGeometry(1.2, 0.06, 4, 24), '#d0543a').build(), glow: true,
         pose: (o, e, t) => o.rotation.set(1.25 + 0.2 * Math.sin(t), 0, 0)
       }
     ];
@@ -397,7 +450,7 @@ const Models3D = (() => {
       { geometry: frame.build() },
       { geometry: drill.build(), pose: (o, e, t) => { o.position.y = e.isInCluster ? 0.25 * Math.sin(t * 5) : 0; } },
       {
-        geometry: new Builder().add(fuel, '#ff5a4a').build(), glow: true,
+        geometry: new Builder().add(fuel, '#b8452e').build(), glow: true,
         pose: (o, e) => { o.position.set(-0.62, -0.7, 0); o.scale.y = Math.max(0.02, e.energyGenerated / 100); }
       }
     ];
@@ -421,7 +474,7 @@ const Models3D = (() => {
       { geometry: hull.build() },
       {
         geometry: new Builder().add(new THREE.SphereGeometry(0.28, 8, 6), '#ffffff', at(0.6, 0.26, 0)).build(), glow: true,
-        color: e => (e.currentTarget ? '#ff5a4a' : e.state === 'bomb' ? '#4a8aff' : '#7fe6ff')
+        color: e => (e.currentTarget ? '#e0442c' : e.state === 'bomb' ? '#5a82b0' : '#9fc4c0')
       }
     ];
   }
@@ -436,15 +489,15 @@ const Models3D = (() => {
     leg.translate(0, -0.35, 0);
     const arm = new THREE.BoxGeometry(0.24, 0.72, 0.22);
     arm.translate(0, -0.3, 0);
-    const limb = (shape, color, y, z, swing) => ({
+    const swinging = (shape, color, y, z, swing) => ({
       geometry: new Builder().add(shape, color).build(), tinted: true,
       pose: (o, e) => { o.position.set(0, y, z); o.rotation.z = Math.sin(e.pos.x * 0.18) * swing; }
     });
     return [
       { geometry: body.build(), tinted: true },
-      { geometry: new Builder().add(new THREE.SphereGeometry(0.42, 8, 6), '#ffb84a', at(0.3, 1.02, 0)).build(), glow: true },
-      limb(leg, '#c4ccdc', -0.28, 0.23, 0.6), limb(leg, '#c4ccdc', -0.28, -0.23, -0.6),
-      limb(arm, '#dfe5f2', 0.42, 0.55, -0.5), limb(arm, '#dfe5f2', 0.42, -0.55, 0.5)
+      { geometry: new Builder().add(new THREE.SphereGeometry(0.42, 8, 6), '#b08a4a', at(0.3, 1.02, 0)).build(), glow: true },
+      swinging(leg, '#c4ccdc', -0.28, 0.23, 0.6), swinging(leg, '#c4ccdc', -0.28, -0.23, -0.6),
+      swinging(arm, '#dfe5f2', 0.42, 0.55, -0.5), swinging(arm, '#dfe5f2', 0.42, -0.55, 0.5)
     ];
   }
 
@@ -499,7 +552,7 @@ const Models3D = (() => {
     body.add(new THREE.CylinderGeometry(0.62, 0.38, 0.2, 6), '#8f9bc0', o => { o.position.y = 0.11; o.scale.z = 0.8; });
     body.add(new THREE.BoxGeometry(0.34, 0.14, 0.34), '#f0441f', at(-0.05, 0.7, 0));
     body.add(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 6), '#5d6a94', o => { o.position.set(0.62, 0.52, 0); o.rotation.z = -Math.PI / 2 + 0.1; });
-    window.add(new THREE.IcosahedronGeometry(0.2, 1), '#7fe6ff', o => { o.position.set(0.4, 0.42, 0); o.scale.set(0.7, 0.8, 1.5); });
+    window.add(new THREE.IcosahedronGeometry(0.2, 1), '#c9a45c', o => { o.position.set(0.4, 0.42, 0); o.scale.set(0.7, 0.8, 1.5); });
     leg.add(new THREE.BoxGeometry(0.15, 0.44, 0.13), '#9aa6cc', o => { o.position.set(0.1, -0.17, 0); o.rotation.z = 0.5; });
     leg.add(new THREE.BoxGeometry(0.11, 0.42, 0.1), '#6c789f', o => { o.position.set(0.12, -0.5, 0); o.rotation.z = -0.35; });
     leg.add(new THREE.BoxGeometry(0.34, 0.08, 0.24), '#4a5580', at(0.07, -0.7, 0));
@@ -532,7 +585,7 @@ const Models3D = (() => {
     return [
       { geometry: body.build(), tinted: true },
       { geometry: blades.build(), pose: (o, e, t) => { o.position.y = 0.03 * Math.sin(t * 40); } },
-      { geometry: eyes([[0, 0.02, 0.5, 0.17]]), glow: true, color: () => '#7fe6ff' }
+      { geometry: embers([[0, 0.02, 0.5, 0.13]]), glow: true, color: () => '#9fc4c0' }
     ];
   }
 
@@ -562,16 +615,6 @@ const Models3D = (() => {
   const sliver = () => [{ geometry: new Builder().add(new THREE.BoxGeometry(2.2, 0.9, 0.3), '#ffffff').build(), glow: true, tinted: true }];
   const chip = () => [{ geometry: new Builder().add(new THREE.BoxGeometry(15, 11, 1.5), '#ffffff').build(), glow: true, tinted: true }];
 
-  // Pushes the corners of a shape in and out. Corners that share a position move together
-  function roughen(shape, least, extra) {
-    const p = shape.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const bulge = least + extra * hash(Math.round(p.getX(i) * 50) + Math.round(p.getY(i) * 50) * 3 + Math.round(p.getZ(i) * 50) * 7);
-      p.setXYZ(i, p.getX(i) * bulge, p.getY(i) * bulge, p.getZ(i) * bulge);
-    }
-    return shape;
-  }
-
   function meteor() {
     const cracks = new Builder();
     for (let i = 0; i < 7; i++) {
@@ -596,10 +639,10 @@ const Models3D = (() => {
   // A teleporting shard. The broken ring has a radius of 1, and is drawn at the shard's reach
   function rift() {
     const ring = new Builder();
-    for (let i = 0; i < 8; i++) ring.add(new THREE.TorusGeometry(1, 0.018, 3, 4, TAU / 8 * 0.45), '#8f6cff', o => { o.rotation.z = i * TAU / 8; });
+    for (let i = 0; i < 8; i++) ring.add(new THREE.TorusGeometry(1, 0.018, 3, 4, TAU / 8 * 0.45), '#6c5a96', o => { o.rotation.z = i * TAU / 8; });
     return [
       {
-        geometry: new Builder().add(new THREE.TetrahedronGeometry(0.21, 0), '#7ff6ff').add(new THREE.TetrahedronGeometry(0.21, 0), '#e2fdff', o => { o.rotation.z = Math.PI / 2; }).build(),
+        geometry: new Builder().add(new THREE.TetrahedronGeometry(0.21, 0), '#8cb8b8').add(new THREE.TetrahedronGeometry(0.21, 0), '#e2fdff', o => { o.rotation.z = Math.PI / 2; }).build(),
         glow: true, pose: (o, e) => o.rotation.set(e.rotation, e.rotation * 0.7, 0)
       },
       { geometry: ring.build(), glow: true, pose: (o, e, t) => { o.rotation.z = t * 0.5; } }
@@ -610,9 +653,9 @@ const Models3D = (() => {
     const hoop = (radius, color) => new Builder().add(new THREE.TorusGeometry(radius, 0.06, 4, 18), color).build();
     return [
       { geometry: new Builder().add(new THREE.IcosahedronGeometry(0.5, 0), '#1c0838').build(), glow: true, pose: (o, e, t) => o.rotation.set(t, t * 2, 0) },
-      { geometry: hoop(0.85, '#f08cff'), glow: true, pose: (o, e, t) => o.rotation.set(1.1, t * 2.1, 0) },
-      { geometry: hoop(1.2, '#9a6cff'), glow: true, pose: (o, e, t) => o.rotation.set(t * 1.3, 0.8, 0) },
-      { geometry: hoop(1.6, '#6ad8ff'), glow: true, pose: (o, e, t) => o.rotation.set(0.5, -t, t * 0.6) }
+      { geometry: hoop(0.85, '#a070a8'), glow: true, pose: (o, e, t) => o.rotation.set(1.1, t * 2.1, 0) },
+      { geometry: hoop(1.2, '#6a5490'), glow: true, pose: (o, e, t) => o.rotation.set(t * 1.3, 0.8, 0) },
+      { geometry: hoop(1.6, '#6a98a4'), glow: true, pose: (o, e, t) => o.rotation.set(0.5, -t, t * 0.6) }
     ];
   }
 
@@ -717,7 +760,7 @@ const Models3D = (() => {
         o.position.set(Math.cos(a + 0.4) * 0.8, y * 0.6, Math.sin(a + 0.4) * 0.8);
         o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a + 0.4), y, Math.sin(a + 0.4)).normalize());
       });
-      heart.add(new THREE.IcosahedronGeometry(0.13, 0), i % 2 ? '#7a6cff' : '#7ff0ff', at(Math.cos(a + 0.2) * 0.74, y + 0.2, Math.sin(a + 0.2) * 0.74));
+      heart.add(new THREE.IcosahedronGeometry(0.13, 0), i % 2 ? '#6a5c98' : '#86aaa4', at(Math.cos(a + 0.2) * 0.74, y + 0.2, Math.sin(a + 0.2) * 0.74));
     }
     return [{ geometry: body.build() }, { geometry: heart.build(), glow: true }];
   }
@@ -734,7 +777,7 @@ const Models3D = (() => {
       for (const shape of [mark, belly]) {
         shape.scale(1, 1, 0.3);
         shape.translate(0, -0.1, 0.88);
-        drop.add(shape, '#2f8cff', o => { o.rotation.y = turn * TAU / 4; });
+        drop.add(shape, '#5f8ea8', o => { o.rotation.y = turn * TAU / 4; });
       }
     }
     return [{ geometry: box.build() }, { geometry: drop.build(), glow: true }];
@@ -808,7 +851,7 @@ const Models3D = (() => {
   }
 
   return {
-    Builder, at,
+    Builder, at, roughen,
     bar, flake, sliver, chip, meteor, diamond, rift, vortex, shield, idol, crate, relic, arrow, pad, earth, moon,
     parachute, cage, cord, pointer,
     alien, hunter, zapper, destroyer, nest, fortress, bulbPlant, leafPlant, capPlant, reed, wormHead, wormBody,

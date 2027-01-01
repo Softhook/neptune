@@ -58,7 +58,7 @@ class Nest extends Entity {
     }
 
     // Draw health bar
-    fill(0, 255, 0);
+    fillHealth();
     rect(-this.size / 2, -this.size / 2 - 10, this.size * (this.health / 5), 5);
 
     pop();

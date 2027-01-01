@@ -48,7 +48,7 @@ class AlienFortress extends Nest {
     }
 
     // Draw health bar (adjusted for higher max health)
-    fill(255, 0, 0);
+    fillDamage();
     rect(-this.size / 2, -this.size / 2 - 15, this.size * (this.health / this.maxHealth), 8);
 
     pop();

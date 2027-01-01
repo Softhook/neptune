@@ -3,9 +3,9 @@
 //
 // The game's font has no brackets, and its small letters are decorated, so text here is in capitals.
 const Menus = (() => {
-  const INK = 'rgba(10, 17, 48, 0.84)';
-  const LINE = 'rgba(122, 162, 255, 0.55)';
-  const WHITE = '#f4f8ff', SOFT = '#a9bdf0', GOLD = '#ffc14a', RED = '#ff6a4a', GREEN = '#7dffa0', CYAN = '#7fe6ff';
+  const INK = 'rgba(12, 14, 16, 0.86)';
+  const LINE = 'rgba(134, 146, 142, 0.5)';
+  const WHITE = '#e2dfd2', SOFT = '#a3ada8', GOLD = '#cf9a42', RED = '#d4502f', GREEN = '#9db068', CYAN = '#8fb4b0';
   const ARROWS = { LEFT: Math.PI, RIGHT: 0, UP: -Math.PI / 2, DOWN: Math.PI / 2 };
 
   // --- Building blocks ---
@@ -35,7 +35,7 @@ const Menus = (() => {
       ctx.moveTo(x + ax * w, y + ay * h);
       ctx.lineTo(x + bx * w, y + by * h);
       ctx.lineTo(x + cx * w, y + cy * h);
-      ctx.fillStyle = `rgba(120, 160, 255, ${shine})`;
+      ctx.fillStyle = `rgba(140, 152, 148, ${shine})`;
       ctx.fill();
     });
     ctx.restore();
@@ -73,14 +73,14 @@ const Menus = (() => {
     const ctx = drawingContext;
     ctx.save();
     cutCorners(x, y - size / 2 + 3, wide, size, size * 0.2);
-    ctx.fillStyle = '#5570c4';
+    ctx.fillStyle = '#55605f';
     ctx.fill();
     cutCorners(x, y - size / 2, wide, size, size * 0.2);
-    ctx.fillStyle = '#e6eeff';
+    ctx.fillStyle = '#b9b6a8';
     ctx.fill();
     ctx.restore();
-    if (ARROWS[label] !== undefined) arrow(x + wide / 2, y, ARROWS[label], size * 0.24, '#16235c');
-    else write(label, x + wide / 2, y, size * 0.5, '#16235c', CENTER);
+    if (ARROWS[label] !== undefined) arrow(x + wide / 2, y, ARROWS[label], size * 0.24, '#1d2122');
+    else write(label, x + wide / 2, y, size * 0.5, '#1d2122', CENTER);
     return wide;
   }
 
@@ -138,13 +138,13 @@ const Menus = (() => {
 
   function shade(strength) {
     noStroke();
-    fill(6, 10, 32, strength * 255);
+    fill(8, 9, 10, strength * 255);
     rect(0, 0, width, height);
   }
 
   // --- Screens ---
   function loading(progress) {
-    background(7, 11, 32);
+    background(10, 12, 14);
     const wide = width * 0.5, x = (width - wide) / 2, y = height / 2 + 10;
     write('LOADING', width / 2, height / 2 - 50, 46, WHITE, CENTER);
     panel(x, y, wide, 26, { cut: 8 });
@@ -202,7 +202,7 @@ const Menus = (() => {
 
     const half = (wide - gap) / 2;
     [['1', 'SOLO', 'YOU AGAINST THE ALIENS'], ['2', 'TWO PLAYERS', 'HUMAN AGAINST ALIEN COMMANDER']].forEach(([label, name, note], i) => {
-      const x = left + i * (half + gap), line = `rgba(255, 193, 74, ${(0.35 + 0.6 * glowing()).toFixed(2)})`;
+      const x = left + i * (half + gap), line = `rgba(207, 154, 66, ${(0.35 + 0.6 * glowing()).toFixed(2)})`;
       panel(x, 212, half, 112, { line });
       keyCap(label, x + 30, 268, 62);
       write(name, x + 122, 252, 32, WHITE);
@@ -229,14 +229,14 @@ const Menus = (() => {
 
   function gameOver() {
     shade(0.35);
-    lettering([{ text: 'GAME OVER', y: 110, size: 130, color: '#ff5a3a' }]);
+    lettering([{ text: 'GAME OVER', y: 110, size: 130, color: '#a8351c' }]);
     panel(width / 2 - 260, height / 2 + 30, 520, 190);
     facts([['LEVEL', level], ['MONEY', money]]);
     prompt('PRESS ENTER', width / 2, height / 2 + 172, 18);
   }
 
   function victory() {
-    backdrop({ planet: 'earth', flyers: 'escort', lettering: [{ text: 'VICTORY', y: 385, size: 120, color: '#ffc14a' }] });
+    backdrop({ planet: 'earth', flyers: 'escort', lettering: [{ text: 'VICTORY', y: 385, size: 120, color: '#cf9a42' }] });
     const ctx = drawingContext, dusk = ctx.createLinearGradient(0, height * 0.6, 0, height);
     dusk.addColorStop(0, 'rgba(2, 3, 8, 0)');
     dusk.addColorStop(0.45, 'rgba(2, 3, 8, 0.75)');
@@ -250,7 +250,7 @@ const Menus = (() => {
   }
 
   function error() {
-    background(7, 11, 32);
+    background(10, 12, 14);
     panel(width / 2 - 320, height / 2 - 110, 640, 220, { line: RED });
     write('SOMETHING WENT WRONG', width / 2, height / 2 - 35, 32, RED, CENTER);
     write('PRESS ANY KEY TO RESTART', width / 2, height / 2 + 35, 18, WHITE, CENTER);
@@ -268,13 +268,13 @@ const Menus = (() => {
 
     entries.forEach((upgrade, i) => {
       const middle = y + 82 + rowHeight * (i + 0.5), chosen = i === selected, full = upgrade.level >= upgrade.maxLevel;
-      if (chosen) panel(x + 16, middle - 20, wide - 32, 40, { cut: 10, fill: 'rgba(76, 112, 232, 0.6)', line: GOLD });
+      if (chosen) panel(x + 16, middle - 20, wide - 32, 40, { cut: 10, fill: 'rgba(92, 104, 102, 0.55)', line: GOLD });
       write(upgrade.description.toUpperCase(), x + 40, middle, 18, full ? SOFT : WHITE);
       if (upgrade.maxLevel <= 10) { // A gem for each level
         for (let level = 0; level < upgrade.maxLevel; level++) {
           const gx = x + 500 + level * 17;
           noStroke();
-          fill(level < upgrade.level ? CYAN : '#33447e');
+          fill(level < upgrade.level ? CYAN : '#3b4344');
           quad(gx, middle - 8, gx + 6, middle, gx, middle + 8, gx - 6, middle);
         }
       } else {

@@ -4,7 +4,7 @@
 // Effects3D.types has the same form as the table in objects3d.js.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
 const Effects3D = (() => {
-  const { clamp, hash } = Maths3D;
+  const { clamp, hash, dull } = Maths3D;
   const TAU = Math.PI * 2;
   let along; // The x axis. Made on first use, so that this file loads without Three.js
 
@@ -49,7 +49,7 @@ const Effects3D = (() => {
     }
   }
 
-  const FREEZE = [[92, 128, 255], [190, 214, 255]], REPEL = [[255, 92, 84], [255, 176, 140]], ZAP = [[40, 226, 255], [214, 252, 255]];
+  const FREEZE = [[96, 122, 168], [170, 186, 200]], REPEL = [[184, 66, 46], [206, 142, 104]], ZAP = [[92, 168, 184], [206, 224, 222]];
 
   function rings() {
     const list = [];
@@ -69,7 +69,7 @@ const Effects3D = (() => {
     }
     for (const explosion of explosions) { // A skirt of hot gas, flying out past the fireball
       const left = clamp(explosion.lifetime / 30, 0, 1), radius = explosion.maxSize * 0.85 * Math.sqrt(1 - left);
-      const rgb = explosion.outerColor.levels.slice(0, 3).map(v => v + (255 - v) * left * 0.5);
+      const rgb = dull(explosion.outerColor.levels.slice(0, 3), 0.5, 0.8).map(v => v + (255 - v) * left * 0.35);
       const count = clamp(Math.round(explosion.maxSize * 0.35), 10, 26);
       const spot = i => {
         const angle = i / count * TAU;

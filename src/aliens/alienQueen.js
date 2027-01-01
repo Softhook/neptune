@@ -332,9 +332,9 @@ class AlienQueen extends Entity {
     const healthBarX = -healthBarWidth / 2;
     let healthBarY = -this.size / 2 - healthBarHeight - 10;
     if (Scene3D.active) healthBarY = max(healthBarY - this.size * 0.14, 12 - this.pos.y); // Clear of the crown, but on screen
-    fill(255, 0, 0);
+    fillDamage();
     rect(healthBarX, healthBarY, healthBarWidth, healthBarHeight);
-    fill(0, 255, 0);
+    fillHealth();
     const healthWidth = (this.health / this.maxHealth) * healthBarWidth;
     rect(healthBarX, healthBarY, healthWidth, healthBarHeight);
     pop();

@@ -33,6 +33,10 @@ A variable used by several files belongs in `core/state.js`. Put a new file in `
 
 To give a new entity a 3D look, add a model to `models3d.js` and an entry to the table in `objects3d.js`, and skip its 2D drawing when `Scene3D.active` is true.
 
+The 3D look is dirty and gloomy: diseased creatures and worn machinery, not bright toys. `partMaterial()` in `scene3d.js` drains and dirties the colour of every lit part, so choose its colour a little brighter than it should end up. Glowing parts (`glow: true`) skip this: keep them few, small and dull. Avoid round white eyes, saucers, domes and pure colours. `Scene3D.drawLens()` adds the dark corners and film grain. Keep it murky rather than black: there should still be colour and light.
+
+Copying the 3D picture on to the p5 canvas, and sums done for every pixel, are the slow parts on a large screen, and `npm run bench` does not show the graphics card's share. Render everything into one picture and copy it once (`drawTerrain()`), and take noise from `noiseMap` instead of working it out in a shader.
+
 ### Entity System Patterns
 All game entities inherit from `Entity` base class with `pos`, `vel`, `size` properties. Key patterns:
 - **Static collections**: `Alien.aliens[]`, `MoonBase.moonBases[]`, `Bullet.activeObjects[]`

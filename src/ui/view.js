@@ -2,6 +2,17 @@ function isInView(pos, size) {
   return pos.x + size > viewLeft && pos.x - size < viewRight && pos.y + size > viewTop && pos.y - size < viewBottom;
 }
 
+// The colours of health bars, which are less vivid in 3D
+function fillHealth() {
+  if (Scene3D.active) fill(146, 152, 92);
+  else fill(0, 255, 0);
+}
+
+function fillDamage() {
+  if (Scene3D.active) fill(128, 38, 28);
+  else fill(255, 0, 0);
+}
+
 function drawInView(things, sizeOf = thing => thing.size) {
   for (const thing of things) if (isInView(thing.pos, sizeOf(thing))) thing.draw();
 }
@@ -57,7 +68,7 @@ function drawGame() {
 
   magneticStorm.draw();
 
-  drawSurface(cameraShake.x, cameraShake.y);
+  drawSurface(cameraShake.x, cameraShake.y); // In 3D this draws everything, and the calls below add only their 2D extras
   noStroke();
   if (!Scene3D.active) drawClusterOverlays();
 
@@ -76,7 +87,6 @@ function drawGame() {
   if (alienKing) alienKing.draw();
 
   Particle.drawParticles();
-  if (Scene3D.active) Scene3D.drawForeground(); // The calls around this then add only their 2D extras
   Alien.drawAliens();
   Zapper.drawZappers();
   Destroyer.drawDestroyers();
@@ -113,6 +123,7 @@ function drawGame() {
 
   pop();
 
+  if (Scene3D.active) Scene3D.drawLens();
   MapLabel.drawBottomOverlay();
 
   if (Scene3D.active) {
@@ -137,7 +148,7 @@ function drawGameOver() {
   translate(-cameraOffset, 0);
   drawBackground();
   drawSurface();
-  if (Scene3D.active) Scene3D.drawForeground();
   pop();
+  if (Scene3D.active) Scene3D.drawLens();
   Menus.gameOver();
 }

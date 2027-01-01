@@ -24,20 +24,20 @@ const Scene3D = (() => {
   const SLOPES = [[460, 330, 215, 120, 36], [-36, -110, -200, -300]];
   const PLAY_ROW = ROWS.indexOf(0);
 
-  const FRONT_LAYER = 1;      // Creatures, shots and the ship are drawn again on their own, in front of p5's bosses
+  const FRONT_LAYER = 1;      // Creatures and shots are drawn again in front of the hills and bosses, and the ship in front of those
   const SHIP_LAYER = 2;
   const SHIP_SCALE = 15;
 
   // Sky colours from top to horizon, for night, dawn, day and dusk
   const SKY = [
-    [[11, 26, 54], [33, 70, 106], [99, 151, 161]],
-    [[74, 109, 148], [219, 160, 132], [255, 228, 184]],
-    [[63, 143, 184], [158, 210, 210], [246, 239, 212]],
-    [[57, 48, 92], [183, 87, 106], [255, 189, 130]]
+    [[10, 17, 31], [26, 46, 64], [72, 104, 112]],
+    [[38, 46, 60], [104, 86, 78], [168, 138, 106]],
+    [[46, 68, 80], [99, 122, 124], [168, 169, 146]],
+    [[32, 26, 42], [98, 54, 54], [168, 102, 69]]
   ];
-  const ROCK_LOW = [26, 48, 140];
-  const ROCK_MID = [52, 96, 205];
-  const ICE = [196, 230, 255];
+  const ROCK_LOW = [20, 30, 62];
+  const ROCK_MID = [55, 78, 124];
+  const ICE = [150, 168, 176];
 
   let ready = false;
   let enabled = true;
@@ -47,9 +47,9 @@ const Scene3D = (() => {
   let terrainDirty = true, repaint = false;
   let shipModel, earthModel, moonModel;
   let swarms = [];
-  const swayTime = { value: 0 }, selfLight = { value: 0.4 };
+  const swayTime = { value: 0 }, selfLight = { value: 0.4 }, rimLight = { value: null };
 
-  const { clamp, mix, mixColor, smooth, hash } = Maths3D;
+  const { clamp, mix, mixColor, smooth, hash, dull } = Maths3D;
 
   // Smooth noise that repeats after `period` whole steps of x, so it can go round the world
   const valueNoise = (x, y, period) => {
@@ -72,7 +72,7 @@ const Scene3D = (() => {
   // --- Terrain ---
   function rockColor(y, upness, crest) {
     const base = mixColor(ROCK_LOW, ROCK_MID, smooth(20, 330, y));
-    const ice = smooth(0.8, 0.97, upness) * 0.5 + smooth(330, 520, y) * 0.35 + crest * 0.4;
+    const ice = smooth(0.8, 0.97, upness) * 0.38 + smooth(330, 520, y) * 0.2 + crest * 0.34;
     return mixColor(base, ICE, clamp(ice, 0, 0.9));
   }
 
@@ -92,7 +92,7 @@ const Scene3D = (() => {
   function stained(color, x, z) {
     for (const stain of stains) {
       const d = Math.hypot(wrapDx(x - stain.x), z);
-      if (d < STAIN_RADIUS) color = mixColor(color, stain.color, 0.75 * smooth(STAIN_RADIUS, 30, d));
+      if (d < STAIN_RADIUS) color = mixColor(color, dull(stain.color, 0.6, 0.72), 0.75 * smooth(STAIN_RADIUS, 30, d));
     }
     return color;
   }
@@ -114,14 +114,32 @@ const Scene3D = (() => {
     });
   }
 
+  // Soot and run-off on the rock. The number of cells in a lap is a multiple of the noise's own size, so there is no seam
+  function rockMaterial() {
+    const material = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#000000' });
+    const cells = size => (Math.max(1, Math.round(worldWidth / size / NOISE_SIZE)) * NOISE_SIZE / worldWidth).toFixed(8);
+    material.onBeforeCompile = shader => {
+      shader.uniforms.noiseMap = noiseMap;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 spot;\nvarying float steep;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = position;\nsteep = smoothstep(0.15, 0.7, 1.0 - abs(normal.y));');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 spot;\nvarying float steep;\n${NOISE}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float runs = lump(vec3(spot.x * ${cells(13)}, spot.y * 0.011, spot.z * 0.05));
+          float patches = lump(vec3(spot.x * ${cells(110)}, spot.y * 0.012, spot.z * 0.009));
+          diffuseColor.rgb *= mix(1.0, mix(0.62, 1.14, smoothstep(0.2, 0.75, runs)), steep) * mix(0.8, 1.1, patches);`);
+    };
+    material.customProgramCacheKey = () => `rock ${worldWidth}`;
+    return material;
+  }
+
   function makeMesh(floats) {
     const geometry = new THREE.BufferGeometry();
     for (const name of ['position', 'normal', 'color']) {
       geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(floats), 3));
     }
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.85, metalness: 0
-    }));
+    const mesh = new THREE.Mesh(geometry, rockMaterial());
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;
@@ -315,7 +333,7 @@ const Scene3D = (() => {
     const geometry = new THREE.ConeGeometry(0.3, 1, 5);
     geometry.translate(0, 0.42, 0);
     const material = new THREE.MeshStandardMaterial({
-      color: '#9fd0f2', flatShading: true, roughness: 0.4, metalness: 0.1, emissive: '#3f86c8', emissiveIntensity: 0.2
+      color: '#647e8a', flatShading: true, roughness: 0.35, metalness: 0.1, emissive: '#33566a', emissiveIntensity: 0.2
     });
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion();
@@ -339,7 +357,7 @@ const Scene3D = (() => {
     hull.position.x = 0.43; // Puts the tail on the ground when the ship is landed
     group.add(hull);
     const paint = (color, glow = 0.16) => new THREE.MeshStandardMaterial({
-      color, flatShading: true, roughness: 0.5, metalness: 0.1, emissive: color, emissiveIntensity: glow
+      color, flatShading: true, roughness: 0.55, metalness: 0.25, emissive: color, emissiveIntensity: glow
     });
     const add = (geometry, material, x, y, z) => {
       const mesh = new THREE.Mesh(geometry, material);
@@ -348,7 +366,7 @@ const Scene3D = (() => {
       hull.add(mesh);
       return mesh;
     };
-    const white = paint('#e8eefc'), orange = paint('#f0441f', 0.3);
+    const white = paint('#bec2c0'), orange = paint('#bb401e', 0.28);
 
     add(new THREE.ConeGeometry(0.52, 2.7, 6), white, 0.25, 0, 0).rotation.z = -Math.PI / 2;
     for (const side of [-1, 1]) {
@@ -360,7 +378,7 @@ const Scene3D = (() => {
       add(wing, orange, 0, 0, side * 0.2).rotation.x = side * Math.PI / 2;
     }
     add(new THREE.ConeGeometry(0.32, 1, 3), orange, -0.65, 0.42, 0).scale.z = 0.25;
-    add(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: '#7fe6ff' }), 0.55, 0.26, 0);
+    add(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: '#9fc4c0' }), 0.55, 0.26, 0);
 
     const flame = new THREE.Group();
     flame.position.x = -1.1;
@@ -401,7 +419,7 @@ const Scene3D = (() => {
   function buildEarth() {
     const group = new THREE.Group();
     for (const { geometry } of Models3D.earth()) {
-      const material = partMaterial(false);
+      const material = partMaterial(false, { dirt: 0 });
       material.fog = false; // Haze would hide it completely at this distance
       group.add(new THREE.Mesh(geometry, material));
     }
@@ -426,7 +444,7 @@ const Scene3D = (() => {
     const x = width * 0.78 - cameraOffset * 0.045 + 60 + margin;
     return { x: ((x % span) + span) % span - margin, y: 175, r: 62 };
   }
-  const moonColor = horizon => mixColor(horizon, [245, 240, 235], 0.55);
+  const moonColor = horizon => mixColor(horizon, [178, 172, 158], 0.5);
 
   function buildMoon() {
     const material = partMaterial(false);
@@ -445,7 +463,7 @@ const Scene3D = (() => {
     moonModel.rotation.set(0.1, 0.35 * Math.sin(gameFrame * 0.0008), 0.25);
     sendBack(moonModel, EARTH_Z);
     const [, middle, horizon] = skyColors();
-    moonModel.material.color.copy(toColor(moonColor(horizon))).multiplyScalar(mix(0.56, 0.74, nightAmount()));
+    moonModel.material.color.copy(toColor(moonColor(horizon))).multiplyScalar(mix(0.72, 0.9, nightAmount()));
     moonModel.material.emissive.copy(toColor(middle)).multiplyScalar(0.42 * (1 - Weather3D.light().eclipse)); // The sky shines through its dark side
   }
 
@@ -460,22 +478,65 @@ const Scene3D = (() => {
   // Each swarm draws every object of one kind, with one instanced mesh per part of its model
   const FROZEN = '#6fd0ff';
 
-  function partMaterial(glow) {
+  // Lumpy noise from 0 to 1, for dirt. It is made once and looked up, as working it out for every pixel is slow.
+  // It repeats after NOISE_SIZE
+  const NOISE_SIZE = 32;
+  const NOISE = `
+    precision mediump sampler3D;
+    uniform sampler3D noiseMap;
+    float lump(vec3 p) { return texture(noiseMap, p / ${NOISE_SIZE}.0).r; }`;
+  const noiseMap = { value: null };
+
+  function makeNoise() {
+    const data = new Uint8Array(NOISE_SIZE ** 3).map((_, i) => 255 * hash(i * 0.731 + 3));
+    const texture = new THREE.DataTexture3D(data, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE);
+    texture.format = THREE.RedFormat;
+    texture.minFilter = texture.magFilter = THREE.LinearFilter;
+    texture.wrapS = texture.wrapT = texture.wrapR = THREE.RepeatWrapping;
+    texture.unpackAlignment = 1;
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  // Everything lit goes through this, which is what makes the world look worn: colours are drained, then
+  // covered in blotches, drips and rust.
+  //   size  the radius of the model in its own units, so that dirt is the same size on all of them
+  //   dirt  0 for something clean
+  //   wet   true for a slimy shine
+  //   veins true for skin with veins under it, for something too big for blotches
+  function partMaterial(glow, { size = 1, dirt = 1, wet = false, veins = false } = {}) {
     const material = glow
       ? new THREE.MeshBasicMaterial({ vertexColors: true })
-      : new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.05 });
+      : new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: wet ? '#33332e' : '#101010', shininess: wet ? 22 : 12 });
     if (glow) return material;
+    const dirtScale = { value: 1 / size }, dirtAmount = { value: dirt };
+    if (veins) material.defines = { VEINS: 1 };
     material.onBeforeCompile = shader => {
-      shader.uniforms.swayTime = swayTime;
-      shader.uniforms.selfLight = selfLight;
+      Object.assign(shader.uniforms, { swayTime, selfLight, rimLight, dirtScale, dirtAmount, noiseMap });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 sway;\nattribute float phase;\nuniform float swayTime;')
+        .replace('#include <common>', '#include <common>\nattribute vec4 sway;\nattribute float phase;\nuniform float swayTime, dirtScale;\nvarying vec3 spot;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
+          spot = position * dirtScale;
           transformed += sway.xyz * sin(swayTime * 3.0 + phase + sway.w - length(sway.xyz) * 6.0);`);
-      // Everything gives off a little of its own colour, so it stays readable at night
+      // Everything gives off a little of its own colour, and its edges catch the sky, so it stays readable in the gloom
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float selfLight;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * selfLight;');
+        .replace('#include <common>', `#include <common>\nuniform float selfLight, dirtAmount;\nuniform vec3 rimLight;\nvarying vec3 spot;\n${NOISE}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float grey = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          vec3 worn = mix(vec3(grey), diffuseColor.rgb, 0.48) * vec3(0.8, 0.77, 0.7);
+          float rust = lump(spot * 1.9 + 13.0);
+          #ifdef VEINS
+            float vein = abs(lump(spot * 1.5 + 0.9 * rust) - 0.5);
+            worn *= mix(0.45, 1.0, smoothstep(0.0, 0.06, vein)) * mix(0.72, 1.14, rust);
+          #else
+            float blotch = lump(spot * 3.4 + 4.0), drip = lump(spot * vec3(7.0, 1.2, 7.0) + 9.0);
+            worn *= mix(0.52, 1.14, smoothstep(0.3, 0.68, blotch)) * mix(0.74, 1.1, drip);
+            worn = mix(worn, vec3(0.26, 0.17, 0.11), 0.45 * smoothstep(0.58, 0.8, rust));
+          #endif
+          diffuseColor.rgb = mix(diffuseColor.rgb, worn, dirtAmount);`)
+        .replace('#include <emissivemap_fragment>', `
+          float edge = 1.0 - abs(normal.z);
+          totalEmissiveRadiance += diffuseColor.rgb * selfLight + rimLight * dirtAmount * edge * edge * (0.55 + 0.45 * normal.y);`);
     };
     return material;
   }
@@ -503,7 +564,10 @@ const Scene3D = (() => {
 
   function buildSwarms() {
     swarms = [...Objects3D.types, ...Weather3D.types, ...Effects3D.types, ...Bosses3D.types].map(type => {
-      const parts = Models3D[type.model](type.option).map(part => ({ ...part, material: partMaterial(part.glow) }));
+      const parts = Models3D[type.model](type.option).map(part => {
+        part.geometry.computeBoundingSphere();
+        return { ...part, material: partMaterial(part.glow, { size: part.geometry.boundingSphere.radius / 1.4, wet: type.wet }) };
+      });
       for (const { material } of parts) {
         if (type.fog === false) material.fog = false;
       }
@@ -588,16 +652,18 @@ const Scene3D = (() => {
     const [top, middle, horizon] = skyColors();
     const night = nightAmount();
     fog.color.copy(toColor(horizon));
-    hemi.color.copy(toColor(mixColor(middle, [255, 255, 255], 0.35)));
-    hemi.groundColor.copy(toColor(mixColor(top, [30, 40, 90], 0.5)));
-    hemi.intensity = mix(0.85, 0.55, night);
-    selfLight.value = mix(0.16, 0.44, night);
+    hemi.color.copy(toColor(mixColor(middle, [196, 204, 200], 0.45)));
+    hemi.groundColor.copy(toColor(mixColor(top, [26, 24, 26], 0.5)));
+    hemi.intensity = mix(0.85, 0.8, night);
+    selfLight.value = mix(0.2, 0.42, night);
+    rimLight.value.copy(toColor(mixColor(horizon, [150, 168, 172], 0.4))).multiplyScalar(0.55);
     const weather = Weather3D.light(), daylight = weather.sun * (1 - weather.eclipse);
-    const sunlight = mixColor(horizon, [255, 248, 232], 0.55);
-    sun.color.copy(toColor(mixColor(sunlight, [150, 190, 255], night * 0.7)));
-    sun.intensity = mix(1.1, 0.6, night) * daylight + weather.flash * 0.5;
+    const sunlight = mixColor(horizon, [236, 222, 190], 0.6);
+    sun.color.copy(toColor(mixColor(sunlight, [132, 160, 184], night * 0.7)));
+    sun.intensity = mix(1.3, 1, night) * daylight + weather.flash * 0.5;
     hemi.intensity = hemi.intensity * (1 - weather.eclipse) + weather.flash * 0.35;
     selfLight.value *= 1 - 0.92 * weather.eclipse;
+    rimLight.value.multiplyScalar(1 - 0.6 * weather.eclipse);
 
     // Move the light in whole steps, so shadow edges don't shimmer as the camera scrolls
     const x = Math.round((cameraOffset + width / 2) / 50) * 50;
@@ -623,21 +689,23 @@ const Scene3D = (() => {
     }
   }
 
-  // Renders one layer on its own, reusing the shadows from drawTerrain
-  function renderLayer(layer) {
-    renderer.shadowMap.autoUpdate = false;
+  // Renders one layer over what is already in the picture, reusing its shadows
+  function renderOver(layer) {
+    renderer.autoClear = renderer.shadowMap.autoUpdate = false;
+    renderer.clearDepth();
     camera.layers.set(layer);
     renderer.render(scene, camera);
-    renderer.shadowMap.autoUpdate = true;
+    renderer.autoClear = renderer.shadowMap.autoUpdate = true;
   }
 
-  // Copies the rendered picture on to the p5 canvas, ignoring the current camera transform
-  function copyToCanvas(sx, sy, sw, sh) {
+  // Copies the rendered picture on to the p5 canvas, ignoring the current camera transform. This is slow on a
+  // large screen, so everything is rendered first and copied once
+  function copyToCanvas() {
     const ctx = drawingContext;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.drawImage(renderer.domElement, sx, sy, sw, sh, sx, sy, sw, sh);
+    ctx.drawImage(renderer.domElement, 0, 0);
     ctx.restore();
   }
 
@@ -652,7 +720,8 @@ const Scene3D = (() => {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene();
-    fog = scene.fog = new THREE.Fog('#ffffff', LENS + 60, LENS + 2700);
+    fog = scene.fog = new THREE.Fog('#ffffff', LENS + 20, LENS + 2600);
+    rimLight.value = new THREE.Color();
     camera = new THREE.PerspectiveCamera(34, 1, NEAR, FAR);
 
     hemi = new THREE.HemisphereLight('#ffffff', '#222244', 0.6);
@@ -671,6 +740,7 @@ const Scene3D = (() => {
       light.layers.enable(SHIP_LAYER);
     }
 
+    noiseMap.value = makeNoise();
     buildLand();
     shipModel = buildShip();
     scene.add(shipModel);
@@ -695,7 +765,7 @@ const Scene3D = (() => {
     }
     const face = mixColor(moonColor(horizon), [3, 4, 12], dark);
     const halo = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 3.2);
-    halo.addColorStop(0, css(face, 0.28));
+    halo.addColorStop(0, css(face, 0.2));
     halo.addColorStop(1, css(face, 0));
     ctx.fillStyle = halo;
     ctx.fillRect(x - r * 3.2, y - r * 3.2, r * 6.4, r * 6.4);
@@ -722,7 +792,7 @@ const Scene3D = (() => {
         const x = (((star.x * 1.7 - scroll * 0.03) % span) + span) % span - 20;
         const y = star.y * 0.62;
         const fade = 1 - smooth(HORIZON_Y * 0.5, HORIZON_Y + 200, y);
-        ctx.fillStyle = `rgba(255,255,255,${(starlight * fade * (0.55 + 0.35 * Math.sin(gameFrame * 0.03 + star.x))).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,255,255,${(starlight * fade * 0.7 * (0.55 + 0.35 * Math.sin(gameFrame * 0.03 + star.x))).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(x, y, star.size * 0.6, 0, TWO_PI);
         ctx.fill();
@@ -732,8 +802,8 @@ const Scene3D = (() => {
     if (!atEarth) { // Neptune's rings and its moon Triton
       ctx.save();
       ctx.translate(viewWidth * 0.55 - 30 * Math.sin(scroll / worldWidth * TWO_PI), 1080); // Sways once per lap
-      [[3, 0.28], [9, 0.14], [4, 0.4], [16, 0.12]].forEach(([thickness, alpha], i) => {
-        ctx.strokeStyle = css(mixColor(horizon, [255, 255, 255], 0.5), alpha);
+      [[3, 0.14], [9, 0.07], [4, 0.2], [16, 0.06]].forEach(([thickness, alpha], i) => {
+        ctx.strokeStyle = css(mixColor(horizon, [200, 196, 180], 0.5), alpha);
         ctx.lineWidth = thickness;
         ctx.beginPath();
         ctx.ellipse(0, 0, 1500 + i * 34, 900 + i * 30, -0.16, Math.PI, TWO_PI);
@@ -743,18 +813,18 @@ const Scene3D = (() => {
       drawMoonlight(ctx, moonSpot(), horizon, dark);
     }
 
-    // Thin cloud bands, stretched sideways
-    for (let i = 0; i < 9; i++) {
+    // Banks of smog, stretched sideways. Most are darker than the sky behind them
+    for (let i = 0; i < 10; i++) {
       const span = viewWidth + 900;
-      const x = (((i * 330 - scroll * 0.06 + gameFrame * 0.1) % span) + span) % span - 450;
+      const x = (((i * 297 - scroll * 0.06 + gameFrame * 0.1) % span) + span) % span - 450;
       const y = 90 + hash(i + 5) * (HORIZON_Y - 40), r = 330 + hash(i + 2) * 170;
       const cloud = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-      const c = mixColor(horizon, [255, 255, 255], 0.35);
-      cloud.addColorStop(0, css(c, 0.3 * (1 - 0.8 * dark)));
+      const pale = i % 4 === 0, c = pale ? mixColor(horizon, [210, 204, 184], 0.25) : mixColor(top, [14, 13, 14], 0.45);
+      cloud.addColorStop(0, css(c, (pale ? 0.24 : 0.28) * (1 - 0.8 * dark)));
       cloud.addColorStop(1, css(c, 0));
       ctx.save();
       ctx.translate(x, y);
-      ctx.scale(1, 0.11 + hash(i) * 0.07);
+      ctx.scale(1, 0.1 + hash(i) * 0.12);
       ctx.fillStyle = cloud;
       ctx.fillRect(-r, -r, r * 2, r * 2);
       ctx.restore();
@@ -762,16 +832,51 @@ const Scene3D = (() => {
     ctx.restore();
   }
 
+  // --- The dirty lens: dark corners and film grain over the finished picture ---
+  const GRAIN = 192;
+  let grain;
+
+  function makeGrain() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = GRAIN;
+    const ctx = canvas.getContext('2d'), picture = ctx.createImageData(GRAIN, GRAIN);
+    for (let i = 0; i < GRAIN * GRAIN; i++) {
+      const light = hash(i * 1.37) > 0.5;
+      picture.data.fill(light ? 190 : 0, i * 4, i * 4 + 3);
+      picture.data[i * 4 + 3] = hash(i * 2.11 + 5) ** 2 * (light ? 8 : 13);
+    }
+    ctx.putImageData(picture, 0, 0);
+    return canvas;
+  }
+
+  function drawLens() {
+    const ctx = drawingContext, { width: wide, height: tall } = ctx.canvas;
+    grain = grain || makeGrain();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const corners = ctx.createRadialGradient(wide / 2, tall * 0.48, tall * 0.42, wide / 2, tall * 0.48, Math.hypot(wide, tall) * 0.56);
+    corners.addColorStop(0, 'rgba(5, 5, 6, 0)');
+    corners.addColorStop(1, 'rgba(7, 8, 11, 0.45)');
+    ctx.fillStyle = corners;
+    ctx.fillRect(0, 0, wide, tall);
+    const beat = Math.floor(gameFrame / 4), dx = Math.floor(hash(beat) * GRAIN), dy = Math.floor(hash(beat + 50) * GRAIN);
+    ctx.translate(-dx, -dy);
+    ctx.fillStyle = ctx.createPattern(grain, 'repeat');
+    ctx.fillRect(0, 0, wide + GRAIN, tall + GRAIN);
+    ctx.restore();
+  }
+
   // --- What the game calls ---
   return {
     init,
     drawSky,
+    drawLens,
     sendBack,
     get active() { return ready && enabled && !renderer.getContext().isContextLost(); },
     toggle() { enabled = !enabled; },
     terrainChanged() { terrainDirty = true; },
 
-    // Hills, with the ship's shadow and lights falling on them
+    // Everything in 3D, in one picture
     drawTerrain(shakeX = 0, shakeY = 0) {
       if (landWidth !== worldWidth) buildLand();
       updateStains();
@@ -787,8 +892,10 @@ const Scene3D = (() => {
       poseCamera(shakeX, shakeY);
       camera.layers.set(0);
       renderer.render(scene, camera);
+      if (swarms.some(swarm => swarm.front && swarm.visible)) renderOver(FRONT_LAYER);
+      renderOver(SHIP_LAYER);
       Bosses3D.drawGlow(drawingContext);
-      copyToCanvas(0, 0, renderer.domElement.width, renderer.domElement.height);
+      copyToCanvas();
     },
 
     // The title and victory scene, or just solid lettering over what is already drawn
@@ -796,31 +903,11 @@ const Scene3D = (() => {
       matchCanvasSize();
       if (stage.planet) Stage3D.drawSky(drawingContext, stage.planet);
       const posed = Stage3D.pose(stage);
-      selfLight.value = 0.1;
+      selfLight.value = 0.22;
+      rimLight.value.set('#3a4650');
       swayTime.value = gameFrame / 60;
       renderer.render(posed.scene, posed.camera);
-      copyToCanvas(0, 0, renderer.domElement.width, renderer.domElement.height);
-    },
-
-    // Creatures, machines, shots and effects
-    drawForeground() {
-      if (!swarms.some(swarm => swarm.front && swarm.visible)) return;
-      renderLayer(FRONT_LAYER);
-      copyToCanvas(0, 0, renderer.domElement.width, renderer.domElement.height);
-    },
-
-    // The ship again on its own, so it stays in front of things p5 has drawn since
-    drawShip() {
-      const canvas = renderer.domElement, scale = canvas.height / VIEW_HEIGHT;
-      const r = SHIP_SCALE * 4;
-      const x = Math.floor((ship.pos.x - camera.position.x + width / 2 - r) * scale);
-      const y = Math.floor((ship.pos.y + camera.position.y - EYE_HEIGHT - r) * scale);
-      const left = clamp(x, 0, canvas.width), top = clamp(y, 0, canvas.height);
-      const w = clamp(x + Math.ceil(r * 2 * scale), 0, canvas.width) - left;
-      const h = clamp(y + Math.ceil(r * 2 * scale), 0, canvas.height) - top;
-      if (w <= 0 || h <= 0) return;
-      renderLayer(SHIP_LAYER);
-      copyToCanvas(left, top, w, h);
+      copyToCanvas();
     }
   };
 })();

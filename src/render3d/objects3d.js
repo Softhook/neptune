@@ -7,13 +7,14 @@
 //   place   optional (object3D, item, time) => void, to turn, shift or resize the model
 //   tint    optional (item) => [r, g, b], for the model's tinted parts
 //   paint   optional (item, part) => '#rrggbb', overriding every part's colour
-//   front   true to draw in front of p5's bosses and scenery, rather than among the hills
+//   front   true to draw in front of the hills and bosses, rather than among them
 //   shadow  false for things too small or bright to cast one
 //   withShip  true to draw again together with the ship, for things wrapped around it
+//   wet     true for a slimy shine
 //   fog     false for things in the sky that haze must not hide
 // Reads game state only. Nothing here may change it.
 const Objects3D = (() => {
-  const { clamp, hash } = Maths3D;
+  const { clamp, hash, dull, mixColor } = Maths3D;
   const LEAN = 0.5; // Tilts flying things towards the camera so their wings are visible
   const seeds = new WeakMap();
   const leaning = new WeakMap(); // Smoothed tilt of hovering things, for looks only
@@ -27,6 +28,7 @@ const Objects3D = (() => {
   }
 
   const colorOf = item => item.color.levels;
+  const fleshOf = item => mixColor(item.color.levels.slice(0, 3), [150, 128, 104], 0.28); // Gone off
   const inSight = (x, margin) => x > cameraOffset - margin && x < cameraOffset + width + margin;
 
   // Rolls with the heading, so the top of a craft always faces up or towards the camera
@@ -136,7 +138,7 @@ const Objects3D = (() => {
         list.push({
           pos: { x: explosion.pos.x + Math.cos(angle) * far, y: explosion.pos.y + Math.sin(angle) * far },
           size: explosion.maxSize * (0.18 + hash(seed + i * 5) * 0.2) * life + 1, seed: seed + i,
-          rgb: warm((i % 2 ? explosion.outerColor : explosion.innerColor).levels.slice(0, 3))
+          rgb: warm(dull((i % 2 ? explosion.outerColor : explosion.innerColor).levels.slice(0, 3), 0.55, 0.6))
         });
       }
     }
@@ -148,7 +150,7 @@ const Objects3D = (() => {
     return {
       pos: explosion.pos, seed: seedOf(explosion),
       size: explosion.maxSize * 1.1 * Math.sin(Math.PI * Math.sqrt(Math.sqrt(1 - life))) + 1,
-      rgb: explosion.outerColor.levels.slice(0, 3).map(v => v + (255 - v) * heat * 0.8)
+      rgb: mixColor(dull(explosion.outerColor.levels.slice(0, 3), 0.55, 0.75), [255, 214, 150], heat * 0.8)
     };
   });
 
@@ -172,8 +174,8 @@ const Objects3D = (() => {
       place: (o, wreck) => face(o, wreck.angle)
     },
     { model: 'turret', list: () => turrets },
-    { model: 'nest', list: () => Nest.nests, tint: colorOf, place: lowerBy(6) },
-    { model: 'fortress', list: () => AlienFortress.fortresses, scale: 0.95, tint: colorOf, place: lowerBy(8) },
+    { model: 'nest', list: () => Nest.nests, wet: true, tint: fleshOf, place: lowerBy(6) },
+    { model: 'fortress', list: () => AlienFortress.fortresses, wet: true, scale: 0.95, tint: colorOf, place: lowerBy(8) },
     { model: 'bulbPlant', list: plantsOfKind(0), tint: colorOf, place: growPlant },
     { model: 'leafPlant', list: plantsOfKind(1), tint: colorOf, place: growPlant },
     { model: 'capPlant', list: plantsOfKind(2), tint: colorOf, place: growPlant },
@@ -181,16 +183,16 @@ const Objects3D = (() => {
     { model: 'rig', list: () => DrillRig.rigs },
 
     // Creatures
-    { model: 'alien', list: () => Alien.aliens, scale: 1.05, place: hover, tint: colorOf, front: true },
-    { model: 'hunter', list: () => Hunter.hunters, scale: 0.9, place: hunt, front: true },
-    { model: 'zapper', list: () => Zapper.zappers, scale: 1.15, place: hover, front: true },
+    { model: 'alien', list: () => Alien.aliens, wet: true, scale: 1.05, place: hover, tint: fleshOf, front: true },
+    { model: 'hunter', list: () => Hunter.hunters, wet: true, scale: 0.9, place: hunt, front: true },
+    { model: 'zapper', list: () => Zapper.zappers, wet: true, scale: 1.15, place: hover, front: true },
     { model: 'destroyer', list: () => Destroyer.destroyers, scale: 1.05, place: hover, front: true },
     {
-      model: 'wormHead', list: wormParts(true), tint: colorOf, front: true,
+      model: 'wormHead', list: wormParts(true), tint: fleshOf, wet: true, front: true,
       place: (o, head, time) => o.rotation.set(0, head.direction > 0 ? -0.35 : Math.PI + 0.35, 0.08 * Math.sin(time * 3))
     },
     {
-      model: 'wormBody', list: wormParts(false), scale: 1.08, tint: colorOf, front: true,
+      model: 'wormBody', list: wormParts(false), scale: 1.08, tint: fleshOf, wet: true, front: true,
       place: (o, segment, time) => {
         o.rotation.z = -segment.angle;
         o.scale.y *= (Math.cos(segment.angle) < 0 ? -1 : 1) * (1 + 0.08 * Math.sin(time * 5));
@@ -216,7 +218,7 @@ const Objects3D = (() => {
     { model: 'bomb', list: () => bombs, scale: 1.2, place: (o, b) => { o.rotation.z = -along(b); }, tint: () => Bomb.bombColour, front: true },
     {
       model: 'bullet', list: () => Bullet.activeObjects, front: true, shadow: false,
-      tint: b => (b.isPlayerBullet ? Bullet.playerBulletColour : [90, 255, 90]),
+      tint: b => (b.isPlayerBullet ? Bullet.playerBulletColour : [176, 214, 92]),
       place: (o, b) => {
         o.rotation.z = -along(b);
         o.scale.set(b.size * 1.5, b.size * 0.6, b.size * 0.6);

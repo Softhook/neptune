@@ -8,7 +8,7 @@
 // instead, so things that glow stay visible.
 // Reads game state only. Nothing here may change it, or call p5's random() or noise().
 const Weather3D = (() => {
-  const { clamp, mixColor, hash } = Maths3D;
+  const { clamp, mixColor, hash, dull } = Maths3D;
   const { seedOf } = Objects3D;
   const wrap = (v, span) => ((v % span) + span) % span;
   const groundAt = x => getCachedSurfaceYAtX(x);
@@ -53,7 +53,7 @@ const Weather3D = (() => {
     for (const tint of tints) {
       const power = strength[tint.of]();
       if (power > 0) {
-        const towards = tint.colors();
+        const towards = tint.colors().map(c => dull(c, 0.75, 0.8));
         result = result.map((c, i) => mixColor(c, towards[i], power * tint.amount));
       }
     }
@@ -117,7 +117,7 @@ const Weather3D = (() => {
       const y = wrap(hash(i + 400) * VIEW_HEIGHT * 5 + dustDrift.y * pace + Math.sin(gameFrame * 0.05 + i) * 12, VIEW_HEIGHT);
       const long = (18 + hash(i + 50) * 46) * power, thick = 1.2 + hash(i + 70) * 2;
       const tail = { x: x - dx * long, y: y - dy * long };
-      list.push(bar(tail, { x, y }, thick, i % 3 ? [214, 158, 108] : [140, 84, 66], hash(i + 30) * 300 - 130));
+      list.push(bar(tail, { x, y }, thick, i % 3 ? [140, 110, 82] : [74, 52, 44], hash(i + 30) * 300 - 130));
     }
     return list;
   }
@@ -132,7 +132,7 @@ const Weather3D = (() => {
       if (!onScreen(pos.x)) continue;
       const hue = 180 + 180 * Math.sin(pos.x * 0.006 + gameFrame * 0.02) * Math.cos(pos.y * 0.007 - gameFrame * 0.013) + gameFrame * 0.5;
       const long = 7 * power;
-      list.push(bar({ x: pos.x - vel.x * long, y: pos.y - vel.y * long }, pos, 2.4 * power, hsl(hue, 0.9, 0.62), hash(seedOf(particle)) * 90 - 110));
+      list.push(bar({ x: pos.x - vel.x * long, y: pos.y - vel.y * long }, pos, 2.4 * power, hsl(hue, 0.35, 0.55), hash(seedOf(particle)) * 90 - 110));
     }
     return list;
   }
@@ -148,7 +148,7 @@ const Weather3D = (() => {
       if (!onScreen(shard.pos.x, 150)) continue;
       for (const vortex of quantumStorm.vortexPoints) {
         const near = 1 - Math.hypot(vortex.x - shard.pos.x, vortex.y - shard.pos.y) / 150;
-        if (near > 0) list.push(bar(shard.pos, vortex, (0.6 + near * 1.6) * strength.quantum(), [190, 110, 255], -8));
+        if (near > 0) list.push(bar(shard.pos, vortex, (0.6 + near * 1.6) * strength.quantum(), [124, 92, 158], -8));
       }
     }
     return list;
@@ -169,7 +169,7 @@ const Weather3D = (() => {
         const turn = j * 0.045 + gameFrame * 0.05 + n;
         list.push({
           pos: { x: thread.pos.x + Math.sin(turn) * radius, y }, z: Math.cos(turn) * radius, turn, seed: n,
-          size: power, rgb: hsl(thread.hue + gameFrame * 0.17 + j * 0.5, 0.55 + thread.saturation / 250, 0.62)
+          size: power, rgb: hsl(thread.hue + gameFrame * 0.17 + j * 0.5, 0.2 + thread.saturation / 600, 0.46)
         });
       }
     });
@@ -245,7 +245,7 @@ const Weather3D = (() => {
       list.push({
         pos: { x: x + (hash(seed + 2) - 0.5) * 70 * age, y: groundAt(x) - (stone ? jump * 4 * age * (1 - age) : jump * 0.6 * age) },
         z: hash(seed + 3) * 90 - 20, seed, size: stone ? 5 + hash(seed + 4) * 9 : (10 + hash(seed + 4) * 26) * Math.sin(Math.PI * age) + 0.5,
-        rgb: stone ? [70, 104, 200] : [146, 168, 214]
+        rgb: stone ? [74, 86, 112] : [122, 124, 120]
       });
     }
     return list;
@@ -277,8 +277,8 @@ const Weather3D = (() => {
   const items = (mission, list) => () => (mission().isActive ? list() : []);
 
   const types = [
-    { model: 'flake', list: flakes(() => methaneBlizzard, 1), place: placeFlake('methane', 2.6, 0.6), tint: flake => (seedOf(flake) % 3 ? [214, 238, 255] : [120, 184, 255]), front: true, shadow: false },
-    { model: 'sliver', list: flakes(() => heliumBlizzard, 2), place: placeFlake('helium', 2.3, 2), tint: flake => (seedOf(flake) % 3 ? [255, 214, 104] : [255, 250, 220]), front: true, shadow: false },
+    { model: 'flake', list: flakes(() => methaneBlizzard, 1), place: placeFlake('methane', 2.6, 0.6), tint: flake => (seedOf(flake) % 3 ? [168, 184, 190] : [98, 128, 152]), front: true, shadow: false },
+    { model: 'sliver', list: flakes(() => heliumBlizzard, 2), place: placeFlake('helium', 2.3, 2), tint: flake => (seedOf(flake) % 3 ? [172, 142, 78] : [188, 180, 152]), front: true, shadow: false },
     { model: 'bar', list: dust, place: placeBar, tint: rgbOf, front: true, shadow: false },
     { model: 'bar', list: fieldLines, place: placeBar, tint: rgbOf, shadow: false },
     { model: 'bar', list: riftLinks, place: placeBar, tint: rgbOf, front: true, shadow: false },
@@ -309,7 +309,7 @@ const Weather3D = (() => {
     {
       model: 'shield', list: () => Shield.shields, front: true, shadow: false,
       place: (o, shield, time) => { o.scale.setScalar(shield.radius); o.rotation.y = time * 0.15; },
-      tint: shield => mixColor([255, 110, 60], [70, 160, 255], clamp(shield.health / 100, 0, 1))
+      tint: shield => mixColor([206, 84, 44], [104, 142, 168], clamp(shield.health / 100, 0, 1))
     },
     {
       model: 'idol', scale: 2.4, front: true,
