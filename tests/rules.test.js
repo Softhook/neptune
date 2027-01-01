@@ -201,6 +201,28 @@ describe('the rules', { concurrency: 4 }, () => {
     assert.deepEqual(misses, []);
   }));
 
+  test('walking uphill is slower the steeper it is, and downhill is not', play(async ({ run }) => {
+    const r = await run(() => {
+      Alien.aliens.length = 0;
+      isWalking = true;
+      astronaut.isInShip = false;
+      const walk = (key, slope) => { // How far it gets in a second. The ground goes up to the right if the slope is more than 0
+        for (const point of moonSurface) point.y = 400 - constrain(wrapDx(point.x - 2000), -300, 300) * slope;
+        clearTerrainCache();
+        astronaut.pos.set(2000, getSurfaceYAtX(2000) - astronaut.size / 2);
+        astronaut.vel.set(0, 0);
+        Lab.down(key);
+        Lab.step(60);
+        Lab.up(key);
+        return Math.abs(wrapDx(astronaut.pos.x - 2000));
+      };
+      return { flat: walk('RIGHT', 0), up: [walk('RIGHT', 0.4), walk('LEFT', -0.4)], steep: walk('RIGHT', 1), down: [walk('RIGHT', -0.4), walk('LEFT', 0.4)] };
+    });
+    const near = (a, b) => Math.abs(a - b) < 3;
+    assert.ok(r.flat > 100 && r.down.every(far => near(far, r.flat)), JSON.stringify(r));
+    assert.ok(near(...r.up) && r.up[0] < r.flat * 0.85 && r.steep < r.up[0] * 0.85 && r.steep > r.flat * 0.4, JSON.stringify(r));
+  }));
+
   test('a walker stands on its feet, and its rider sits in it', play(async ({ run }) => {
     const wrong = await run(() => {
       const wrong = [];

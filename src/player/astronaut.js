@@ -102,10 +102,10 @@ class Astronaut extends Entity {
     } else {
       // Handle horizontal movement
       if (keyIsDown(LEFT_ARROW)) {
-        this.vel.x = -this.walkSpeed;
+        this.vel.x = -this.walkSpeed * this.climbPace(-1);
         this.facing = -1;
       } else if (keyIsDown(RIGHT_ARROW)) {
-        this.vel.x = this.walkSpeed;
+        this.vel.x = this.walkSpeed * this.climbPace(1);
         this.facing = 1;
       } else {
         this.vel.x = 0;
@@ -148,6 +148,13 @@ class Astronaut extends Entity {
     if (this.bombThrowCooldown > 0) {
       this.bombThrowCooldown--;
     }
+  }
+
+  // How much of its speed it keeps walking that way: all of it on the flat and downhill, and less the steeper the climb
+  climbPace(direction) {
+    if (this.isJumping) return 1;
+    const ahead = 10, climb = getCachedSurfaceYAtX(this.pos.x) - getCachedSurfaceYAtX(this.pos.x + direction * ahead);
+    return 1 / (1 + 0.8 * max(0, climb / ahead));
   }
 
   constrainToWorld() {
