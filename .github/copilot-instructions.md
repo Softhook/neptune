@@ -8,6 +8,7 @@ Neptune is a space-based action game built with p5.js featuring ship and astrona
 ### File Structure & Responsibilities
 - `sketch.js` - Main game loop, draw order, input handling, and game state management
 - `world.js` - The looping world: wrapping positions, distances the short way round, and changing the ground
+- `freeflight/` - Separate prototype of flying freely in full 3D. Shares only `three.min.js`, `models3d.js` and `assets/` with the game
 - `menus.js` - Every screen outside play, plus the upgrade menu (drawing only)
 - `scene3d.js` - 3D renderer: terrain, sky, lights, the ship, and drawing many copies of a model at once
 - `models3d.js` - Low-poly models, built in code

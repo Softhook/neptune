@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Neptune: free flight prototype</title>
+    <style>
+      @font-face { font-family: Neptune; src: url(../assets/Neptune.otf); }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1a36; }
+      body { font: 17px Neptune, sans-serif; color: #fff; text-shadow: 1.5px 1.5px 0 rgba(10, 16, 48, .6); cursor: default; user-select: none; }
+      canvas { display: block; }
+      #hud > * { position: absolute; pointer-events: none; }
+      #status { left: 28px; top: 24px; line-height: 1.7; }
+      #bar { width: 220px; height: 10px; margin: 4px 0 8px; background: rgba(10, 16, 48, .5); }
+      #energy { height: 100%; width: 100%; background: #7fe6ff; }
+      #radar { right: 24px; top: 24px; }
+      #hint { left: 0; right: 0; bottom: 40px; text-align: center; font-size: 20px; }
+      #message { left: 0; right: 0; top: 26%; text-align: center; font-size: 44px; }
+      #reticle { left: 0; top: 0; width: 44px; height: 44px; margin: -22px; border: 2px solid #ffe35a; border-radius: 50%; box-sizing: border-box; }
+      #title { inset: 0; display: grid; place-content: center; justify-items: center; background: rgba(6, 12, 36, .66); }
+      #title h1 { font-size: 88px; font-weight: normal; margin: 0; letter-spacing: 6px; }
+      #title h2 { font-size: 24px; font-weight: normal; margin: 4px 0 36px; color: #7fe6ff; }
+      #title table { border-spacing: 26px 7px; }
+      #title td:first-child { text-align: right; color: #ffe35a; }
+      #title p { margin: 34px 0 0; font-size: 24px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="hud">
+      <div id="status" hidden>
+        ENERGY
+        <div id="bar"><div id="energy"></div></div>
+        <div id="numbers"></div>
+      </div>
+      <canvas id="radar" width="340" height="340" style="width:170px;height:170px" hidden></canvas>
+      <div id="reticle" hidden></div>
+      <div id="message"></div>
+      <div id="hint"></div>
+      <div id="title">
+        <h1>NEPTUNE</h1>
+        <h2>FREE FLIGHT PROTOTYPE</h2>
+        <table>
+          <tr><td>UP ARROW</td><td>THRUST</td></tr>
+          <tr><td>LEFT, RIGHT OR A, D</td><td>TURN</td></tr>
+          <tr><td>W, S</td><td>NOSE DOWN, NOSE UP</td></tr>
+          <tr><td>SPACE</td><td>SHOOT</td></tr>
+          <tr><td>DOWN ARROW</td><td>BOMB</td></tr>
+          <tr><td>OR CLICK TO USE THE MOUSE</td><td>LEFT SHOOTS, RIGHT THRUSTS</td></tr>
+        </table>
+        <p>PRESS ENTER</p>
+      </div>
+    </div>
+    <script src="../three.min.js"></script>
+    <script src="../models3d.js"></script>
+    <script src="land.js"></script>
+    <script src="flight.js"></script>
+  </body>
+</html>
