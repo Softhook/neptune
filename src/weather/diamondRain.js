@@ -11,13 +11,14 @@ class DiamondRain {
     this.vel = vel;
     this.size = size;
     this.color = color(200, 200, 255, 200); // Slightly transparent light blue
-    this.buildHeight = random(10, 30); // Increased build height for more dramatic spikes
+    this.buildHeight = random(10, 30);
   }
 
   update() {
     this.pos.add(this.vel);
     this.vel.add(gravity);
     this.vel.add(wind.copy().mult(0.2)); // Reduced wind effect
+    wade(this, 0.05);
     return this.checkCollision();
   }
 
@@ -39,12 +40,10 @@ class DiamondRain {
     return true;
   }
 
-  // One tall spike where it lands, with smaller ones either side
+  // Leaves a mound where it lands
   buildSurface() {
-    reshapeSurface(this.pos.x, this.size, (point, away, i, count) => {
-      if (i === floor(count / 2)) return point.y - this.buildHeight;
-      return point.y - this.buildHeight * max(0, 1 - away / this.size) * random(0.3, 0.7);
-    });
+    const reach = 20 + this.size * 2;
+    reshapeSurface(this.pos.x, reach, (point, away) => point.y - this.buildHeight * cos((away / reach) * HALF_PI) ** 2);
     surfaceChanged();
   }
 

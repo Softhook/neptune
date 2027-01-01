@@ -22,15 +22,18 @@ const Scene3D = (() => {
   const CLOSE_NEAR = 100;     // The same when the camera has moved in
   const CLOSE_FAR = 9000;
 
-  const COL_STEP = 10;        // Matches TERRAIN_CACHE_RESOLUTION, so the mesh is the collision surface
-  const SMOOTH_COLS = 9;      // Columns either side used to tell hills from spikes
-  const ROWS = [66, 36, 12, 0, -12, -36, -66]; // z of each row of the ridge you can hit
-  const SLOPE_COLS = 6;       // The slopes either side use one large facet for this many columns
-  const SLOPES = [[460, 330, 215, 120, 36], [-36, -110, -200, -300]];
-  const PLAY_ROW = ROWS.indexOf(0);
+  // The ground near the plane of play is made of three strips. The lip is narrow, and holds the line you can hit,
+  // with a column of facets for every point of it. The slopes fall away from it on both sides. They are always
+  // lower than the line as the camera sees it, so nothing in front can hide it, and nothing behind can be taken for it.
+  //   each  how many points of the ground one column of facets covers
+  const LIP = { each: 1, rows: [20, 7, 0, -8, -30] };
+  const FRONT_SLOPE = { each: 3, rows: [480, 455, 400, 345, 295, 250, 210, 174, 142, 114, 89, 67, 48, 31, 17, 6] };
+  const BACK_SLOPE = { each: 6, rows: [-14, -50, -95, -160, -250] };
+  const REACH = 200;          // How far a change to the ground can show to either side
 
   const FRONT_LAYER = 1;      // Creatures and shots are drawn again in front of the hills and bosses, and the ship in front of those
   const SHIP_LAYER = 2;
+  const WATER_LAYER = 3;      // Last, so that it tints whatever is in the sea
   const SHIP_SCALE = 15;
 
   // Sky colours from top to horizon, for night, dawn, day and dusk
@@ -40,15 +43,17 @@ const Scene3D = (() => {
     [[46, 68, 80], [99, 122, 124], [168, 169, 146]],
     [[32, 26, 42], [98, 54, 54], [168, 102, 69]]
   ];
-  const ROCK_LOW = [20, 30, 62];
-  const ROCK_MID = [55, 78, 124];
-  const ICE = [150, 168, 176];
+  const ROCK_LOW = [34, 38, 48];
+  const ROCK_HIGH = [74, 82, 96];
+  const FROST = [196, 208, 212];
+  const FAR_ROCK = [78, 84, 94];
+  const HAZE = 0.42;          // Least amount of haze over the distant hills, which sets them apart from the ground you can hit
 
   let ready = false;
   let enabled = true;
   let renderer, scene, camera, fog, sun, hemi, engineLight, blastLight, boltLight;
   let land = [], landWidth = 0; // Every piece of ground, and the world width it was built for
-  let slopeMeshes = [], nearMesh, nearHeights = [], nearSmooth = [];
+  let strips = [], ground = null; // The ground as it was last drawn, see measureGround
   let terrainDirty = true, repaint = false;
   let shipModel, earthModel, moonModel;
   let swarms = [];
@@ -75,10 +80,48 @@ const Scene3D = (() => {
   const nightAmount = () => clamp(0.5 + 0.62 * Math.cos(dayNightCycle * TWO_PI), 0, 1);
 
   // --- Terrain ---
-  function rockColor(y, upness, crest) {
-    const base = mixColor(ROCK_LOW, ROCK_MID, smooth(20, 330, y));
-    const ice = smooth(0.8, 0.97, upness) * 0.38 + smooth(330, 520, y) * 0.2 + crest * 0.34;
-    return mixColor(base, ICE, clamp(ice, 0, 0.9));
+  // Layers of stone in cliffs, a little uneven. tilt is how much they slope
+  function layers(x, y, colors, thick, tilt = 0) {
+    const level = (y + x * tilt) / thick + lumps(x, y, 160, 70) * 1.1;
+    return colors[((Math.floor(level) % colors.length) + colors.length) % colors.length];
+  }
+
+  // For each kind of landmark, the colour of its rock, and of whatever lies on top of it
+  const LANDMARK_COLORS = {
+    rift: (x, y) => ({ rock: layers(x, y, [[64, 52, 48], [50, 45, 48], [80, 67, 60], [56, 47, 46]], 30), top: [156, 148, 140] }),
+    mesas: (x, y) => ({ rock: layers(x, y, [[72, 58, 52], [88, 74, 65], [60, 51, 50]], 26), top: [178, 178, 174] }),
+    scarp: (x, y) => ({ rock: layers(x, y, [[54, 59, 66], [72, 75, 78], [45, 49, 56], [62, 67, 73]], 32, 0.34), top: FROST }),
+    impact: (x, y, z, upness, across) => {
+      const out = smooth(0.35, 0.65, Math.abs(across)); // The floor is burnt
+      return { rock: mixColor([28, 30, 35], [82, 83, 82], out), top: mixColor([82, 88, 92], FROST, out) };
+    },
+    volcano: (x, y, z, upness, across) => {
+      const lava = smooth(0.05, 0.02, Math.abs(lumps(x, z * 0.5, 90, 90) - 0.5)) * smooth(0.4, 0.1, Math.abs(across)) * smooth(260, 60, z);
+      return { rock: mixColor([32, 30, 33], [176, 66, 30], lava), top: mixColor([74, 71, 72], [214, 104, 46], smooth(0.1, 0.04, Math.abs(across))) };
+    },
+    sea: (x, y) => ({ rock: mixColor([40, 46, 48], [74, 74, 70], smooth(60, 230, y)), top: mixColor([84, 92, 88], [150, 146, 134], smooth(150, 215, y)) }), // Silt, then a beach
+    dunes: () => ({ rock: [78, 71, 63], top: [150, 139, 122] }),
+    geysers: (x, y) => ({ rock: layers(x, y, [[72, 69, 62], [62, 64, 64], [60, 67, 69]], 15), top: [172, 171, 160] })
+  };
+
+  // Bare dark rock, with frost where it is level. Frost also marks the line you can hit, however steep it is
+  function groundColor(x, y, z, upness) {
+    let rock = mixColor(ROCK_LOW, ROCK_HIGH, smooth(60, 480, y)), frost = FROST;
+    const landmark = landmarkAt(x);
+    if (landmark) {
+      // Its rock comes in patches, over a wide stretch
+      const edge = (1 - Math.abs(landmark.across)) / 0.5 + (lumps(x, y + z * 0.6, 95, 15) - 0.5) * 0.7 + (lumps(x, y + z * 0.6, 34, 52) - 0.5) * 0.35;
+      const strength = smooth(0.15, 0.95, edge) * 0.85, look = LANDMARK_COLORS[landmark.kind](x, y, z, upness, landmark.across);
+      rock = mixColor(rock, look.rock, strength);
+      frost = mixColor(frost, look.top, strength);
+    }
+    const line = smooth(26, 2, Math.abs(z)) * 0.5, level = smooth(0.62, 0.96, upness) * mix(0.5, 0.1, smooth(10, 260, Math.abs(z)));
+    const shade = z > 0 ? mix(1, 0.36, smooth(15, 330, z)) : 0.9; // Darker in front, so the line stands out
+    return stained(mixColor(rock, frost, Math.min(0.85, line + level)), x, z).map(v => v * shade);
+  }
+
+  function farColor(x, y, z, upness) {
+    return mixColor(FAR_ROCK, FROST, smooth(0.72, 0.97, upness) * 0.3 + smooth(240, 620, y) * 0.25);
   }
 
   // Alien growth colours the ground around each cluster of plants
@@ -87,7 +130,7 @@ const Scene3D = (() => {
 
   function updateStains() {
     const centers = AlienPlant.clusterCenters;
-    const key = centers.map(c => `${Math.round(longitude(c.x))}:${c.color.levels.join()}`).join('|');
+    const key = JSON.stringify([centers.map(c => [Math.round(longitude(c.x)), c.color.levels]), landmarks]);
     if (key === stainKey) return;
     stainKey = key;
     stains = centers.map(c => ({ x: longitude(c.x), color: c.color.levels.slice(0, 3) }));
@@ -102,25 +145,24 @@ const Scene3D = (() => {
     return color;
   }
 
-  // Writes one flat-shaded triangle into position/normal/color arrays
-  function writeTriangle(P, N, C, at, a, b, c, crest, shade = 1) {
+  // Writes one triangle into position/normal/color arrays. Each corner has a color, and a normal for smooth shading.
+  // facets is how much flat shading is mixed with that, from 0 to 1
+  function writeTriangle(P, N, C, at, a, b, c, facets) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    nx /= len; ny /= len; nz /= len;
-    const rock = rockColor((a[1] + b[1] + c[1]) / 3, ny, crest);
-    const col = stained(rock, (a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3).map(v => v * shade);
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const flat = facets / (Math.hypot(nx, ny, nz) || 1);
     [a, b, c].forEach((p, k) => {
-      const o = at + k * 3;
+      const o = at + k * 3, { normal: n, color } = p, soft = 1 - facets;
+      const x = nx * flat + n[0] * soft, y = ny * flat + n[1] * soft, z = nz * flat + n[2] * soft, length = Math.hypot(x, y, z) || 1;
       P[o] = p[0]; P[o + 1] = p[1]; P[o + 2] = p[2];
-      N[o] = nx; N[o + 1] = ny; N[o + 2] = nz;
-      C[o] = col[0] / 255; C[o + 1] = col[1] / 255; C[o + 2] = col[2] / 255;
+      N[o] = x / length; N[o + 1] = y / length; N[o + 2] = z / length;
+      C[o] = color[0] / 255; C[o + 1] = color[1] / 255; C[o + 2] = color[2] / 255;
     });
   }
 
   // Soot and run-off on the rock. The number of cells in a lap is a multiple of the noise's own size, so there is no seam
-  function rockMaterial() {
+  function rockMaterial(haze) {
     const material = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#000000' });
     const cells = size => (Math.max(1, Math.round(worldWidth / size / NOISE_SIZE)) * NOISE_SIZE / worldWidth).toFixed(8);
     material.onBeforeCompile = shader => {
@@ -133,18 +175,23 @@ const Scene3D = (() => {
         .replace('#include <color_fragment>', `#include <color_fragment>
           float runs = lump(vec3(spot.x * ${cells(13)}, spot.y * 0.011, spot.z * 0.05));
           float patches = lump(vec3(spot.x * ${cells(110)}, spot.y * 0.012, spot.z * 0.009));
-          diffuseColor.rgb *= mix(1.0, mix(0.62, 1.14, smoothstep(0.2, 0.75, runs)), steep) * mix(0.8, 1.1, patches);`);
+          diffuseColor.rgb *= mix(1.0, mix(0.62, 1.14, smoothstep(0.2, 0.75, runs)), steep) * mix(0.8, 1.1, patches);
+          ${haze ? '' : `diffuseColor.rgb *= mix(0.72, 1.22, lump(vec3(spot.x * ${cells(3.5)}, spot.y * 0.28, spot.z * 0.28))); // Grit`}`);
+      if (haze) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>',
+          `#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ${HAZE});`);
+      }
     };
-    material.customProgramCacheKey = () => `rock ${worldWidth}`;
+    material.customProgramCacheKey = () => `rock ${worldWidth} ${haze}`;
     return material;
   }
 
-  function makeMesh(floats) {
+  function makeMesh(floats, haze = false) {
     const geometry = new THREE.BufferGeometry();
     for (const name of ['position', 'normal', 'color']) {
       geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(floats), 3));
     }
-    const mesh = new THREE.Mesh(geometry, rockMaterial());
+    const mesh = new THREE.Mesh(geometry, rockMaterial(haze));
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;
@@ -177,134 +224,133 @@ const Scene3D = (() => {
       copies[0].material.dispose();
     }
     land = [];
-    slopeMeshes = [];
-    nearMesh = undefined;
+    strips = [];
+    ground = null;
     landWidth = worldWidth;
     terrainDirty = true;
     buildFarTerrain();
-    buildCrystals();
   }
 
-  const columnX = i => i * COL_STEP;
   const ring = (list, i) => list[((i % list.length) + list.length) % list.length];
 
-  // Surface height at every column. The first column is also the one after the last
-  const sampleHeights = () => Array.from({ length: Math.round(worldWidth / COL_STEP) },
-    (_, i) => VIEW_HEIGHT - getSurfaceYAtX(columnX(i)));
+  // Lumps about `size` wide, from 0 to 1, that go round the world without a seam
+  function lumps(x, z, size, seed) {
+    const cells = Math.round(worldWidth / size);
+    return valueNoise(longitude(x) / worldWidth * cells, z / size + seed, cells);
+  }
 
-  // The general lie of the land without its spikes: a local median, then an average
-  function smoothHeights(h) {
-    const median = h.map((_, i) => {
-      const w = [];
-      for (let k = -SMOOTH_COLS; k <= SMOOTH_COLS; k++) w.push(ring(h, i + k));
-      return w.sort((a, b) => a - b)[SMOOTH_COLS];
+  // The average of the list within `reach` places of each place
+  function blur(list, reach) {
+    let sum = 0;
+    for (let k = -reach; k <= reach; k++) sum += ring(list, k);
+    return list.map((_, i) => {
+      const average = sum / (reach * 2 + 1);
+      sum += ring(list, i + reach + 1) - ring(list, i - reach);
+      return average;
     });
-    return median.map((_, i) => {
-      let sum = 0;
-      for (let k = -4; k <= 4; k++) sum += ring(median, i + k);
-      return sum / 9;
+  }
+
+  // heights is the line you can hit, one for each point of moonSurface. The first point is also the one after
+  // the last. The others are what the slopes are shaped after: the line with less and less detail, and its
+  // lowest place nearby
+  function measureGround() {
+    const step = surfaceStep(), places = distance => Math.max(1, Math.round(distance / step));
+    const heights = moonSurface.slice(0, -1).map(point => VIEW_HEIGHT - point.y);
+    const near = places(30);
+    const lowest = heights.map((height, i) => {
+      for (let k = -near; k <= near; k++) height = Math.min(height, ring(heights, i + k));
+      return height;
     });
+    return { step, heights, soft: blur(heights, places(25)), broad: blur(blur(heights, places(90)), places(60)), lowest };
   }
 
-  // On the play row this is exactly the collision surface. Away from it spikes taper off and
-  // the ground falls, which keeps the ridge you can hit as a clear outline. Pits run straight
-  // through, so their floor is never hidden behind their edges.
-  function nearPoint(i, row) {
-    const z = ROWS[row];
-    const x = columnX(i), height = ring(nearHeights, i), level = ring(nearSmooth, i);
-    if (row === PLAY_ROW) return [x, height, 0];
-    const away = Math.abs(z);
-    const offset = height - level;
-    // Spikes are thin from front to back, so seen from an angle they don't cover the gaps beside them
-    const spike = offset > 0 ? offset * Math.exp(-((away / 9) ** 2)) : offset;
-    // The outer edge dives under the slopes, which hides the join
-    const fall = away * 0.6 + (away > 60 ? 160 : 0);
-    const rough = (hash((i % nearHeights.length) * 3.1 + row * 17.7) - 0.5) * Math.min(12, away * 0.3);
-    return [x, level + spike - fall + rough, z];
+  // As high as a point in front can be and still look lower on screen than the line behind it
+  const hiddenBelow = (height, z) => EYE_HEIGHT - (EYE_HEIGHT - height) * (1 - z / LENS);
+
+  function lipPoint(i, z) {
+    const height = ring(ground.heights, i);
+    return [i * ground.step, height - Math.abs(z) * (z < 0 ? 0.4 : 0.3) - (Math.abs(z) > 10 ? 25 : 0), z]; // Its edges dive under the slopes
   }
 
-  // Large facets running down from the ridge, towards the camera and into the valley behind
-  function slopePoint(col, rows, row) {
-    const z = rows[row], away = Math.abs(z);
-    const i = col * SLOPE_COLS, same = i % nearSmooth.length; // The last column matches the first
-    const y = nearSmooth[same];
-    let floor = Infinity; // Lowest ground nearby
-    for (let k = -SLOPE_COLS; k <= SLOPE_COLS; k++) {
-      floor = Math.min(floor, ring(nearHeights, i + k), ring(nearSmooth, i + k));
-    }
-    if (away < 60) return [columnX(i), floor - away * 0.6 - 8, z];
-    const jitter = hash(same / SLOPE_COLS * 5.3 + z * 0.37) - 0.5;
-    const rough = (hash(same / SLOPE_COLS * 3.1 + z * 0.71) - 0.5) * Math.min(80, away * 0.4);
-    const slope = y - away * (z > 0 ? 0.8 : 0.9) + rough;
-    // In front, never rise high enough to cover a pit in the ridge
-    const limit = z > 0 && z < 250 ? floor - 8 : Infinity;
-    return [columnX(i) + jitter * 44, Math.min(slope, limit), z + jitter * away * 0.2];
+  function slopePoint(i, z) {
+    const x = i * ground.step, away = Math.abs(z), edge = z === FRONT_SLOPE.rows[0], height = ring(ground.heights, i);
+    const level = mix(mix(height, ring(ground.soft, i), smooth(0, 70, away)), ring(ground.broad, i), smooth(50, 330, away));
+    const landmark = landmarkAt(x), strength = landmark ? landmarkStrength(landmark.across) : 0;
+    const smoothness = landmark ? 1 - strength * (1 - (ROUGHNESS[landmark.kind] ?? 1)) : 1;
+    if (z < 0) return [x, level - 6 - away * 0.85 + (lumps(x, z, 70, 9) - 0.5) * away * 0.35, z];
+    // Spurs and gullies run down the slope, with loose rock between them
+    const spur = 1 - Math.abs(lumps(x + z * 0.35, z * 0.3, 150, 5) * 2 - 1);
+    const rough = (spur - 0.5) * Math.min(105, away * 0.42) + (lumps(x, z, 46, 21) - 0.5) * Math.min(34, away * 0.3)
+      + (lumps(x, z, 19, 40) - 0.5) * Math.min(14, away * 0.35);
+    const fall = (0.35 + 0.27 * smooth(0, 120, z)) * (landmark ? 1 - strength * (LEVEL[landmark.kind] || 0) : 1);
+    const limit = hiddenBelow(mix(height, ring(ground.lowest, i), smooth(20, 110, z)), z) - 2 - z * 0.15;
+    const jitter = edge ? 0 : (hash((((i % ground.heights.length) + ground.heights.length) % ground.heights.length) * 1.3 + z * 0.37) - 0.5) * 10 * smooth(5, 60, z);
+    return [x + jitter, Math.min(level - away * fall + rough * smoothness, limit) - (edge ? 500 : 0), z + jitter * Math.min(1, away / 100)];
   }
 
-  function updateSlopes() {
-    const cols = nearSmooth.length / SLOPE_COLS;
-    SLOPES.forEach((rows, side) => {
-      let mesh = slopeMeshes[side];
-      if (!mesh) {
-        mesh = slopeMeshes[side] = makeMesh(cols * (rows.length - 1) * 18);
+  // Draws the changed parts of the ground again
+  function updateGround() {
+    terrainDirty = false;
+    const before = ground, count = moonSurface.length - 1;
+    ground = measureGround();
+    if (!strips.length) {
+      strips = [LIP, FRONT_SLOPE, BACK_SLOPE].map(({ each, rows }) => {
+        const cols = count / each, mesh = makeMesh(cols * (rows.length - 1) * 18);
         mesh.castShadow = true;
         addLand(mesh, 2000);
-      }
-      fillGrid(mesh, cols, rows.length - 1, (i, j) => slopePoint(i, rows, j), side === 0 ? 0.7 : 1); // Darker in front, so the ridge stands out
-    });
-  }
-
-  // Fills a mesh with a grid of flat-shaded facets, alternating the diagonal
-  function fillGrid(mesh, cols, rows, point, shade = 1) {
-    const { position: P, normal: N, color: C } = mesh.geometry.attributes;
-    let at = 0;
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < cols; i++) {
-        const a = point(i, j), b = point(i + 1, j), c = point(i, j + 1), d = point(i + 1, j + 1);
-        const flip = (i + j) % 2;
-        writeTriangle(P.array, N.array, C.array, at, a, b, flip ? c : d, 0, shade);
-        writeTriangle(P.array, N.array, C.array, at + 9, flip ? b : a, d, c, 0, shade);
-        at += 18;
-      }
+        return { mesh, cols, rows: rows.length - 1, point: rows === LIP.rows ? (i, j) => lipPoint(i, rows[j]) : (i, j) => slopePoint(i * each, rows[j]), each, facets: rows === LIP.rows ? 0 : 0.35 };
+      });
+      repaint = true;
     }
-    for (const attribute of [P, N, C]) attribute.needsUpdate = true;
-  }
-
-  function updateNearTerrain() {
-    terrainDirty = false;
-    const heights = sampleHeights();
-    const smoothed = smoothHeights(heights);
-    const cols = heights.length, rows = ROWS.length - 1;
-    const strip = rows * 18; // Floats in one column: two triangles of three points per row
-    const rebuild = !nearMesh || repaint;
+    const changed = ground.heights.flatMap((height, i) => (repaint || height !== before.heights[i] ? [i] : []));
     repaint = false;
-    if (!nearMesh) {
-      nearMesh = makeMesh(cols * strip);
-      nearMesh.castShadow = true;
-      addLand(nearMesh, 2000);
+    if (!changed.length) return;
+    for (const { mesh, cols, rows, point, each, facets } of strips) {
+      const wanted = new Uint8Array(cols), reach = Math.ceil(REACH / ground.step / each);
+      let until = -Infinity; // Columns before this one are marked already
+      for (const i of changed) {
+        const middle = Math.floor(i / each);
+        for (let c = Math.max(until, middle - reach); c <= middle + reach; c++) wanted[((c % cols) + cols) % cols] = 1;
+        until = middle + reach + 1;
+      }
+      fillGrid(mesh, cols, rows, point, groundColor, facets, wanted);
     }
-    const changed = i => rebuild || heights[i] !== nearHeights[i] || smoothed[i] !== nearSmooth[i];
-    const dirty = [];
-    for (let i = 0; i < cols; i++) if (changed(i) || changed((i + 1) % cols)) dirty.push(i);
-    nearHeights = heights;
-    nearSmooth = smoothed;
-    if (!dirty.length) return;
-    updateSlopes();
+  }
 
-    const { position, normal, color: tint } = nearMesh.geometry.attributes;
-    for (const i of dirty) {
-      for (let r = 0; r < rows; r++) {
-        const a = nearPoint(i, r), b = nearPoint(i + 1, r), c = nearPoint(i, r + 1), d = nearPoint(i + 1, r + 1);
-        const crest = r === PLAY_ROW || r === PLAY_ROW - 1 ? 1 : 0;
-        const at = (i * strip) + r * 18;
-        const flip = (i + r) % 2;
-        writeTriangle(position.array, normal.array, tint.array, at, a, b, flip ? c : d, crest);
-        writeTriangle(position.array, normal.array, tint.array, at + 9, flip ? b : a, d, c, crest);
+  // Fills a mesh with a grid of triangles, alternating the diagonal. wanted marks the columns to fill, if not all
+  function fillGrid(mesh, cols, rows, point, paint, facets, wanted = null) {
+    const { position: P, normal: N, color: C } = mesh.geometry.attributes, strip = rows * 18; // Floats in one column
+    const bare = new Map(), finished = new Map(); // Columns of points, before and after working out their normals and colours
+    const keep = (columns, k, make) => {
+      if (!columns.has(k)) columns.set(k, make());
+      columns.delete(k - 3);
+      return columns.get(k);
+    };
+    const points = k => keep(bare, k, () => Array.from({ length: rows + 1 }, (_, j) => point(k, j)));
+    const column = k => keep(finished, k, () => {
+      const before = points(k - 1), here = points(k), after = points(k + 1);
+      return here.map((p, j) => {
+        const a = before[j], b = after[j], c = here[Math.max(0, j - 1)], d = here[Math.min(rows, j + 1)];
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - c[0], vy = d[1] - c[1], vz = d[2] - c[2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, length = Math.hypot(nx, ny, nz) || 1;
+        return Object.assign([...p], { normal: [nx / length, ny / length, nz / length], color: paint(p[0], p[1], p[2], ny / length) });
+      });
+    });
+    let first = cols, last = -1;
+    for (let i = 0; i < cols; i++) {
+      if (wanted && !wanted[i]) continue;
+      first = Math.min(first, i);
+      last = i;
+      const left = column(i), right = column(i + 1);
+      for (let j = 0; j < rows; j++) {
+        const a = left[j], b = right[j], c = left[j + 1], d = right[j + 1], flip = (i + j) % 2, at = i * strip + j * 18;
+        writeTriangle(P.array, N.array, C.array, at, a, b, flip ? c : d, facets);
+        writeTriangle(P.array, N.array, C.array, at + 9, flip ? b : a, d, c, facets);
       }
     }
-    for (const attribute of [position, normal, tint]) {
-      attribute.updateRange.offset = dirty[0] * strip;
-      attribute.updateRange.count = (dirty[dirty.length - 1] - dirty[0] + 1) * strip;
+    for (const attribute of [P, N, C]) {
+      attribute.updateRange.offset = first * strip;
+      attribute.updateRange.count = (last - first + 1) * strip;
       attribute.needsUpdate = true;
     }
   }
@@ -312,46 +358,23 @@ const Scene3D = (() => {
   // Distant hills. Scenery only, so they never change
   function farHeight(x, z) {
     const back = smooth(150, 900, -z), far = smooth(900, 2600, -z);
-    const along = longitude(x) / worldWidth;
-    const wide = Math.round(worldWidth * 0.0026), narrow = Math.round(worldWidth * 0.0058); // Hills per lap
-    const rolling = valueNoise(along * wide, z * 0.003, wide) * 260;
-    const peaks = Math.max(0, valueNoise(along * narrow, z * 0.006 + 30, narrow) - 0.52) * 680;
-    return -40 + back * (rolling * (0.55 + far * 0.6) + peaks * (0.45 + far * 0.45));
+    const rolling = lumps(x, z, 380, 3) * 260, folds = 1 - Math.abs(lumps(x, z, 240, 60) * 2 - 1);
+    const peaks = Math.max(0, lumps(x, z * 0.9, 330, 30) - 0.4) * 520 * (0.55 + 0.45 * folds);
+    const rough = (lumps(x, z, 95, 12) - 0.5) * 75 + (lumps(x, z, 42, 80) - 0.5) * 30;
+    return -40 + back * (rolling * (0.55 + far * 0.6) + peaks * (0.45 + far * 0.45) + rough);
   }
 
   function buildFarTerrain() {
-    const cols = Math.round(worldWidth / 46), Z = [-90, -170, -260, -360, -470, -590, -720, -870, -1030, -1210, -1410, -1640, -1900, -2200, -2550, -2950];
+    const cols = Math.round(worldWidth / 50) * 2, Z = [-130];
+    while (Z[Z.length - 1] > -2950) Z.push(Math.round(Z[Z.length - 1] * 1.045 - 24)); // Further apart in the distance
     const point = (i, j) => {
-      const same = i % cols; // The last column matches the first
-      const x = i * worldWidth / cols + (hash(same * 3.1 + j * 17) - 0.5) * 30;
-      const z = Z[j] + (hash(same * 5.3 + j * 11) - 0.5) * 60;
+      const same = ((i % cols) + cols) % cols; // The last column matches the first
+      const x = i * worldWidth / cols + (hash(same * 3.1 + j * 17) - 0.5) * 16;
+      const z = Z[j] + (hash(same * 5.3 + j * 11) - 0.5) * 24;
       return [x, farHeight(x, z), z];
     };
-    const mesh = makeMesh(cols * (Z.length - 1) * 18);
-    fillGrid(mesh, cols, Z.length - 1, point);
-    addLand(mesh, 3500);
-  }
-
-  // Ice crystals on the distant hills. None near the play plane, where they could be mistaken for spikes
-  function buildCrystals() {
-    const count = Math.round(worldWidth / 200) * 5;
-    const geometry = new THREE.ConeGeometry(0.3, 1, 5);
-    geometry.translate(0, 0.42, 0);
-    const material = new THREE.MeshStandardMaterial({
-      color: '#647e8a', flatShading: true, roughness: 0.35, metalness: 0.1, emissive: '#33566a', emissiveIntensity: 0.2
-    });
-    const mesh = new THREE.InstancedMesh(geometry, material, count);
-    const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion();
-    for (let i = 0; i < count; i++) {
-      const cluster = Math.floor(i / 5);
-      const x = hash(cluster + 301) * worldWidth + (hash(i + 11) - 0.5) * 80;
-      const z = -420 - hash(cluster + 81) * 1100 + (hash(i + 13) - 0.5) * 70;
-      const size = 26 + hash(i + 17) * 60;
-      turn.setFromEuler(new THREE.Euler((hash(i + 19) - 0.5) * 0.8, 0, (hash(i + 23) - 0.5) * 0.8));
-      matrix.compose(new THREE.Vector3(x, farHeight(x, z) - 6, z), turn, new THREE.Vector3(size * 0.9, size * 1.6, size * 0.9));
-      mesh.setMatrixAt(i, matrix);
-    }
-    mesh.frustumCulled = false;
+    const mesh = makeMesh(cols * (Z.length - 1) * 18, true);
+    fillGrid(mesh, cols, Z.length - 1, point, farColor, 0.5);
     addLand(mesh, 3500);
   }
 
@@ -576,7 +599,9 @@ const Scene3D = (() => {
     swarms = [...Objects3D.types, ...Weather3D.types, ...Effects3D.types, ...Bosses3D.types].map(type => {
       const parts = Models3D[type.model](type.option).map(part => {
         part.geometry.computeBoundingSphere();
-        return { ...part, material: partMaterial(part.glow, { size: part.geometry.boundingSphere.radius / 1.4, wet: type.wet }) };
+        const material = partMaterial(part.glow, { size: part.geometry.boundingSphere.radius / 1.4, wet: type.wet, dirt: part.opacity ? 0 : 1 });
+        if (part.opacity) Object.assign(material, { transparent: true, opacity: part.opacity, depthWrite: false });
+        return { ...part, material };
       });
       for (const { material } of parts) {
         if (type.fog === false) material.fog = false;
@@ -783,6 +808,7 @@ const Scene3D = (() => {
     earthModel = buildEarth();
     moonModel = buildMoon();
     Bosses3D.build(scene, partMaterial);
+    Water3D.build(scene, noiseMap, WATER_LAYER);
     buildSwarms();
     ready = true;
   }
@@ -929,13 +955,13 @@ const Scene3D = (() => {
       return { x: spot.x - shake.x, y: spot.y - shake.y, scale: spot.scale };
     },
 
-    terrainChanged() { terrainDirty = true; },
+    terrainChanged() { terrainDirty = true; Water3D.groundChanged(); },
 
     // Everything in 3D, in one picture
     drawTerrain(shakeX = 0, shakeY = 0) {
       if (landWidth !== worldWidth) buildLand();
       updateStains();
-      if (terrainDirty) updateNearTerrain();
+      if (terrainDirty) updateGround();
       poseLand();
       matchCanvasSize();
       updateLights();
@@ -943,12 +969,14 @@ const Scene3D = (() => {
       poseEarth();
       poseMoon();
       Bosses3D.pose();
+      Water3D.pose(skyColors());
       poseSwarms();
       poseCamera(shakeX, shakeY);
       camera.layers.set(0);
       renderer.render(scene, camera);
       if (swarms.some(swarm => swarm.front && swarm.visible)) renderOver(FRONT_LAYER);
       renderOver(SHIP_LAYER);
+      if (Water3D.visible) renderOver(WATER_LAYER);
       Bosses3D.drawGlow(drawingContext);
       copyToCanvas();
     },

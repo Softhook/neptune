@@ -54,6 +54,8 @@ function clearWorld() {
 
   turrets = [];
   bombs = [];
+  Splash.all = [];
+  Bubble.all = [];
   explosions = [];
   MoonBase.moonBases = [];
   MoonBase.lastId = 0;
@@ -150,7 +152,7 @@ function placePodOnSurface() {
   const maxAttempts = 100;
 
   do {
-    podX = random(worldWidth);
+    podX = dryLand(random(worldWidth));
     podY = Math.max(15, getCachedSurfaceYAtX(podX) - 15);
     attempts++;
   } while (abs(wrapDx(podX - playerX)) < minDistanceFromPlayer && attempts < maxAttempts);
@@ -158,7 +160,7 @@ function placePodOnSurface() {
   if (attempts >= maxAttempts) {
     debug.warn("Couldn't find a suitable position for the pod after maximum attempts.");
     // Fallback to a random position
-    podX = random(worldWidth);
+    podX = dryLand(random(worldWidth));
     podY = Math.max(15, getCachedSurfaceYAtX(podX) - 15);
   }
 

@@ -16,8 +16,10 @@ class Drone extends Entity {
   }
 
   update() {
+    this.speed = wade(this, 0.1) > 0.5 ? 1 : 2; // Half as fast under water
     this.applyWind();
     this.handleInput();
+    Bubble.trail(this, 12);
     super.update();
 
     // Handle bomb timer

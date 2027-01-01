@@ -19,7 +19,8 @@ describe('weather', { concurrency: 4 }, () => {
           ship.vel.set(0, 0);
           Lab.step(1);
         }
-        return { began, over: !going(), gravity: gravity.y === pull, particles: particles() - count, gameState };
+        const light = name !== 'heliumBlizzard' && heliumBlizzard.isActive; // One can start by chance during another storm
+        return { began, over: !going(), gravity: light || gravity.y === pull, particles: particles() - count, gameState };
       }, name);
       assert.deepEqual(r, { began: true, over: true, gravity: true, particles: 0, gameState: 'playing' });
     }));

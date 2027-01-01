@@ -94,6 +94,7 @@ class GameStateManager {
       },
       world: {
         moonSurface: toSaved(moonSurface),
+        landmarks: toSaved(landmarks),
         backgroundStars,
         alienPlantClusters: toSaved(AlienPlant.clusterCenters),
         ruinedBases: saveAll('ruinedBase', RuinedBase.ruinedBases),
@@ -168,8 +169,10 @@ class GameStateManager {
 
   static restoreWorld(world) {
     moonSurface = fromSaved(world.moonSurface);
+    landmarks = (world.landmarks || []).filter(({ kind }) => LANDMARKS[kind]);
     worldWidth = moonSurface[moonSurface.length - 1].x; // Older saves have a smaller world
     joinSurfaceEnds(); // In older saves the ends don't meet
+    if (surfaceStep() > SURFACE_STEP) weatherOldSurface();
     backgroundStars = world.backgroundStars;
     AlienPlant.clusterCenters = fromSaved(world.alienPlantClusters);
     RuinedBase.ruinedBases = loadAll('ruinedBase', world.ruinedBases);
@@ -187,6 +190,8 @@ class GameStateManager {
     ship = loadThing('ship', entities.ship) || ship;
     astronaut = loadThing('astronaut', entities.astronaut) || astronaut;
     pod = loadThing('pod', entities.pod);
+    const ground = getSurfaceYAtX(ship.pos.x);
+    if (ship.pos.y > ground) ship.pos.y = ground - ship.size / 2; // Ground from an older save may have moved
     if (!pod) placePodOnSurface();
     activeMissile = loadThing('missile', entities.activeMissile);
     activeDrone = loadThing('drone', entities.activeDrone);

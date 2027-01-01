@@ -171,10 +171,10 @@ class AlienPlant extends Entity {
     }
 
     // On the ground, and not far above the cluster if possible
-    const pos = createVector(clusterCenter.x + random(-100, 100), 0);
+    const pos = createVector(dryLand(clusterCenter.x + random(-100, 100)), 0);
     pos.y = getCachedSurfaceYAtX(pos.x) - size;
     for (let attempts = 0; attempts < 5 && pos.y < clusterCenter.y - size; attempts++) {
-      pos.x = clusterCenter.x + random(-100, 100);
+      pos.x = dryLand(clusterCenter.x + random(-100, 100));
       pos.y = getCachedSurfaceYAtX(pos.x) - size;
     }
     AlienPlant.plants.push(new AlienPlant(pos, size, clusterCenter.color));
@@ -204,7 +204,7 @@ class AlienPlant extends Entity {
   static createNewCluster() {
     if (AlienPlant.clusterCenters.length >= AlienPlant.maxClusters) return;
 
-    const pos = createVector(random(worldWidth), 0);
+    const pos = createVector(dryLand(random(worldWidth)), 0);
     pos.y = getCachedSurfaceYAtX(pos.x);
 
     // Find a low point
@@ -212,7 +212,7 @@ class AlienPlant extends Entity {
     let lowestY = pos.y;
     let lowestPos = pos.copy();
     while (attempts < 10) {
-      pos.x = random(worldWidth);
+      pos.x = dryLand(random(worldWidth));
       pos.y = getCachedSurfaceYAtX(pos.x);
       if (pos.y > lowestY) {
         lowestY = pos.y;

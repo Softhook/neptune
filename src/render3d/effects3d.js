@@ -80,6 +80,10 @@ const Effects3D = (() => {
     return list;
   }
 
+  // --- Water thrown up by things falling into the sea ---
+  const spray = () => Splash.all.flatMap(splash => Splash.drops({ ...splash, x: wrapX(splash.x) })
+    .map((drop, i) => ({ pos: drop, size: drop.size, z: (hash(splash.seed + i * 5) - 0.5) * 50, rgb: i % 3 ? [150, 172, 174] : [206, 218, 216], seed: i })));
+
   // --- Cords and aim ---
   function tethers() {
     const list = [], pieces = 7;
@@ -133,6 +137,8 @@ const Effects3D = (() => {
       place: (o, craft) => o.scale.setScalar(craft.size * (1.75 + 0.18 * hash(Math.floor(gameFrame / 3))))
     },
     { model: 'bar', list: rings, place: placeRod, tint: rgbOf, front: true, shadow: false },
+    { model: 'shard', list: spray, tint: rgbOf, front: true, shadow: false, place: (o, drop) => { o.position.z = drop.z; o.scale.setScalar(drop.size + 0.01); } },
+    { model: 'smoke', list: () => Bubble.all.map(({ pos, size }, i) => ({ pos: { x: wrapX(pos.x), y: pos.y }, size: size * 2, rgb: [214, 232, 232], seed: i })), tint: rgbOf, front: true, shadow: false },
     { model: 'cord', list: tethers, place: placeRod, tint: rgbOf, front: true },
     { model: 'pointer', list: aims, place: placeAim, front: true, shadow: false },
     {

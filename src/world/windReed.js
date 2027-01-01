@@ -66,7 +66,7 @@ class WindReed extends Entity {
   }
 
   static spawnOneDistributed(rawX) {
-    const baseX = wrapX(rawX);
+    const baseX = wrapX(dryLand(rawX));
     let baseY = getCachedSurfaceYAtX(baseX);
     const subterranean = random() < 0.18;
     if (subterranean) baseY += random(6, 14);

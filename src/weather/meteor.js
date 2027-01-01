@@ -9,7 +9,7 @@ class Meteor extends Entity {
     super.update();
     this.vel.y += 0.05; // Gravity effect
     this.vel.add(wind.copy().mult(0.5)); // Reduced wind effect
-    return this.checkCollision();
+    return submersion(this) > 0.5 || this.checkCollision();
   }
 
   draw() {
@@ -65,6 +65,13 @@ class Meteor extends Entity {
     return touchesSurface(this.pos, this.size / 2);
   }
 
+  // The sea puts it out
+  quench() {
+    Splash.add(this.pos.x, 3);
+    for (let i = 0; i < 12; i++) Bubble.add(createVector(this.pos.x + random(-15, 15), SEA_LEVEL + random(5, 45)));
+    for (let i = 0; i < 10; i++) Particle.create(createVector(this.pos.x, SEA_LEVEL - 4), createVector(random(-0.8, 0.8), random(-1.6, -0.4)), random(8, 20), random(50, 110), color(190));
+  }
+
   explode() {
     explosions.push(new Explosion(this.pos, this.explosionRadius * 2, color(255, 100, 0), color(200, 50, 0)));
     soundManager.play('meteorImpact');
@@ -73,7 +80,7 @@ class Meteor extends Entity {
   }
 
   reshapeMoonSurface() {
-    digCrater(this.pos.x, this.explosionRadius * 2, this.explosionRadius / 2, 1);
+    digCrater(this.pos.x, this.explosionRadius * 2, this.explosionRadius / 2);
     RuinedShip.updatePositions();
   }
 
@@ -164,7 +171,9 @@ class Meteor extends Entity {
     for (let i = Meteor.meteors.length - 1; i >= 0; i--) {
       const meteor = Meteor.meteors[i];
       if (meteor.update()) {
-        if (meteor.checkCollision()) {
+        if (submersion(meteor) > 0.5) {
+          meteor.quench();
+        } else if (meteor.checkCollision()) {
           meteor.explode();
         }
         Meteor.meteors.splice(i, 1);

@@ -53,6 +53,7 @@ let upgrades, upgradeMenu;
 // --- The world ---
 let worldWidth = 9000; // Distance once round the world. A multiple of 10. See world/loop.js
 let moonSurface;
+let landmarks = []; // Where the big features of the landscape are. See world/landmarks.js
 let gravity;
 let wind;
 let windAngle;

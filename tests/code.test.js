@@ -34,7 +34,8 @@ test('every sound that is played exists', () => {
   const silent = ['artifactDestroy', 'helium', 'shipDestruction', 'supplyCollect'];
   const table = read('src/audio/soundManager.js').match(/static SOUNDS = \{([\s\S]*?)\n  \};/)[1];
   const known = [...table.matchAll(/^ +(\w+):/gm)].map(match => match[1]);
-  for (const name of known) assert.ok(fs.existsSync(path.join(root, `assets/${name}.wav`)), name);
+  const made = [...table.matchAll(/^ +(\w+):.*\bmake:/gm)].map(match => match[1]); // Worked out by the game, so there is no file
+  for (const name of known.filter(name => !made.includes(name))) assert.ok(fs.existsSync(path.join(root, `assets/${name}.wav`)), name);
   const played = files.flatMap(file => [...read(file).matchAll(/soundManager\.(?:play|loop|loopIfNotPlaying|stop|isPlaying)\('(\w+)'/g)].map(match => match[1]));
   assert.deepEqual([...new Set(played)].filter(name => !known.includes(name)).sort(), silent);
 });

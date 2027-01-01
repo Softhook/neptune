@@ -50,11 +50,16 @@ class GroundShaker {
     settleOnSurface();
   }
 
-  // Moves every point of the ground at once. newHeight is given a point's height and its neighbours'
-  moveGround(newHeight) {
-    const heights = [];
+  // Moves every point of the ground at once. newHeight is given a point's height, and the average of the ground
+  // within reach of it
+  moveGround(reach, newHeight) {
+    const points = Math.round(reach / surfaceStep()),
+      heights = [];
+    let sum = 0;
+    for (let k = -points; k <= points; k++) sum += surfacePoint(k).y;
     for (let i = 0; i < moonSurface.length - 1; i++) {
-      heights[i] = newHeight(moonSurface[i].y, surfacePoint(i - 1).y, surfacePoint(i + 1).y);
+      heights[i] = newHeight(moonSurface[i].y, sum / (points * 2 + 1));
+      sum += surfacePoint(i + points + 1).y - surfacePoint(i - points).y;
     }
     heights.forEach((y, i) => (moonSurface[i].y = y));
   }
@@ -83,18 +88,18 @@ class EarthquakeManager extends GroundShaker {
   }
 
   reshapeGround() {
-    this.moveGround((y, before, after) => before * 0.15 + y * 0.7 + after * 0.15);
+    this.moveGround(15, (y, average) => lerp(y, average, 0.6));
   }
 }
 
-// Makes the ground more jagged
+// Pushes the hills up, and the valleys down
 class TectonicShiftManager extends GroundShaker {
   constructor() {
     super('Tectonic shift');
   }
 
   reshapeGround() {
-    this.moveGround((y, before, after) => y + (y - (before + after) / 2) * 0.2);
+    this.moveGround(90, (y, average) => y + (y - average) * 0.2);
   }
 
   damageSurfaceEntities() {

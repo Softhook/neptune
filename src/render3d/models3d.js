@@ -607,6 +607,7 @@ const Models3D = (() => {
   }
 
   const shard = () => [{ geometry: new Builder().add(new THREE.TetrahedronGeometry(1, 0), '#ffffff').build(), glow: true, tinted: true }];
+  const smoke = () => [{ geometry: new Builder().add(new THREE.IcosahedronGeometry(1, 1), '#ffffff').build(), tinted: true, opacity: 0.3 }];
   const puff = () => [{ geometry: new Builder().add(new THREE.IcosahedronGeometry(1, 0), '#ffffff').build(), tinted: true }];
 
   // --- Weather ---
@@ -855,6 +856,6 @@ const Models3D = (() => {
     bar, flake, sliver, chip, meteor, diamond, rift, vortex, shield, idol, crate, relic, arrow, pad, earth, moon,
     parachute, cage, cord, pointer,
     alien, hunter, zapper, destroyer, nest, fortress, bulbPlant, leafPlant, capPlant, reed, wormHead, wormBody,
-    base, pod, turret, rig, wingman, astronaut, walker, bullet, bomb, balloon, missile, drone, fireball, shard, puff
+    base, pod, turret, rig, wingman, astronaut, walker, bullet, bomb, balloon, missile, drone, fireball, shard, puff, smoke
   };
 })();

@@ -27,7 +27,7 @@ class MapLabel {
 
   constructor(pos, type, name) {
     this.pos = pos.copy();
-    this.type = type; // 'base' | 'peak' | 'valley' | 'cluster' | 'fauna'
+    this.type = type; // 'base' | 'landmark' | 'peak' | 'valley' | 'cluster' | 'fauna'
     this.name = name || MapLabel.generateName(pos.x, type);
     MapLabel.labels.push(this);
     // Cached metrics for overlay drawing
@@ -142,7 +142,7 @@ class MapLabel {
         }
         return pick(fallback.base, 7);
       default:
-        template = pick(templates, 3);
+        template = LANDMARKS[type] ? `{mythic} ${pick(LANDMARKS[type].nouns, 9)}` : pick(templates, 3);
     }
 
     // Populate template deterministically
@@ -199,7 +199,11 @@ class MapLabel {
       }
     }
 
-    // 2) Terrain features (peaks/valleys) - limit per type
+    // 2) Landmarks, then other peaks and valleys - limit per type
+    for (const { x, kind } of landmarks) {
+      const p = createVector(x, topAt(x));
+      if (!MapLabel._hasNearbyOfType(p, 'landmark', 100)) new MapLabel(p, 'landmark', MapLabel.generateName(x, kind));
+    }
     MapLabel._scanTerrainFeatures();
 
     // 3) Alien plant clusters -> label at cluster center (cap total)
@@ -240,37 +244,26 @@ class MapLabel {
   }
 
   static _scanTerrainFeatures() {
-    let peakCount = MapLabel._countType('peak');
-    let valleyCount = MapLabel._countType('valley');
+    const peakCount = MapLabel._countType('peak'),
+      valleyCount = MapLabel._countType('valley');
     if (peakCount >= MapLabel.MAX_TERRAIN_LABELS_PER_TYPE && valleyCount >= MapLabel.MAX_TERRAIN_LABELS_PER_TYPE) return;
 
-    const step = 30; // index step across moonSurface (points are ~10px apart)
-    const win = 5; // window size left/right
-    for (let i = win; i < moonSurface.length - win; i += step) {
-      const y = moonSurface[i].y;
-      let isPeak = true;
-      let isValley = true;
-      for (let w = 1; w <= win; w++) {
-        // Peak: center y must be less than neighbors (higher elevation visually)
-        if (moonSurface[i - w].y <= y || moonSurface[i + w].y <= y) isPeak = false;
-        // Valley: center y must be greater than neighbors (lower visually)
-        if (moonSurface[i - w].y >= y || moonSurface[i + w].y >= y) isValley = false;
-        if (!isPeak && !isValley) break;
-      }
-      if (isPeak && peakCount < MapLabel.MAX_TERRAIN_LABELS_PER_TYPE) {
-        const pos = moonSurface[i].copy();
-        if (!MapLabel._hasNearbyOfType(pos, 'peak', 200)) {
-          new MapLabel(pos, 'peak');
-          peakCount++;
-        }
-      }
-      if (isValley && valleyCount < MapLabel.MAX_TERRAIN_LABELS_PER_TYPE) {
-        const pos = moonSurface[i].copy();
-        if (!MapLabel._hasNearbyOfType(pos, 'valley', 200)) {
-          new MapLabel(pos, 'valley');
-          valleyCount++;
-        }
-      }
+    const reach = Math.round(250 / surfaceStep()),
+      far = Math.round(reach / 2);
+    for (let i = 0; i < moonSurface.length - 1; i++) {
+      const { x, y } = moonSurface[i],
+        before = surfacePoint(i - far).y,
+        after = surfacePoint(i + far).y;
+      const way = Math.min(before, after) > y + 30 ? 1 : Math.max(before, after) < y - 30 ? -1 : 0; // 1 for a peak, -1 for a valley
+      if (!way || landmarkAt(x)) continue;
+      let furthest = true; // Nothing nearby is higher, or lower
+      for (let k = -reach; k <= reach && furthest; k++) furthest = (surfacePoint(i + k).y - y) * way >= 0;
+      if (!furthest) continue;
+
+      const type = way > 0 ? 'peak' : 'valley',
+        pos = createVector(x, y);
+      if (MapLabel._countType(type) >= MapLabel.MAX_TERRAIN_LABELS_PER_TYPE || MapLabel._hasNearbyOfType(pos, type, 200)) continue;
+      new MapLabel(pos, type);
     }
   }
 
@@ -396,7 +389,7 @@ class MapLabel {
     // Collect candidates (classify using surface Y without shake to avoid jitter)
     for (let i = 0; i < MapLabel.labels.length; i++) {
       const l = MapLabel.labels[i];
-      const { x: screenX, y: surfY } = screenSpot({ x: l.pos.x, y: getCachedSurfaceYAtX(l.pos.x) });
+      const { x: screenX, y: surfY } = screenSpot({ x: l.pos.x, y: topAt(l.pos.x) });
       if (screenX < 0 || screenX > width) continue;
 
       if (l._textWidth == null) {
@@ -424,14 +417,13 @@ class MapLabel {
     placedBottom.length = 0;
     const gap = 6;
     const maxBottom = 10;
-    // Single-pass partition: bases first, then others
+    // Bases first, then landmarks, then others
     const orderedBottom = [];
     for (let i = 0; i < bottomCandidates.length; i++) {
       if (bottomCandidates[i].type === 'base') orderedBottom.push(bottomCandidates[i]);
     }
-    for (let i = 0; i < bottomCandidates.length; i++) {
-      if (bottomCandidates[i].type !== 'base') orderedBottom.push(bottomCandidates[i]);
-    }
+    orderedBottom.push(...bottomCandidates.filter(({ type }) => type === 'landmark'));
+    orderedBottom.push(...bottomCandidates.filter(({ type }) => type !== 'landmark' && type !== 'base'));
     for (let i = 0; i < orderedBottom.length; i++) {
       if (placedBottom.length >= maxBottom) break;
       const c = orderedBottom[i];

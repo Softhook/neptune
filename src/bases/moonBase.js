@@ -47,6 +47,10 @@ class MoonBase {
   // Builds a base with its middle at x, if there is money for it
   static deploy(x) {
     if (money <= MoonBase.COST) return;
+    if (waterDepth(x)) {
+      announcer.speak('Bases need dry land.', 0, 1, 1000);
+      return;
+    }
     money -= MoonBase.COST;
     new MoonBase(MoonBase.BASE_WIDTH, MoonBase.BASE_HEIGHT, createVector(x, getCachedSurfaceYAtX(x)));
     soundManager.play('shipDropOffPod');
@@ -88,11 +92,8 @@ class MoonBase {
   findSuitableLocation() {
     const flattestSegment = this.findFlattestSegment();
     if (flattestSegment !== null) {
-      const start = moonSurface[flattestSegment];
-      const end = moonSurface[flattestSegment + 1];
-      const avgX = (start.x + end.x) / 2; // Center horizontally
-      const avgY = (start.y + end.y) / 2;
-      return createVector(avgX, avgY - this.height);
+      const x = moonSurface[flattestSegment].x + this.width / 2; // The middle of the flat stretch
+      return createVector(x, getSurfaceYAtX(x) - this.height);
     }
 
     const baseSegmentIndex = floor(random(moonSurface.length - 1));
@@ -110,6 +111,7 @@ class MoonBase {
     // Evaluate regions that can accommodate the full base width
     for (let i = 0; i < moonSurface.length - 1; i++) {
       const startPoint = moonSurface[i];
+      if (landmarkAt(startPoint.x + baseWidth / 2)) continue; // The first base is in ordinary country
 
       // Find the end of the region that spans at least the base width
       let endIndex = i + 1;

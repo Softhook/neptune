@@ -117,13 +117,13 @@ class LightningStorm {
     const startY = 0;
     const endX = startX + random(-80, 80);
     // Find surface height at endX so bolt always reaches ground
-    const surfaceY = getCachedSurfaceYAtX(endX);
+    const surfaceY = topAt(endX);
     // Slight offset above ground for visual separation
     const endY = surfaceY - random(2, 6);
 
     const bolt = this.generateFractalBolt(startX, startY, endX, endY);
     // Ensure final point is at (or just above) ground after subdivision jitter
-    bolt.points[bolt.points.length - 1].y = getCachedSurfaceYAtX(bolt.points[bolt.points.length - 1].x) - 1;
+    bolt.points[bolt.points.length - 1].y = topAt(bolt.points[bolt.points.length - 1].x) - 1;
     this.lightningBolts.push(bolt);
     this.createImpactEffects(bolt);
 
@@ -192,7 +192,7 @@ class LightningStorm {
     // Determine end point (last point of main bolt)
     const end = bolt.points[bolt.points.length - 1];
     // Re-snap defensively
-    end.y = getCachedSurfaceYAtX(end.x) - 1;
+    end.y = topAt(end.x) - 1;
     // (Sound handled in createLightningBolt when bolt confirmed visible)
     // Sparks
     const sparkCount = floor(random(4, 10));
@@ -211,7 +211,7 @@ class LightningStorm {
     // Scorch mark
     this.scorchMarks.push({
       x: end.x,
-      y: getCachedSurfaceYAtX(end.x),
+      y: topAt(end.x),
       alpha: 180,
       size: random(18, 40)
     });

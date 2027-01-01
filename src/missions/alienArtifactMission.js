@@ -33,7 +33,7 @@ class AlienArtifactMission extends Mission {
     let x, y;
     let attempts = 0;
     do {
-      x = random(worldWidth);
+      x = dryLand(random(worldWidth));
       y = getCachedSurfaceYAtX(x) - 25; // Slightly above the surface
       attempts++;
       if (attempts > 100) break; // Prevent infinite loop

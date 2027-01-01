@@ -1,3 +1,18 @@
+// A slap, then a hiss that sinks and dies away
+function makeSplashSound(context) {
+  const length = Math.floor(context.sampleRate * 0.9),
+    buffer = context.createBuffer(1, length, context.sampleRate),
+    samples = buffer.getChannelData(0);
+  let low = 0;
+  for (let i = 0; i < length; i++) {
+    const t = i / length,
+      noisy = Maths3D.hash(i * 0.37) * 2 - 1;
+    low += (noisy - low) * (0.03 + 0.4 * (1 - t) ** 3); // Duller as it goes on
+    samples[i] = low * (Math.exp(-t * 26) * 0.9 + Math.min(1, t * 14) * (1 - t) ** 2.4 * 1.1);
+  }
+  return buffer;
+}
+
 // Plays the sound effects. When too many play at once, the less important ones give way
 class SoundManager {
   static MAX_PLAYING = 10;
@@ -42,7 +57,8 @@ class SoundManager {
     balloonPop: { priority: 3, volume: 1 },
     warning: { priority: 3, volume: 0.5 },
     lightning: { priority: 5, volume: 0.9 },
-    missileLaunch: { priority: 3, volume: 0.5 }
+    missileLaunch: { priority: 3, volume: 0.5 },
+    splash: { priority: 3, volume: 0.5, make: makeSplashSound } // The only one without a file
   };
 
   constructor() {
@@ -64,6 +80,11 @@ class SoundManager {
   }
 
   async loadSound(name) {
+    const { make } = SoundManager.SOUNDS[name];
+    if (make) {
+      this.sounds[name] = { buffer: make(getAudioContext()), ...SoundManager.SOUNDS[name] };
+      return;
+    }
     const response = await fetch(`assets/${name}.wav`);
     if (!response.ok) throw new Error(`status ${response.status}`);
     const buffer = await getAudioContext().decodeAudioData(await response.arrayBuffer());

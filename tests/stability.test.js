@@ -102,7 +102,7 @@ describe('stability', { concurrency: 3 }, () => {
     await page.waitForTimeout(1500);
     const after = await run(() => ({ gameFrame, now: performance.now(), playing: soundManager.isPlaying('shipThrust'), gameState }));
     assert.equal(before.sound, 'running');
-    assert.equal(before.sounds, 39);
+    assert.equal(before.sounds, 40);
     assert.deepEqual([before.playing, after.playing, after.gameState], [true, false, 'playing']);
     const rate = (after.gameFrame - before.gameFrame) / (after.now - before.now) * 1000;
     assert.ok(rate > 50 && rate < 65, `the game ran at ${rate.toFixed(1)} steps a second`);

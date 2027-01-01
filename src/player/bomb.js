@@ -13,8 +13,10 @@ class Bomb extends Entity {
 
   update() {
     super.update();
+    const under = wade(this, 0.04);
     this.vel.y += 0.05; // Gravity effect for slow fall
-    this.vel.add(wind); // Apply wind effect to the bomb
+    this.vel.add(p5.Vector.mult(wind, 1 - under)); // Apply wind effect to the bomb
+    Bubble.trail(this, 5);
 
     // Check if bomb is below the surface
     const surfaceY = getCachedSurfaceYAtX(this.pos.x);
@@ -63,12 +65,23 @@ class Bomb extends Entity {
   }
 
   explode() {
-    explosions.push(new Explosion(this.pos, this.explosionRadius * 2));
+    if (this.isWet) this.becomeDepthCharge();
+    const colors = this.isWet ? [color(150, 200, 205), color(235, 245, 245)] : [];
+    explosions.push(new Explosion(this.pos, this.explosionRadius * 2, ...colors));
     soundManager.play('shipBomb');
-    digCrater(this.pos.x, this.craterWidth, this.craterDepth, 3);
+    digCrater(this.pos.x, this.craterWidth, this.craterDepth);
     settleOnSurface();
     this.damageAliens();
     AlienPlant.checkCollisionWithBomb(this);
+  }
+
+  // Water carries the blast further, and is thrown up by it. It softens the blow to the seabed
+  becomeDepthCharge() {
+    this.explosionRadius *= 1.7;
+    this.craterDepth *= 0.5;
+    const depth = this.pos.y - SEA_LEVEL;
+    Splash.add(this.pos.x, constrain(5 - depth / 45, 1.5, 5));
+    for (let i = 0; i < 30; i++) Bubble.add(createVector(this.pos.x + random(-25, 25), this.pos.y + random(-25, 10)), random(2, 7));
   }
 
   damageAliens() {

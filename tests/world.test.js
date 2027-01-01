@@ -28,8 +28,8 @@ describe('the world', { concurrency: 4 }, () => {
 
   test('the quick way to look up the ground follows digging', play(async ({ run }) => {
     const r = await run(() => {
-      const x = 4012, before = getCachedSurfaceYAtX(x); // Craters are deepest halfway out from the middle
-      digCrater(4000, 60, 25, 3);
+      const x = 4012, before = getCachedSurfaceYAtX(x);
+      digCrater(4000, 60, 25);
       return { before, cached: getCachedSurfaceYAtX(x), exact: getSurfaceYAtX(x) };
     });
     assert.ok(r.cached > r.before + 5, 'the crater is there');
@@ -39,7 +39,7 @@ describe('the world', { concurrency: 4 }, () => {
   test('a crater at the seam is dug on both sides of it', play(async ({ run }) => {
     const r = await run(() => {
       const left = getSurfaceYAtX(-10), right = getSurfaceYAtX(10);
-      digCrater(0, 60, 25, 3);
+      digCrater(0, 60, 25);
       return { left: getSurfaceYAtX(-10) - left, right: getSurfaceYAtX(10) - right, ends: moonSurface[0].y - moonSurface.at(-1).y };
     });
     assert.ok(r.left > 2 && r.right > 2, JSON.stringify(r));
@@ -55,6 +55,57 @@ describe('the world', { concurrency: 4 }, () => {
       return { top: Math.min(...heights), bottom: Math.max(...heights), height };
     });
     assert.ok(r.top >= 150 && r.bottom <= r.height, JSON.stringify(r));
+  }));
+
+  // The steepest place, as height over distance
+  const steepest = `Math.max(...moonSurface.slice(1).map((point, i) => Math.abs(point.y - moonSurface[i].y) / (point.x - moonSurface[i].x)))`;
+
+  for (const seed of [1, 2, 3, 4]) {
+    test(`new ground is hills, not spikes, with seed ${seed}`, play({ seed }, async ({ run }) => {
+      const r = await run(steepest => {
+        const heights = moonSurface.map(point => point.y), base = MoonBase.moonBases[0];
+        const under = [-50, 0, 50].map(x => getSurfaceYAtX(base.pos.x + x));
+        return { steepest: eval(steepest), tallest: Math.min(...heights), lowest: Math.max(...heights), height, tilt: Math.max(...under) - Math.min(...under) };
+      }, steepest);
+      assert.ok(r.steepest < 2.21, `the ground is as steep as ${r.steepest}`);
+      assert.ok(r.lowest - r.tallest > 120 && r.lowest <= r.height - 30, JSON.stringify(r));
+      assert.ok(r.tilt < 20, `the ground under the base drops by ${r.tilt}`);
+    }));
+  }
+
+  for (const seed of [1, 2, 3]) {
+    test(`every world has a sea and some other landmarks, apart from each other, with seed ${seed}`, play({ seed }, async ({ run }) => {
+      const r = await run(() => {
+        const kinds = landmarks.map(({ kind }) => kind);
+        return {
+          kinds, twice: kinds.length - new Set(kinds).size,
+          gap: Math.min(...landmarks.flatMap((a, i) => landmarks.slice(i + 1).map(b => Math.abs(wrapDx(a.x - b.x)) - a.reach - b.reach))),
+          named: landmarks.every(({ x }) => MapLabel.labels.some(label => label.type === 'landmark' && Math.abs(wrapDx(label.pos.x - x)) < 1)),
+          base: landmarkAt(MoonBase.moonBases[0].pos.x), depth: waterDepth(sea.x), wide: sea.right - sea.left,
+          shores: [sea.left, sea.right].map(away => Math.abs(getSurfaceYAtX(sea.x + away) - SEA_LEVEL)), beyond: [sea.left - 20, sea.right + 20].map(away => waterDepth(sea.x + away))
+        };
+      });
+      assert.ok(r.kinds.includes('sea') && r.kinds.length >= 5 && r.twice === 0, JSON.stringify(r.kinds));
+      assert.ok(r.gap >= 0, `two overlap by ${-r.gap}`);
+      assert.ok(r.depth > 100 && r.wide > 700, JSON.stringify(r));
+      assert.ok(r.shores.every(height => height < 12), `the water ends ${r.shores} from the ground`);
+      assert.deepEqual(r.beyond, [0, 0]);
+      assert.ok(r.named, 'they have names');
+      assert.equal(r.base, null, 'the first base is in ordinary country');
+    }));
+  }
+
+  test('nothing makes the ground too steep', play(async ({ run }) => {
+    const r = await run(steepest => {
+      for (let i = 0; i < 20; i++) {
+        digCrater(4000, 60, 25);
+        new DiamondRain(createVector(6000, 0), createVector(0, 0), 5).buildSurface();
+      }
+      for (let i = 0; i < 10; i++) tectonicShiftManager.start();
+      tectonicShiftManager.isShaking = false;
+      return eval(steepest);
+    }, steepest);
+    assert.ok(r < 2.21, `the ground is as steep as ${r}`);
   }));
 
   test('everything stays near the camera while the ship goes round', play(async ({ run }) => {

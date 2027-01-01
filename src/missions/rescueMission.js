@@ -31,7 +31,7 @@ class RescueMission extends Mission {
 
   static createCrashedShip() {
     // On the far side of the world, give or take
-    const crashPos = createVector(thePlayer().pos.x + worldWidth / 2 + random(-50, 50), 0);
+    const crashPos = createVector(dryLand(thePlayer().pos.x + worldWidth / 2 + random(-50, 50)), 0);
     crashPos.y = getCachedSurfaceYAtX(crashPos.x) - 20;
     this.crashedShip = new RuinedShip(crashPos, 20);
     RuinedShip.add(this.crashedShip);
@@ -40,7 +40,7 @@ class RescueMission extends Mission {
   static createStrandedAstronaut() {
     if (!this.crashedShip) return;
     const astronautPos = this.crashedShip.pos.copy();
-    astronautPos.x += random(-100, 100);
+    astronautPos.x = dryLand(astronautPos.x + random(-100, 100));
     astronautPos.y = getCachedSurfaceYAtX(astronautPos.x) - 15;
     this.strandedAstronaut = new StrandedAstronaut(astronautPos, 20);
   }

@@ -67,9 +67,15 @@ class Astronaut extends Entity {
   update() {
     this.constrainToWorld();
 
+    // Slow on foot in the sea, and light
+    const isDeep = waterDepth(this.pos.x) > this.size / 2;
+    if (isDeep && !this.ridingWalker) this.vel.x *= 0.45;
+    this.isWet = this.pos.y > SEA_LEVEL && isDeep;
+    Bubble.trail(this, 40);
+
     // Apply gravity if jumping
     if (this.isJumping) {
-      this.vel.y += gravity.y;
+      this.vel.y += gravity.y * (this.isWet ? 0.4 : 1);
     } else {
       // If not jumping, follow the moon surface
       const surfaceY = getCachedSurfaceYAtX(this.pos.x + this.vel.x);

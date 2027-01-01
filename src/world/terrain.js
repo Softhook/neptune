@@ -1,33 +1,98 @@
 const MOON_SURFACE_DAY = [0, 0, 255];
 const MOON_SURFACE_NIGHT = [0, 0, 50];
 
+const SURFACE_STEP = 5; // Distance between the points of new ground
+const STEEPEST = 2.2; // Loose rock slides down anything steeper, so there are never needles or slots
+
 function generateMoonSurface() {
-  moonSurface = [];
-  let x = 0;
-  let smoothness = 0;
-  const minHeight = height; // Minimum height for the surface
-
-  while (x < worldWidth) {
-    if (x % 800 === 0) {
-      smoothness = random(0.4, 1.7);
+  placeLandmarks();
+  const count = Math.round(worldWidth / SURFACE_STEP),
+    craters = oldCraters().filter(({ x, reach }) => [-1.7, 0, 1.7].every(part => !landmarkAt(x + part * reach))),
+    blend = 700; // Over this distance the end of the lap turns into its start
+  const lap = (shape, x, calm) => (x < blend ? lerp(shape(x + worldWidth, calm), shape(x, calm), smoothly(x / blend)) : shape(x, calm));
+  const steepest = [];
+  const heights = Array.from({ length: count }, (_, i) => {
+    const x = i * SURFACE_STEP,
+      calm = calmness(x),
+      landmark = landmarkAt(x);
+    let y = lap(landform, x, calm),
+      rock = lap(roughness, x, calm);
+    y = lerp(y, Math.min(y, SEA_SHORE), nearSea(x));
+    steepest[i] = 0.75 + 0.6 * lap(hardness, x);
+    if (landmark) {
+      const { kind } = landmark,
+        bent = landmark.across + lap(bends, x) * (1 - landmark.across ** 2), // Or both sides would match
+        strength = landmarkStrength(landmark.across);
+      y = lerp(y, LANDMARKS[kind].shape(bent, y), strength);
+      rock *= lerp(1, ROUGHNESS[kind] ?? 1, strength);
+      steepest[i] = lerp(steepest[i], CLIFFS[kind] ?? steepest[i], strength);
     }
+    return y + rock + craters.reduce((sum, crater) => sum + craterShape(Math.abs(wrapDx(x - crater.x)) / crater.reach) * crater.depth, 0);
+  });
+  moonSurface = weathered(heights, steepest).map((y, i) => createVector(i * SURFACE_STEP, constrain(y, height * 0.42, height - 30)));
+  moonSurface.push(createVector(worldWidth, moonSurface[0].y));
+  surfaceChanged();
+}
 
-    let y;
-    if (Math.random() < smoothness) {
-      y = noise(x * 0.005) * (height / 2) + height / 2;
-    } else {
-      y = random(height / 2, minHeight);
+// Ages of frost and wind. Rock falls from whatever is too steep and piles up at its foot, and edges wear round
+function weathered(heights, steepest) {
+  const count = heights.length,
+    y = [...heights];
+  for (let round = 0; round < 250; round++) {
+    for (let i = 0; i < count; i++) {
+      const next = (i + 1) % count,
+        drop = y[next] - y[i],
+        loose = Math.abs(drop) - steepest[i] * SURFACE_STEP;
+      if (loose <= 0) continue;
+      y[i] += (Math.sign(drop) * loose) / 3;
+      y[next] -= (Math.sign(drop) * loose) / 3;
     }
-
-    // Ensure y is not below minHeight
-    y = min(y, minHeight);
-
-    moonSurface.push(createVector(x, y));
-    // Halve the step size to double the number of points
-    x += 10;
   }
-  moonSurface.push(createVector(worldWidth, min(random(height / 2, height - 50), minHeight)));
-  joinSurfaceEnds();
+  return y.map((here, i) => {
+    const at = k => y[(i + k + count) % count];
+    return (at(-2) + at(2) + 2 * (at(-1) + at(1)) + 3 * here) / 9;
+  });
+}
+
+const smoothly = t => t * t * (3 - 2 * t);
+
+// From 0 for plains to 1 for mountains
+const wildness = x => smoothly(constrain(map(noise(x * 0.0011 + 500), 0.36, 0.62, 0, 1), 0, 1));
+
+// The height of ordinary country, where plains, rolling hills and mountains run into each other.
+// calm is from 0 to 1, where there are no mountains
+function landform(x, calm) {
+  const wild = wildness(x) * (1 - calm);
+  const rolling = (noise(x * 0.0019) - 0.5) * 230;
+  const ridge = 1 - Math.hypot(noise(x * 0.002 + 1000) * 2 - 1, 0.1); // Nearly 1 along the tops of the mountains
+  const tall = 110 + 260 * noise(x * 0.0016 + 4000);
+  return height * 0.755 + rolling * (0.5 + 0.5 * wild) - wild * (ridge ** 3 * tall - 70);
+}
+
+// The bumps on it. The wilder the country, the rougher the rock
+function roughness(x, calm) {
+  const wild = wildness(x) * (1 - calm * 0.6);
+  return (noise(x * 0.014 + 2000) - 0.5) * (20 + 48 * wild) + (noise(x * 0.06 + 3000) - 0.5) * (5 + 10 * wild);
+}
+
+// How steep the rock can stand, from about 0 to 1
+const hardness = x => noise(x * 0.008 + 6000);
+
+// How far the outlines of landmarks are pushed out of shape
+const bends = x => (noise(x * 0.005 + 5000) - 0.5) * 0.24 + (noise(x * 0.022 + 7000) - 0.5) * 0.05;
+
+function oldCraters() {
+  return Array.from({ length: Math.round(worldWidth / 900) }, () => {
+    const reach = random(45, 150);
+    return { x: random(worldWidth), reach, depth: reach * random(0.22, 0.4) };
+  });
+}
+
+// How deep a crater is, from 1 in the middle to 0 outside. Below 0 is the rim thrown up around it.
+// away is 1 at the edge of the bowl
+function craterShape(away) {
+  if (away < 1) return Math.cos((away * PI) / 2) ** 2 - 0.16 * away ** 4;
+  return away < 1.7 ? -0.16 * (1 - smoothly((away - 1) / 0.7)) : 0;
 }
 
 // --- The ground ---
@@ -48,8 +113,38 @@ const HIGHEST_GROUND = 150; // Leaves room to fly over
 function surfaceChanged() {
   // Diamonds and tectonic shifts would in time wall the sky off, or sink the ground out of sight
   for (const point of moonSurface) point.y = constrain(point.y, HIGHEST_GROUND, height);
+  slideLooseRock();
   moonSurface[moonSurface.length - 1].y = moonSurface[0].y;
+  findShores();
   clearTerrainCache();
+}
+
+// Lowers whatever stands too steeply above the ground beside it
+function slideLooseRock() {
+  const count = moonSurface.length - 1,
+    drop = STEEPEST * surfaceStep();
+  for (const way of [1, -1]) {
+    for (let n = 0; n < count * 2; n++) { // Twice round, as a slide can carry on past the seam
+      const i = way * n,
+        point = surfacePoint(i);
+      point.y = Math.max(point.y, surfacePoint(i - way).y - drop);
+    }
+  }
+}
+
+// Older saves have coarser ground, covered in needles. This takes them off, and keeps the hills
+function weatherOldSurface() {
+  const old = moonSurface.slice(0, -1).map(point => point.y),
+    count = Math.round(worldWidth / SURFACE_STEP);
+  const around = (list, i, reach) => Array.from({ length: reach * 2 + 1 }, (_, k) => list[(i + k - reach + list.length) % list.length]);
+  const median = old.map((_, i) => around(old, i, 7).sort((a, b) => a - b)[7]);
+  const eased = median.map((_, i) => around(median, i, 3).reduce((sum, y) => sum + y, 0) / 7);
+  moonSurface = Array.from({ length: count + 1 }, (_, i) => {
+    const along = (i * old.length) / count,
+      k = Math.floor(along);
+    return createVector(i * SURFACE_STEP, lerp(eased[k % old.length], eased[(k + 1) % old.length], along - k));
+  });
+  surfaceChanged();
 }
 
 // Eases the last stretch of ground to the height it starts from, so that the ends meet
@@ -76,19 +171,10 @@ function reshapeSurface(x, reach, newHeight) {
   return { first, last };
 }
 
-// A bowl-shaped dent, with its rim blended into the ground around it
-function digCrater(x, craterWidth, depth, smoothingRange) {
+// A bowl-shaped dent, with a low rim around it
+function digCrater(x, craterWidth, depth) {
   const reach = craterWidth / 2;
-  const { first, last } = reshapeSurface(x, reach, (point, away) =>
-    min(point.y + depth * max(0, 1 - away / reach) * sin((away / reach) * PI), height)
-  );
-  for (let i = 0; i < smoothingRange; i++) {
-    const left = first - smoothingRange + i,
-      right = last + 1 + i,
-      weight = i / smoothingRange;
-    surfacePoint(left).y = lerp(surfacePoint(left).y, surfacePoint(left + 1).y, weight);
-    surfacePoint(right).y = lerp(surfacePoint(right).y, surfacePoint(right - 1).y, 1 - weight);
-  }
+  reshapeSurface(x, reach * 1.7, (point, away) => min(point.y + depth * 0.65 * craterShape(away / reach), height));
   surfaceChanged();
 }
 
@@ -161,7 +247,7 @@ function getSurfaceYAtX(x) {
 // queries hit nearby / identical x positions (entities move slowly). We add a
 // small-resolution cache so repeated lookups are O(1) instead of looping the
 // moonSurface array every time.
-const TERRAIN_CACHE_RESOLUTION = 10; // pixels per bucket
+const TERRAIN_CACHE_RESOLUTION = SURFACE_STEP; // pixels per bucket
 const terrainCache = new Map();
 
 function getCachedSurfaceYAtX(x) {
@@ -206,6 +292,9 @@ function drawSurface(shakeX = 0, shakeY = 0) {
     Scene3D.drawTerrain(shakeX, shakeY);
     return;
   }
+
+  drawSea();
+  noStroke();
 
   // Draw moon surface - only draw points within view for performance
   const surfaceColor = getMoonSurfaceColor();

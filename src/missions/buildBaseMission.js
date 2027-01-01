@@ -37,23 +37,19 @@ class BuildBaseMission extends Mission {
     }
   }
 
+  // Where the bases are wanted: evenly round the world, but not in the sea
+  static spots() {
+    return Array.from({ length: this.requiredBases }, (_, i) => longitude(dryLand((worldWidth / (this.requiredBases + 1)) * (i + 1))));
+  }
+
   static checkBaseDistribution() {
     const newBases = MoonBase.moonBases.filter(base => !this.missionStartBaseIds.includes(base.id));
     if (newBases.length < this.requiredBases) return false;
 
-    newBases.sort((a, b) => longitude(a.pos.x) - longitude(b.pos.x));
     const idealSpacing = worldWidth / (this.requiredBases + 1);
     const tolerance = idealSpacing * 0.3; // 30% tolerance
 
-    for (let i = 0; i < newBases.length; i++) {
-      const idealPosition = idealSpacing * (i + 1);
-      const actualPosition = longitude(newBases[i].pos.x);
-      if (Math.abs(actualPosition - idealPosition) > tolerance) {
-        return false;
-      }
-    }
-
-    return true;
+    return this.spots().every(spot => newBases.some(base => Math.abs(wrapDx(base.pos.x - spot)) <= tolerance));
   }
 
   static completeMission(success = false) {
@@ -90,14 +86,10 @@ class BuildBaseMission extends Mission {
 
   static drawIdealBasePositions() {
     if (Scene3D.active) return;
-    const idealSpacing = worldWidth / (this.requiredBases + 1);
     push();
     stroke(0, 255, 0, 100);
     strokeWeight(2);
-    for (let i = 1; i <= this.requiredBases; i++) {
-      const x = wrapX(idealSpacing * i);
-      line(x, 0, x, height);
-    }
+    for (const spot of this.spots()) line(wrapX(spot), 0, wrapX(spot), height);
     pop();
   }
 }

@@ -247,7 +247,7 @@ class Wingman extends Ship {
   avoidTerrain() {
     const lookAhead = this.vel.copy().setMag(100); // Increased look-ahead distance
     const futurePos = p5.Vector.add(this.pos, lookAhead);
-    const surfaceY = getCachedSurfaceYAtX(futurePos.x);
+    const surfaceY = topAt(futurePos.x);
 
     if (futurePos.y > surfaceY - this.minAltitude * 2) {
       // Increased safety margin

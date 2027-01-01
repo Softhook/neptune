@@ -3,6 +3,7 @@ function updateGame() {
     return; // If the upgrade menu is open, don't update the game state
   }
 
+  updateSea();
   Meteor.updateMeteors();
   DiamondRain.updateDiamonds();
   Missile.updateMissile();

@@ -1,6 +1,7 @@
 class Ship extends Entity {
   // Static flag to allow global disabling of thrust (e.g., during lightning storms)
   static enginesLocked = false;
+  static BUOYANCY = 0.05;
   constructor(pos, vel, size) {
     super(pos, vel, size);
     this.angle = -PI / 2;
@@ -50,7 +51,11 @@ class Ship extends Entity {
   }
 
   applyPhysics() {
+    const under = wade(this, 0.05);
     this.vel.add(gravity);
+    this.vel.y -= Ship.BUOYANCY * under; // It floats, a little under half in
+    if (under > 0.3) this.parachuteDeployed = false;
+    Bubble.trail(this, 14);
     super.update();
     if (this.pos.y + this.size / 2 > this.getSurfaceY()) {
       this.checkImpact();
@@ -63,7 +68,7 @@ class Ship extends Entity {
 
   applyWind() {
     const windForce = this.parachuteDeployed ? wind.copy().mult(5) : wind.copy();
-    this.vel.add(windForce);
+    this.vel.add(windForce.mult(1 - submersion(this)));
   }
 
   handleInput() {
@@ -104,11 +109,12 @@ class Ship extends Entity {
     }
 
     if (energy > 0 && !this.isZapped) {
-      const thrust = p5.Vector.fromAngle(this.angle, this.thrustPower);
+      const thrust = p5.Vector.fromAngle(this.angle, this.thrustPower * (this.isWet ? 0.75 : 1));
       this.vel.add(thrust);
       energy--;
       this.isLanded && this.takeOff();
-      Particle.createThrustParticles(this);
+      if (this.isWet) Bubble.trail(this, 2);
+      else Particle.createThrustParticles(this);
       this.isThrusting = true;
     } else {
       this.isThrusting = false;

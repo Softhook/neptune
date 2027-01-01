@@ -15,7 +15,7 @@ class ArtifactRecoveryMission extends Mission {
 
   static spawnArtifacts() {
     for (let i = 0; i < this.requiredArtifacts; i++) {
-      const artifactX = random(worldWidth);
+      const artifactX = dryLand(random(worldWidth));
       const surfaceY = getCachedSurfaceYAtX(artifactX);
       const artifactSize = random(30, 50);
 

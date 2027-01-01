@@ -20,10 +20,13 @@ class Missile extends Entity {
     if (!this.active) return;
     this.handleInput();
     super.update();
+    wade(this, 0.05);
     this.fuel = max(this.fuel - 0.5, 0); // Decrease fuel
 
     // Create thrust particles
-    if (this.fuel > 0) {
+    if (this.isWet) {
+      Bubble.trail(this, 2);
+    } else if (this.fuel > 0) {
       this.createThrustParticles();
     }
 

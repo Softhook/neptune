@@ -42,12 +42,14 @@ class Bullet extends Entity {
     this.isPlayerBullet = isPlayerBullet;
     this.travelled = 0;
     this.active = true;
+    this.isWet = undefined;
   }
 
   update() {
     if (!this.active) return;
 
     this.pos.add(this.vel);
+    if (wade(this, 0.1, 0.45) && this.vel.magSq() < 4) this.active = false; // Water soon stops them
 
     // Bullets stop halfway round the world, or they could circle it for ever
     this.travelled += Math.abs(this.vel.x);

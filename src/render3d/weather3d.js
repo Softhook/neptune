@@ -11,7 +11,7 @@ const Weather3D = (() => {
   const { clamp, mixColor, hash, dull } = Maths3D;
   const { seedOf } = Objects3D;
   const wrap = (v, span) => ((v % span) + span) % span;
-  const groundAt = x => getCachedSurfaceYAtX(x);
+  const groundAt = x => topAt(x);
 
   // Hue in degrees, the others 0 to 1. Returns [r, g, b] from 0 to 255
   function hsl(hue, saturation, lightness) {
@@ -251,6 +251,49 @@ const Weather3D = (() => {
     return list;
   }
 
+  // --- Smoke and steam ---
+  // Where the vents of a kind of landmark are, on the lap nearest the camera
+  const vents = (kind, spots) => landmarks.filter(landmark => landmark.kind === kind)
+    .flatMap(({ x, reach }) => spots.map(spot => wrapX(x + spot * reach)));
+
+  // Puffs rising from x, spreading as they go. strong is from 0 to 1
+  function plume(list, x, { count, high, size, pace, lean, strong = () => 1, colors, seed }) {
+    for (let i = 0; i < count; i++) {
+      const clock = gameFrame * pace + i / count, age = clock - Math.floor(clock), n = seed + i * 7 + Math.floor(clock) * 3;
+      const power = strong(age);
+      if (power <= 0.02) continue;
+      const wide = size * (0.25 + age) * Math.min(1, (1 - age) * 3, age * 12) * power;
+      list.push({
+        pos: { x: x + (hash(n) - 0.5) * size * (0.4 + age) + age * age * lean, y: groundAt(x) + 8 - age * high * (0.85 + hash(n + 1) * 0.3) },
+        z: -30 - hash(n + 2) * 30, seed: n, size: wide + 0.01, rgb: mixColor(colors[0], colors[1], clamp(age * 1.6, 0, 1))
+      });
+    }
+  }
+
+  function fumes() {
+    const list = [], lean = clamp(wind.x * 700, -260, 260);
+    for (const x of vents('volcano', [0])) {
+      plume(list, x, { count: 60, high: 430, size: 105, pace: 0.0014, lean, colors: [[88, 58, 46], [62, 62, 66]], seed: 5 });
+    }
+    vents('geysers', GEYSER_VENTS).forEach((x, i) => {
+      const turn = wrap(gameFrame / 420 + i * 0.37, 1); // Each blows in turn, and steams a little in between
+      const blow = clamp(Math.min(turn * 12, (0.4 - turn) * 6), 0, 1);
+      plume(list, x, { count: 26, high: 60 + 210 * blow, size: 22 + 26 * blow, pace: 0.006, lean: lean * 0.4, colors: [[214, 222, 220], [150, 164, 166]], seed: 300 + i * 50 });
+    });
+    return list;
+  }
+
+  // Sparks thrown out of the volcano
+  function cinders() {
+    return vents('volcano', [0]).flatMap(x => Array.from({ length: 12 }, (_, i) => {
+      const clock = gameFrame / 110 + i / 12, age = clock - Math.floor(clock), n = i * 13 + Math.floor(clock) * 5;
+      return {
+        pos: { x: x + (hash(n) - 0.5) * 170 * age, y: groundAt(x) - (60 + hash(n + 1) * 90) * 4 * age * (1 - age) },
+        z: -10, seed: n, size: 3.4 * (1 - age) + 0.01, rgb: mixColor([255, 190, 90], [190, 50, 20], age)
+      };
+    }));
+  }
+
   // --- Missions ---
   const relics = sides => () => (ArtifactRecoveryMission.isActive
     ? ArtifactRecoveryMission.artifacts.filter(relic => relic.shape === sides) : []);
@@ -265,7 +308,7 @@ const Weather3D = (() => {
 
   // Arrows dropping towards each spot where a base is wanted, and a ring on the ground
   const baseSpots = () => (BuildBaseMission.isActive
-    ? Array.from({ length: BuildBaseMission.requiredBases }, (_, i) => wrapX(worldWidth / (BuildBaseMission.requiredBases + 1) * (i + 1))) : []);
+    ? BuildBaseMission.spots().map(wrapX) : []);
   const arrows = () => baseSpots().flatMap(x => {
     const ground = groundAt(x), count = 9;
     return Array.from({ length: count }, (_, i) => {
@@ -301,6 +344,8 @@ const Weather3D = (() => {
       place: (o, mark) => { o.scale.set(mark.size * 0.55, 5 * mark.fade + 0.01, mark.size * 0.55); }
     },
 
+    { model: 'smoke', list: fumes, tint: rgbOf, shadow: false, place: (o, puff) => { o.position.z = puff.z; tumble(o, puff.seed, gameFrame * 0.006); } },
+    { model: 'shard', list: cinders, tint: rgbOf, shadow: false, place: (o, spark) => { o.position.z = spark.z; tumble(o, spark.seed, gameFrame * 0.2); } },
     { model: 'meteor', list: () => Meteor.meteors, scale: 1.1, place: (o, meteor, time) => tumble(o, seedOf(meteor), time, 4), front: true },
     { model: 'shard', list: embers, tint: rgbOf, front: true, shadow: false, place: (o, ember) => { o.position.z = ember.z; tumble(o, ember.seed, gameFrame * 0.2); } },
     { model: 'diamond', list: () => DiamondRain.diamonds, scale: 1.25, place: (o, d, time) => { o.rotation.set(0.25, time * 3, 0.2); }, front: true },

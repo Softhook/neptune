@@ -92,13 +92,13 @@ describe('saving', { concurrency: 4 }, () => {
     const r = await run(text => {
       localStorage.setItem(GameStateManager.STORAGE_KEY, text);
       const loaded = GameStateManager.loadGame();
-      const ends = moonSurface[0].y - moonSurface.at(-1).y, aliens = Alien.aliens.length, size = worldWidth;
+      const ends = moonSurface[0].y - moonSurface.at(-1).y, aliens = Alien.aliens.length, size = worldWidth, spiky = moonSurface.slice(1).some((point, i) => Math.abs(point.y - moonSurface[i].y) > 2.21 * (point.x - moonSurface[i].x));
       for (let i = 0; i < 600; i++) { energy = baseEnergy; Lab.step(1); }
       Lab.frame();
       resetGame();
-      return { loaded, ends, aliens, size, gameState, money };
+      return { loaded, ends, aliens, size, spiky, gameState, money };
     }, old);
-    assert.deepEqual(r, { loaded: true, ends: 0, aliens: JSON.parse(old).entities.aliens.length, size: 6000, gameState: 'playing', money: 0 });
+    assert.deepEqual(r, { loaded: true, ends: 0, aliens: JSON.parse(old).entities.aliens.length, size: 6000, spiky: false, gameState: 'playing', money: 0 });
   }));
 
   test('without a saved game, loading changes nothing', play(async ({ run }) => {

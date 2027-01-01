@@ -158,7 +158,7 @@ class Nest extends Entity {
       const maxAttempts = 100;
 
       do {
-        nestPos = createVector(random(worldWidth), 0);
+        nestPos = createVector(dryLand(random(worldWidth)), 0);
         nestPos.y = getCachedSurfaceYAtX(nestPos.x) - 30; // Place nest on surface
         attempts++;
 
