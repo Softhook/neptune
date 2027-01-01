@@ -46,16 +46,8 @@ class Meteor extends Entity {
     }
 
     // Check collision with aliens
-    const alienTypes = [Alien.aliens, Hunter.hunters, Zapper.zappers, Destroyer.destroyers];
-    for (const alienGroup of alienTypes) {
-      for (let i = alienGroup.length - 1; i >= 0; i--) {
-        const alien = alienGroup[i];
-        if (overlaps(this, alien)) {
-          alien.health -= 30;
-
-          // Don't return true here, allow the meteor to continue its flight
-        }
-      }
+    for (const alien of flyingAliens()) {
+      if (overlaps(this, alien)) alien.health -= 30; // The meteor continues its flight
     }
 
     // Check collision with plants (in-flight). Damage but don't explode on contact.
@@ -136,10 +128,7 @@ class Meteor extends Entity {
     }
 
     // Damage aliens
-    this.damageAlienEntities(Alien.aliens);
-    this.damageAlienEntities(Hunter.hunters);
-    this.damageAlienEntities(Zapper.zappers);
-    this.damageAlienEntities(Destroyer.destroyers);
+    this.damageAlienEntities(flyingAliens());
 
     // Damage alien worms
     for (const worm of AlienWorm.worms) {
@@ -208,11 +197,7 @@ class Meteor extends Entity {
 
   static drawMeteors() {
     if (Scene3D.active) return;
-    for (const meteor of Meteor.meteors) {
-      if (isInView(meteor.pos, meteor.size)) {
-        meteor.draw();
-      }
-    }
+    drawInView(Meteor.meteors);
   }
 
   static spawnMeteor() {

@@ -30,15 +30,8 @@ class RescueMission extends Mission {
   }
 
   static createCrashedShip() {
-    let playerPos;
-    if (isWalking && !astronaut.isInShip) {
-      playerPos = astronaut.pos.x;
-    } else {
-      playerPos = ship.pos.x;
-    }
-
     // On the far side of the world, give or take
-    const crashPos = createVector(playerPos + worldWidth / 2 + random(-50, 50), 0);
+    const crashPos = createVector(thePlayer().pos.x + worldWidth / 2 + random(-50, 50), 0);
     crashPos.y = getCachedSurfaceYAtX(crashPos.x) - 20;
     this.crashedShip = new RuinedShip(crashPos, 20);
     RuinedShip.add(this.crashedShip);
@@ -147,29 +140,8 @@ class StrandedAstronaut extends Astronaut {
   }
 
   findClosestRescuer() {
-    const maxDistSq = 200 * 200;
-    let shipDistSq = Infinity;
-    let astronautDistSq = Infinity;
-
-    if (ship.isLanded) {
-      const dx1 = wrapDx(this.pos.x - ship.pos.x);
-      const dy1 = this.pos.y - ship.pos.y;
-      shipDistSq = dx1 * dx1 + dy1 * dy1;
-    }
-
-    if (isWalking && !astronaut.isInShip) {
-      const dx2 = wrapDx(this.pos.x - astronaut.pos.x);
-      const dy2 = this.pos.y - astronaut.pos.y;
-      astronautDistSq = dx2 * dx2 + dy2 * dy2;
-    }
-
-    if (shipDistSq < astronautDistSq && shipDistSq < maxDistSq) {
-      return ship;
-    } else if (astronautDistSq < maxDistSq) {
-      return astronaut;
-    }
-
-    return null;
+    const rescuers = [ship.isLanded && ship, isWalking && astronaut].filter(Boolean);
+    return closestTo(this.pos, rescuers, 200);
   }
 
   draw() {

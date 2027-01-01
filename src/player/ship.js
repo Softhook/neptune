@@ -255,17 +255,7 @@ class Ship extends Entity {
   }
 
   findNearestBase() {
-    let nearestBase = null;
-    let shortestDistance = Infinity;
-    for (const base of MoonBase.moonBases) {
-      // base.pos.x is now at center, so no need to add width / 2
-      const distance = worldDist(this.pos, base.pos);
-      if (distance < shortestDistance) {
-        shortestDistance = distance;
-        nearestBase = base;
-      }
-    }
-    return nearestBase;
+    return closestTo(this.pos, MoonBase.moonBases);
   }
 
   checkImpact() {

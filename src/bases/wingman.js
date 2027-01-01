@@ -104,8 +104,7 @@ class Wingman extends Ship {
       const bombTarget = this.findBombTarget();
       if (bombTarget) {
         this.state = 'bomb';
-        const targetPos = bombTarget instanceof AlienWorm ? bombTarget.segments[1].pos : bombTarget.pos;
-        this.targetPosition = createVector(targetPos.x, targetPos.y - 100);
+        this.targetPosition = createVector(bombTarget.pos.x, bombTarget.pos.y - 100);
       }
     }
 
@@ -130,7 +129,7 @@ class Wingman extends Ship {
   }
 
   getPlayerPosition() {
-    return isWalking && !astronaut.isInShip ? astronaut.pos : ship.pos;
+    return thePlayer().pos;
   }
 
   calculateHoverPosition(playerPos) {
@@ -219,7 +218,7 @@ class Wingman extends Ship {
     // Pre-calculate squared separation distance to avoid sqrt in distance checks
     const separationSq = desiredSeparation * desiredSeparation;
 
-    for (const other of [...Alien.aliens, ...Hunter.hunters, ...Zapper.zappers, ...Destroyer.destroyers]) {
+    for (const other of flyingAliens()) {
       // Use squared distance for performance (avoids expensive sqrt)
       const dx = wrapDx(this.pos.x - other.pos.x);
       const dy = this.pos.y - other.pos.y;
@@ -398,40 +397,12 @@ class Wingman extends Ship {
   }
 
   findNearestEnemy() {
-    let nearest = null;
-    let minDistSq = Infinity;
-    const attackRangeSq = this.attackRange * this.attackRange;
-    const enemies = [...Alien.aliens, ...Hunter.hunters, ...Zapper.zappers, ...Destroyer.destroyers, ...AlienFortress.fortresses];
-
-    for (const enemy of enemies) {
-      // Use squared distance to avoid sqrt
-      const distSq = distanceSq(this.pos, enemy.pos);
-      if (distSq < minDistSq && distSq < attackRangeSq) {
-        minDistSq = distSq;
-        nearest = enemy;
-      }
-    }
-
-    return nearest;
+    return closestTo(this.pos, [...flyingAliens(), ...AlienFortress.fortresses], this.attackRange);
   }
 
   findBombTarget() {
-    const targets = [...Nest.nests, ...AlienFortress.fortresses, ...AlienWorm.worms];
-    let nearestTarget = null;
-    let minDistSq = Infinity;
-    const attackRangeSq = this.attackRange * this.attackRange;
-
-    for (const target of targets) {
-      const targetPos = target instanceof AlienWorm ? target.segments[1].pos : target.pos;
-      // Use squared distance to avoid sqrt
-      const distSq = distanceSq(this.pos, targetPos);
-      if (distSq < minDistSq && distSq < attackRangeSq) {
-        minDistSq = distSq;
-        nearestTarget = target;
-      }
-    }
-
-    return nearestTarget;
+    const worms = AlienWorm.worms.map(worm => ({ pos: worm.segments[1].pos }));
+    return closestTo(this.pos, [...Nest.nests, ...AlienFortress.fortresses, ...worms], this.attackRange);
   }
 
   calculateDefendPosition(playerPos) {

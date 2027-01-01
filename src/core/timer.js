@@ -1,6 +1,7 @@
 class GameTimer {
   static timers = {};
   static isPaused = false;
+  static now = 0; // ms of game time so far. Use this instead of millis(), which goes on while the game is paused
   static created = 0; // Numbers the timers that have no name
 
   constructor(key, callback, delay, repeat = false) {
@@ -15,6 +16,7 @@ class GameTimer {
   // Advanced by the simulation, so timers run in game time and stay in step with the physics
   static update(elapsedMs) {
     if (GameTimer.isPaused) return;
+    GameTimer.now += elapsedMs;
     for (const [key, timer] of Object.entries(GameTimer.timers)) {
       if (!timer.isActive) continue; // Cleared by one that ran just before it
       timer.timeRemaining -= elapsedMs;

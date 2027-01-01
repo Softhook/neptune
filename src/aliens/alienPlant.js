@@ -4,7 +4,7 @@ class AlienPlant extends Entity {
   static clusterCenters = [];
   static maxClusters = 10;
   static spawnInterval = 5000; // ms
-  static lastSpawnTime = 0;
+  static lastSpawnTime = -Infinity;
   static normalGrowthRate = [0.01, 0.03];
   static enhancedGrowthRate = [0.04, 0.08]; // faster growth during diamond rain
 
@@ -151,7 +151,7 @@ class AlienPlant extends Entity {
     }
 
     // Spawn new plants
-    const currentTime = millis();
+    const currentTime = GameTimer.now;
     if (currentTime - AlienPlant.lastSpawnTime > AlienPlant.spawnInterval && AlienPlant.plants.length < AlienPlant.maxPlants) {
       AlienPlant.spawnNewPlant();
       AlienPlant.lastSpawnTime = currentTime;
@@ -233,11 +233,7 @@ class AlienPlant extends Entity {
 
   static drawPlants() {
     if (Scene3D.active) return;
-    for (const plant of AlienPlant.plants) {
-      if (isInView(plant.pos, plant.currentSize)) {
-        plant.draw();
-      }
-    }
+    drawInView(AlienPlant.plants, plant => plant.currentSize);
   }
 
   static checkCollisionWithAstronaut(astronaut) {

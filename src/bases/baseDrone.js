@@ -1,3 +1,6 @@
+// The player's own drone and those that guard bases
+const flyingDrones = () => [activeDrone, ...MoonBase.moonBases.map(base => base.drone)].filter(drone => drone && drone.active);
+
 class BaseDrone extends Drone {
   constructor(pos, vel, size, homeBase) {
     super(pos, vel, size);
@@ -58,28 +61,8 @@ class BaseDrone extends Drone {
   }
 
   findClosestTarget() {
-    let closestTarget = null;
-    let closestDist = Infinity;
-
-    const checkEntity = entity => {
-      if (entity && entity.pos) {
-        const d = worldDist(this.pos, entity.pos);
-        if (d < closestDist && d < this.targetAcquisitionRange) {
-          closestTarget = entity;
-          closestDist = d;
-        }
-      }
-    };
-
-    // Check all hostile entities
-    Alien.aliens.forEach(checkEntity);
-    Destroyer.destroyers.forEach(checkEntity);
-    Zapper.zappers.forEach(checkEntity);
-    Hunter.hunters.forEach(checkEntity);
-    Nest.nests.forEach(checkEntity);
-    AlienFortress.fortresses.forEach(checkEntity);
-
-    return closestTarget;
+    const targets = [...flyingAliens(), ...Nest.nests, ...AlienFortress.fortresses];
+    return closestTo(this.pos, targets, this.targetAcquisitionRange);
   }
 
   moveTowardTarget() {
@@ -132,10 +115,6 @@ class BaseDrone extends Drone {
       direction.setMag(this.speed);
       this.vel = direction;
     }
-  }
-
-  checkCollision() {
-    return super.checkCollision();
   }
 
   destroy() {

@@ -150,7 +150,7 @@ class Nest extends Entity {
 
   static createNests(count) {
     const minDistanceFromPlayer = 1000; // Minimum distance for the first nest
-    const playerX = isWalking ? astronaut.pos.x : ship.pos.x;
+    const playerX = thePlayer().pos.x;
 
     for (let i = 0; i < count; i++) {
       let nestPos;
@@ -202,10 +202,6 @@ class Nest extends Entity {
   }
 
   static drawNests() {
-    for (const nest of Nest.nests) {
-      if (isInView(nest.pos, nest.size)) {
-        nest.draw();
-      }
-    }
+    drawInView(Nest.nests);
   }
 }

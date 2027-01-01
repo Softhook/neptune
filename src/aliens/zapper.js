@@ -77,36 +77,14 @@ class Zapper extends Hunter {
   shoot() {} // Overwriting the default hunter shoot to do nothing
 
   static spawnZapper() {
-    const spawnPos = createVector(random(worldWidth), -50);
-    const spawnVel = createVector(random(-1, 1), random(1, 2));
-    const newZapper = new Zapper(spawnPos, spawnVel);
-    Zapper.zappers.push(newZapper);
-    soundManager.play('zapperSpawned');
-    announcer.speak(`Zapper`, 0, 0, 1000);
-    debug.log(`Spawned ${newZapper.uniqueId} at position ${newZapper.pos.x.toFixed(0)}, ${newZapper.pos.y.toFixed(0)}`);
-    return newZapper;
+    return this.arrive(Zapper.zappers, 'zapperSpawned');
   }
 
   static updateZappers() {
-    for (let i = Zapper.zappers.length - 1; i >= 0; i--) {
-      const zapper = Zapper.zappers[i];
-      zapper.update();
-
-      if (zapper.health <= 0) {
-        explosions.push(new Explosion(zapper.pos, zapper.size, color(235, 205, 255), color(235, 255, 100)));
-        money += 200;
-        soundManager.play('alienDestruction');
-        debug.log(`${zapper.uniqueId} destroyed`);
-        Zapper.zappers.splice(i, 1);
-      }
-    }
+    this.updateAll(Zapper.zappers, 200, [235, 205, 255], [235, 255, 100]);
   }
 
   static drawZappers() {
-    for (const zapper of Zapper.zappers) {
-      if (isInView(zapper.pos, zapper.size)) {
-        zapper.draw();
-      }
-    }
+    drawInView(Zapper.zappers);
   }
 }

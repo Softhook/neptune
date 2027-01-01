@@ -272,14 +272,7 @@ class AlienWorm {
       const wormPos = nest.pos.copy();
       wormPos.y = getCachedSurfaceYAtX(wormPos.x) - 10;
 
-      // Determine player position
-      let playerPos;
-      if (isWalking && !astronaut.isInShip) {
-        playerPos = astronaut.pos.x;
-      } else {
-        playerPos = ship.pos.x;
-      }
-
+      const playerPos = thePlayer().pos.x;
       // Determine initial direction towards the player
       const initialDirection = wrapDx(playerPos - wormPos.x) > 0 ? 1 : -1;
 

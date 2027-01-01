@@ -90,11 +90,7 @@ class DiamondRain {
 
   static drawDiamonds() {
     if (Scene3D.active) return;
-    for (const diamond of DiamondRain.diamonds) {
-      if (isInView(diamond.pos, diamond.size)) {
-        diamond.draw();
-      }
-    }
+    drawInView(DiamondRain.diamonds);
   }
 
   static spawnDiamond() {

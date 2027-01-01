@@ -1,6 +1,6 @@
 class Missile extends Entity {
   static cooldownTime = 15000; // 15 seconds cooldown
-  static lastLaunchTime = 0;
+  static lastLaunchTime = -Infinity;
   static defaultExplosionRadius = 100;
   static defaultDamage = 5;
 
@@ -103,21 +103,15 @@ class Missile extends Entity {
     return this.pos.y > getSurfaceYAtX(this.pos.x);
   }
 
+  enemies() {
+    return [alienKing, alienQueen, ...flyingAliens(), ...Nest.nests, ...AlienFortress.fortresses];
+  }
+
   checkCollision() {
     // Check collision with moon surface
     if (touchesSurface(this.pos, this.size / 2)) return true;
     // Check collision with aliens, nests, etc. - use squared distance
-    const targets = [
-      ...(alienKing ? [alienKing] : []),
-      ...(alienQueen ? [alienQueen] : []),
-      ...Alien.aliens,
-      ...Nest.nests,
-      ...AlienFortress.fortresses,
-      ...Hunter.hunters,
-      ...Destroyer.destroyers,
-      ...Zapper.zappers
-    ];
-    if (targets.some(target => overlaps(this, target))) return true;
+    if (this.enemies().some(target => overlaps(this, target))) return true;
     // Check collision with plants (use currentSize for precision)
     return AlienPlant.plants.some(plant => plant.touches(this));
   }
@@ -134,19 +128,7 @@ class Missile extends Entity {
   }
 
   damageNearbyEntities() {
-    const targets = [
-      ...(alienKing ? [alienKing] : []),
-      ...(alienQueen ? [alienQueen] : []),
-      ...Alien.aliens,
-      ...Nest.nests,
-      ...AlienFortress.fortresses,
-      ...Hunter.hunters,
-      ...Destroyer.destroyers,
-      ...Zapper.zappers,
-      ...MoonBase.moonBases
-    ];
-
-    for (const target of targets) {
+    for (const target of [...this.enemies(), ...MoonBase.moonBases]) {
       // Use squared distance to avoid sqrt until needed for damage calculation
       const distSq = distanceSq(this.pos, target.pos);
       const adjustedRadius = this.explosionRadius + (target.size || target.width) / 2; // Bases have a width
@@ -183,7 +165,7 @@ class Missile extends Entity {
       return; // Return without launching a new missile
     }
 
-    const currentTime = millis();
+    const currentTime = GameTimer.now;
     if (!cameraFollowsMissile && currentTime - this.lastLaunchTime >= this.cooldownTime) {
       const missilePos = ship.pos.copy().add(0, -ship.size);
       activeMissile = new Missile(missilePos, 10);

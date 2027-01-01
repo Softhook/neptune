@@ -59,23 +59,8 @@ class Drone extends Entity {
   }
 
   checkCollision() {
-    // Check for collision with moon surface or enemies
-    if (touchesSurface(this.pos, this.size / 2)) return true;
-
-    const entities = [
-      ...Nest.nests,
-      ...AlienFortress.fortresses,
-      ...Alien.aliens,
-      ...Hunter.hunters,
-      ...Zapper.zappers,
-      ...Destroyer.destroyers
-    ];
-    for (const entity of entities) {
-      if (overlaps(this, entity)) {
-        return true;
-      }
-    }
-    return false;
+    const enemies = [...Nest.nests, ...AlienFortress.fortresses, ...flyingAliens()];
+    return touchesSurface(this.pos, this.size / 2) || enemies.some(enemy => overlaps(this, enemy));
   }
 
   destroy() {

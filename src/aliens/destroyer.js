@@ -85,27 +85,7 @@ class Destroyer extends Hunter {
   }
 
   findNewTarget() {
-    const possibleTargets = [...MoonBase.moonBases, ...turrets, ...Shield.shields, ...DrillRig.rigs];
-
-    // Add active player drone
-    if (activeDrone && activeDrone.active) {
-      possibleTargets.push(activeDrone);
-    }
-
-    // Add base defense drones
-    for (const base of MoonBase.moonBases) {
-      if (base.drone && base.drone.active) {
-        possibleTargets.push(base.drone);
-      }
-    }
-
-    return possibleTargets.reduce(
-      (closest, current) => {
-        const d = worldDist(this.pos, current.pos);
-        return d < closest.dist ? { target: current, dist: d } : closest;
-      },
-      { target: null, dist: Infinity }
-    ).target;
+    return closestTo(this.pos, [...MoonBase.moonBases, ...turrets, ...Shield.shields, ...DrillRig.rigs, ...flyingDrones()]);
   }
 
   isValidTarget(target) {
@@ -152,36 +132,14 @@ class Destroyer extends Hunter {
   }
 
   static spawnDestroyer() {
-    const spawnPos = createVector(random(worldWidth), -50);
-    const spawnVel = createVector(random(-1, 1), random(1, 2));
-    const newDestroyer = new Destroyer(spawnPos, spawnVel);
-    Destroyer.destroyers.push(newDestroyer);
-    soundManager.play('destroyerSpawned');
-    announcer.speak(`Destroyer`, 0, 0, 1000);
-    debug.log(`Spawned ${newDestroyer.uniqueId} at position ${newDestroyer.pos.x.toFixed(0)}, ${newDestroyer.pos.y.toFixed(0)}`);
-    return newDestroyer;
+    return this.arrive(Destroyer.destroyers, 'destroyerSpawned');
   }
 
   static updateDestroyers() {
-    for (let i = Destroyer.destroyers.length - 1; i >= 0; i--) {
-      const destroyer = Destroyer.destroyers[i];
-      destroyer.update();
-
-      if (destroyer.health <= 0) {
-        explosions.push(new Explosion(destroyer.pos, destroyer.size, color(153, 255, 204), color(0, 255, 0)));
-        money += 150;
-        soundManager.play('alienDestruction');
-        debug.log(`${destroyer.uniqueId} destroyed`);
-        Destroyer.destroyers.splice(i, 1);
-      }
-    }
+    this.updateAll(Destroyer.destroyers, 150, [153, 255, 204], [0, 255, 0]);
   }
 
   static drawDestroyers() {
-    for (const destroyer of Destroyer.destroyers) {
-      if (isInView(destroyer.pos, destroyer.size)) {
-        destroyer.draw();
-      }
-    }
+    drawInView(Destroyer.destroyers);
   }
 }

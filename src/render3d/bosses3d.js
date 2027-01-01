@@ -330,7 +330,7 @@ const Bosses3D = (() => {
       return;
     }
     if (!looks.has(boss)) looks.set(boss, { u: 0, v: 0, health: boss.health, hurtAt: -100 });
-    const look = looks.get(boss), target = isWalking ? astronaut.pos : ship.pos;
+    const look = looks.get(boss), target = thePlayer().pos;
     const dx = target.x - boss.pos.x, dy = boss.pos.y - target.y, far = Math.max(boss.size, Math.hypot(dx, dy));
     look.u += (dx / far - look.u) * 0.1;
     look.v += (dy / far - look.v) * 0.1;

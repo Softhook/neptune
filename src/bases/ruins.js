@@ -138,11 +138,7 @@ class RuinedBase {
 
   static drawAll() {
     if (Scene3D.active) return;
-    for (const base of RuinedBase.ruinedBases) {
-      if (isInView(base.pos, Math.max(base.width, base.height + base.towerHeight))) {
-        base.draw();
-      }
-    }
+    drawInView(RuinedBase.ruinedBases, base => Math.max(base.width, base.height + base.towerHeight));
   }
 }
 
@@ -252,11 +248,7 @@ class RuinedShip {
 
   static drawAll() {
     if (Scene3D.active) return;
-    for (const ship of RuinedShip.ruinedShips) {
-      if (isInView(ship.pos, ship.size * 2)) {
-        ship.draw();
-      }
-    }
+    drawInView(RuinedShip.ruinedShips, wreck => wreck.size * 2);
   }
 
   static updatePositions() {

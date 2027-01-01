@@ -71,4 +71,25 @@ describe('timers', { concurrency: 4 }, () => {
       return GameTimer.getTimeRemaining('moonbase_heal_1') < before && !upgradeMenu.isOpen;
     }));
   }));
+
+  test('missiles are ready at once, and do not reload while the upgrade menu is open', play(async ({ run }) => {
+    const r = await run(() => {
+      const wait = seconds => { for (let i = 0; i < seconds * 60; i++) { energy = baseEnergy; Lab.step(1); } };
+      const launches = () => {
+        Lab.press('w');
+        const launched = Boolean(activeMissile && activeMissile.active);
+        if (launched) Lab.press('w'); // Blows it up
+        wait(0.1);
+        return launched;
+      };
+      const first = launches(), tooSoon = launches();
+      Lab.press('u');
+      wait(20);
+      Lab.press('u');
+      const afterMenu = launches();
+      wait(15);
+      return { first, tooSoon, afterMenu, later: launches() };
+    });
+    assert.deepEqual(r, { first: true, tooSoon: false, afterMenu: false, later: true });
+  }));
 });

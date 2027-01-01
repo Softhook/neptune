@@ -25,7 +25,7 @@ class RainbowRain {
       const red = noise(i * 0.1); // Simulating red channel extraction
       const bucketedRed = floor(red / 0.05) * 0.05;
       const randomValue = noise(bucketedRed * 10.0);
-      const hue = (randomValue * 360 + millis() / 30) % 360;
+      const hue = (randomValue * 360 + GameTimer.now / 30) % 360;
 
       this.threads.push({
         pos: createVector(random(worldWidth), -random(50)),
@@ -120,7 +120,7 @@ class RainbowRain {
       // They hang down from pos, and sway by their thickness
       if (!isInView(thread.pos, Math.max(thread.thickness, thread.length))) continue;
       const alpha = thread.alpha * (this.alpha / 255);
-      const hueShifted = (thread.hue + millis() / 100) % 360;
+      const hueShifted = (thread.hue + GameTimer.now / 100) % 360;
 
       for (let i = 0; i < 3; i++) {
         fill((hueShifted + i * 5) % 360, thread.saturation, thread.brightness, alpha * 0.7);

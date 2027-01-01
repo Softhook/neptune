@@ -24,11 +24,11 @@ The game is plain scripts that share one global scope, listed in `index.htm` in 
 A variable used by several files belongs in `core/state.js`. Put a new file in `index.htm` as well: `npm test` checks that nothing is missing.
 
 ### Simulation and Rendering
-- `stepSimulation()` runs exactly 60 times per second of play, whatever the frame rate. Count time in steps (`gameFrame`) or with `GameTimer`, never `frameCount`.
+- `stepSimulation()` runs exactly 60 times per second of play, whatever the frame rate. Count time in steps (`gameFrame`) or with `GameTimer` (`GameTimer.now` is the game time in ms), never with `frameCount` or `millis()`.
 - **Draw code never changes game state**, and 3D code never calls p5's `random()` or `noise()`, which would alter the simulation.
 - The view is always 960 units tall (`VIEW_HEIGHT`) and scaled to the window. Don't use `windowWidth` or `windowHeight` in game logic.
 - Play happens on the plane z = 0, where a 3D position lands on exactly the same pixel as its 2D position. In 3D, y is flipped: `VIEW_HEIGHT - pos.y`.
-- The world is a loop, `worldWidth` units round. Positions can be any number. Never compare them with 0 or `worldWidth`: use `wrapDx`, `worldDist` and `vectorTo` from `world/loop.js`, and add new kinds of object to `wrapWorld()`.
+- The world is a loop, `worldWidth` units round. Positions can be any number. Never compare them with 0 or `worldWidth`: use `wrapDx`, `worldDist`, `closestTo` and `vectorTo` from `world/loop.js`, and add new kinds of object to `wrapWorld()`.
 - When `Scene3D.active` is false (no WebGL, or switched off with V), the original 2D `draw()` methods are used. Keep both working.
 
 To give a new entity a 3D look, add a model to `models3d.js` and an entry to the table in `objects3d.js`, and skip its 2D drawing when `Scene3D.active` is true.

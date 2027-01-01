@@ -106,32 +106,16 @@ class AlienKing extends AlienQueen {
   }
 
   findLaserTarget() {
-    const targets = [ship, ...MoonBase.moonBases, ...Wingman.wingmen, ...turrets, ...DrillRig.rigs];
-    if (isWalking && !astronaut.isInShip) targets.push(astronaut);
-
-    // Add active player drone
-    if (activeDrone && activeDrone.active) {
-      targets.push(activeDrone);
-    }
-
-    // Add base defense drones
-    for (const base of MoonBase.moonBases) {
-      if (base.drone && base.drone.active) {
-        targets.push(base.drone);
-      }
-    }
-
-    return targets.reduce((closest, current) => {
-      if (!current || !current.pos) return closest;
-      const dSq = distanceSq(current.pos, this.pos);
-      const shootingRangeSq = this.shootingRange * this.shootingRange;
-
-      if (dSq < shootingRangeSq) {
-        if (!closest) return current;
-        if (dSq < distanceSq(closest.pos, this.pos)) return current;
-      }
-      return closest;
-    }, null);
+    const targets = [
+      ship,
+      ...MoonBase.moonBases,
+      ...Wingman.wingmen,
+      ...turrets,
+      ...DrillRig.rigs,
+      ...(isWalking ? [astronaut] : []),
+      ...flyingDrones()
+    ];
+    return closestTo(this.pos, targets, this.shootingRange);
   }
 
   updateTeleport() {

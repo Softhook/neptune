@@ -2,8 +2,12 @@ function isInView(pos, size) {
   return pos.x + size > viewLeft && pos.x - size < viewRight && pos.y + size > viewTop && pos.y - size < viewBottom;
 }
 
+function drawInView(things, sizeOf = thing => thing.size) {
+  for (const thing of things) if (isInView(thing.pos, sizeOf(thing))) thing.draw();
+}
+
 function updateCamera() {
-  let target = isWalking ? astronaut : ship;
+  let target = thePlayer();
   if (cameraFollowsMissile && activeMissile && activeMissile.active) {
     target = activeMissile;
   } else if (cameraFollowsDrone && activeDrone && activeDrone.active) {
@@ -61,11 +65,7 @@ function drawGame() {
   RuinedShip.drawAll();
   MoonBase.drawAll();
 
-  for (const turret of turrets) {
-    if (isInView(turret.pos, turret.size)) {
-      turret.draw();
-    }
-  }
+  drawInView(turrets);
 
   AlienPlant.drawPlants();
   Nest.drawNests();
@@ -99,17 +99,8 @@ function drawGame() {
   Missile.drawMissile();
   Drone.drawDrone();
 
-  for (const bomb of bombs) {
-    if (isInView(bomb.pos, bomb.size)) {
-      bomb.draw();
-    }
-  }
-
-  for (const explosion of explosions) {
-    if (isInView(explosion.pos, explosion.currentSize)) {
-      explosion.draw();
-    }
-  }
+  drawInView(bombs);
+  drawInView(explosions, explosion => explosion.currentSize);
 
   MissionControl.draw();
   methaneBlizzard.draw();

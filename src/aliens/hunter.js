@@ -48,11 +48,7 @@ class Hunter extends Alien {
   }
 
   updateTarget() {
-    if (isWalking && !astronaut.isInShip) {
-      this.target = astronaut;
-    } else {
-      this.target = ship;
-    }
+    this.target = thePlayer();
   }
 
   draw() {
@@ -84,37 +80,39 @@ class Hunter extends Alien {
     }
   }
 
+  // Zappers and destroyers arrive and die in the same way
+  static arrive(list, sound) {
+    const alien = new this(createVector(random(worldWidth), -50), createVector(random(-1, 1), random(1, 2)));
+    list.push(alien);
+    soundManager.play(sound);
+    announcer.speak(this.name, 0, 0, 1000);
+    debug.log(`Spawned ${alien.uniqueId} at position ${alien.pos.x.toFixed(0)}, ${alien.pos.y.toFixed(0)}`);
+    return alien;
+  }
+
+  static updateAll(list, reward, outerColor, innerColor) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const alien = list[i];
+      alien.update();
+      if (alien.health > 0) continue;
+
+      explosions.push(new Explosion(alien.pos, alien.size, color(...outerColor), color(...innerColor)));
+      money += reward;
+      soundManager.play('alienDestruction');
+      debug.log(`${alien.uniqueId} destroyed`);
+      list.splice(i, 1);
+    }
+  }
+
   static spawnHunter() {
-    const spawnPos = createVector(random(worldWidth), -50);
-    const spawnVel = createVector(random(-1, 1), random(1, 2));
-    const newHunter = new Hunter(spawnPos, spawnVel);
-    Hunter.hunters.push(newHunter);
-    soundManager.play('hunterSpawned');
-    announcer.speak(`Hunter`, 0, 0, 1000);
-    debug.log(`Spawned ${newHunter.uniqueId} at position ${newHunter.pos.x.toFixed(0)}, ${newHunter.pos.y.toFixed(0)}`);
-    return newHunter;
+    return this.arrive(Hunter.hunters, 'hunterSpawned');
   }
 
   static updateHunters() {
-    for (let i = Hunter.hunters.length - 1; i >= 0; i--) {
-      const hunter = Hunter.hunters[i];
-      hunter.update();
-
-      if (hunter.health <= 0) {
-        explosions.push(new Explosion(hunter.pos, hunter.size, color(200, 255, 0), color(0, 255, 0)));
-        money += 150;
-        soundManager.play('alienDestruction');
-        debug.log(`${hunter.uniqueId} destroyed`);
-        Hunter.hunters.splice(i, 1);
-      }
-    }
+    this.updateAll(Hunter.hunters, 150, [200, 255, 0], [0, 255, 0]);
   }
 
   static drawHunters() {
-    for (const hunter of Hunter.hunters) {
-      if (isInView(hunter.pos, hunter.size)) {
-        hunter.draw();
-      }
-    }
+    drawInView(Hunter.hunters);
   }
 }

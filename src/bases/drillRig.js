@@ -34,7 +34,7 @@ class DrillRig extends Entity {
 
     // Trapezoid on top
     fill(200, 200, 255);
-    const topOffset = this.isInCluster ? sin(millis() / 200) * 5 : 0; // Animate top points if extracting energy
+    const topOffset = this.isInCluster ? sin(GameTimer.now / 200) * 5 : 0; // Animate top points if extracting energy
     beginShape();
     vertex(-10, 1); // Bottom-left of trapezoid
     vertex(10, 1); // Bottom-right of trapezoid
@@ -124,10 +124,6 @@ class DrillRig extends Entity {
 
   static drawRigs() {
     if (Scene3D.active) return;
-    for (const rig of DrillRig.rigs) {
-      if (isInView(rig.pos, rig.size)) {
-        rig.draw();
-      }
-    }
+    drawInView(DrillRig.rigs);
   }
 }

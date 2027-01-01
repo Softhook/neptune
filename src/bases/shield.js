@@ -44,10 +44,6 @@ class Shield {
 
   static drawShields() {
     if (Scene3D.active) return;
-    for (const shield of Shield.shields) {
-      if (isInView(shield.pos, shield.radius)) {
-        shield.draw();
-      }
-    }
+    drawInView(Shield.shields, shield => shield.radius);
   }
 }

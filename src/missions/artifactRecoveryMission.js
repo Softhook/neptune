@@ -79,13 +79,7 @@ class ArtifactRecoveryMission extends Mission {
   }
 
   static draw() {
-    if (this.isActive) {
-      for (const artifact of this.artifacts) {
-        if (isInView(artifact.pos, artifact.size)) {
-          artifact.draw();
-        }
-      }
-    }
+    if (this.isActive) drawInView(this.artifacts);
   }
 }
 

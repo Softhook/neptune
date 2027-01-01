@@ -35,7 +35,6 @@ let energy;
 const lowEnergy = 1500; // Below this there is a warning
 let alienEnergy = 10000; // What the second player has to spend
 let showLevelTransition = false;
-let levelTransitionTimer = 0;
 let atEarth = false; // Neptune has been moved next to Earth
 
 // --- The player ---

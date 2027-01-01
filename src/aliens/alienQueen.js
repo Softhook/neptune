@@ -183,14 +183,8 @@ class AlienQueen extends Entity {
 
     this.currentBurstFrame = this.burstDefenseAnimationFrames;
 
-    const playerPos = isWalking ? astronaut.pos : ship.pos;
-    const awayVector = vectorTo(this.pos, playerPos).normalize().mult(this.burstDefenseForce);
-
-    if (isWalking) {
-      astronaut.vel.add(awayVector);
-    } else {
-      ship.vel.add(awayVector);
-    }
+    const player = thePlayer();
+    player.vel.add(vectorTo(this.pos, player.pos).normalize().mult(this.burstDefenseForce));
 
     soundManager.play('nestBurstDefense');
   }
@@ -210,10 +204,7 @@ class AlienQueen extends Entity {
   }
 
   getDistanceToPlayerSq() {
-    const playerPos = isWalking ? astronaut.pos : ship.pos;
-    const dx = wrapDx(this.pos.x - playerPos.x);
-    const dy = this.pos.y - playerPos.y;
-    return dx * dx + dy * dy;
+    return distanceSq(this.pos, thePlayer().pos);
   }
 
   getColor() {

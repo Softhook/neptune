@@ -1,3 +1,6 @@
+// Who the player is moving at the moment
+const thePlayer = () => (isWalking ? astronaut : ship);
+
 class Astronaut extends Entity {
   constructor(pos, size) {
     super(pos, createVector(0, 0), size);
@@ -173,19 +176,7 @@ class Astronaut extends Entity {
   }
 
   findNearestWalker() {
-    let nearestWalker = null;
-    let minDistance = Infinity;
-
-    for (const walker of WalkerRobot.walkers) {
-      // Use squared distance to avoid sqrt
-      const distSq = distanceSq(this.pos, walker.pos);
-      if (distSq < minDistance * minDistance) {
-        minDistance = Math.sqrt(distSq); // Only calculate sqrt when we find a new minimum
-        nearestWalker = walker;
-      }
-    }
-
-    return nearestWalker;
+    return closestTo(this.pos, WalkerRobot.walkers);
   }
 
   isCloseToWalker(walker) {
@@ -269,14 +260,14 @@ class Astronaut extends Entity {
 
   startBombThrow() {
     if (this.bombThrowCooldown <= 0 && energy >= 50) {
-      this.bombThrowStartTime = millis();
+      this.bombThrowStartTime = GameTimer.now;
       this.isHoldingBombThrow = true;
     }
   }
 
   releaseBombThrow() {
     if (this.bombThrowCooldown <= 0 && energy >= 50) {
-      const holdTime = millis() - this.bombThrowStartTime;
+      const holdTime = GameTimer.now - this.bombThrowStartTime;
       let throwStrength = map(holdTime, 0, this.maxHoldTime, this.minThrowStrength, this.maxThrowStrength);
       throwStrength = constrain(throwStrength, this.minThrowStrength, this.maxThrowStrength);
 

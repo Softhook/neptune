@@ -127,7 +127,6 @@ class GameStateManager {
     createWeather();
     gameState = 'playing';
     showLevelTransition = false;
-    levelTransitionTimer = 0;
     gravity = createVector(0, 0.02);
 
     GameStateManager.restoreWorld(world);

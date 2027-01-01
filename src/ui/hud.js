@@ -95,7 +95,7 @@ function drawPodIndicator() {
   } else if (cameraFollowsDrone && activeDrone && activeDrone.active) {
     playerPos = activeDrone.pos;
   } else {
-    playerPos = isWalking ? astronaut.pos : ship.pos;
+    playerPos = thePlayer().pos;
   }
 
   const playerScreenPos = createVector(playerPos.x - cameraOffset, playerPos.y);

@@ -6,10 +6,11 @@ class Alien extends Entity {
   static MAX_ALIENS = 100;
   static aliens = [];
   static defaultAttackFrequency = 8200;
-  static lastAttackAnnouncementTime = 0;
+  static lastAttackAnnouncementTime = -Infinity;
   static ATTACK_ANNOUNCEMENT_COOLDOWN = 3600;
   static defaultDefensiveFrequency = 12000;
-  static lastDefensiveAnnouncementTime = 0;
+  static lastDefensiveAnnouncementTime = -Infinity;
+  static lastDefensiveTriggerFrame = 0;
   static DEFENSIVE_ANNOUNCEMENT_COOLDOWN = 3600;
 
   constructor(pos, vel, size, shootingRange = 300, colory) {
@@ -211,7 +212,7 @@ class Alien extends Entity {
 
   determineTargetPosition() {
     if (this.attackMode) {
-      return isWalking && astronaut ? astronaut.pos : ship ? ship.pos : null;
+      return thePlayer().pos;
     }
     if (this.defensiveMode && this.assignedNest && this.assignedNest.pos) {
       // Calculate orbital position around the nest
@@ -257,19 +258,7 @@ class Alien extends Entity {
   }
 
   findNearestNest() {
-    return Nest.nests
-      .reduce(
-        (nearest, nest) => {
-          if (nest && nest.pos) {
-            // Use squared distance for comparison
-            const dSq = distanceSq(this.pos, nest.pos);
-            return dSq < nearest.distSq ? { nest, distSq: dSq } : nearest;
-          }
-          return nearest;
-        },
-        { nest: null, distSq: Infinity }
-      )
-      .nest?.pos?.copy();
+    return closestTo(this.pos, Nest.nests)?.pos.copy();
   }
 
   getRandomTarget() {
@@ -345,52 +334,16 @@ class Alien extends Entity {
   }
 
   findNearestTarget() {
-    let nearestTarget = null;
-    let nearestDistanceSq = Infinity;
-    const shootingRangeSq = this.shootingRange * this.shootingRange;
-
-    const checkTarget = target => {
-      if (target && target.pos) {
-        // Use squared distance to avoid sqrt
-        const away = distanceSq(this.pos, target.pos);
-        if (away < shootingRangeSq && away < nearestDistanceSq) {
-          nearestTarget = target;
-          nearestDistanceSq = away;
-        }
-      }
-    };
-
-    checkTarget(ship);
-
-    for (const wingman of Wingman.wingmen) {
-      wingman.isActive && checkTarget(wingman);
-    }
-
-    isWalking && !astronaut.isInShip && checkTarget(astronaut);
-
-    // Check active player drone
-    if (activeDrone && activeDrone.active) {
-      checkTarget(activeDrone);
-    }
-
-    for (const base of MoonBase.moonBases) {
-      if (base) {
-        checkTarget(base);
-        for (const balloon of base.balloons) {
-          checkTarget(balloon);
-        }
-        // Check base's defense drone
-        if (base.drone && base.drone.active) {
-          checkTarget(base.drone);
-        }
-      }
-    }
-
-    for (const turret of turrets) {
-      checkTarget(turret);
-    }
-
-    return nearestTarget;
+    const targets = [
+      ship,
+      ...Wingman.wingmen,
+      ...(isWalking ? [astronaut] : []),
+      ...flyingDrones(),
+      ...MoonBase.moonBases,
+      ...MoonBase.moonBases.flatMap(base => base.balloons),
+      ...turrets
+    ];
+    return closestTo(this.pos, targets, this.shootingRange);
   }
 
   takeDamage(amount) {
@@ -410,73 +363,25 @@ class Alien extends Entity {
     return Math.max(Alien.defaultDefensiveFrequency - level * 600, 2000);
   }
 
+  // Regularly, sometimes a little early, and much sooner if the player comes near a nest
+  static isTimeToDefend() {
+    if (!Nest.nests.length) return false;
+    const waited = (gameFrame - Alien.lastDefensiveTriggerFrame) / this.calculateDefensiveInterval(); // 1 when it is due
+    if (waited > 0.35 && closestTo(thePlayer().pos, Nest.nests, 260)) return true;
+    if (waited >= 1) return true;
+    return waited > 0.55 && random() < 0.0004 * (1 + (waited - 0.55) * 2.5);
+  }
+
   static updateAliens() {
     // Group attack trigger (unchanged cadence)
     if (gameFrame % this.calculateAttackInterval() === 0) {
       this.organizeGroupAttack();
     }
 
-    // Improved defensive trigger logic
-    // Replace single-frame modulus window with elapsed-time + fallback probability + threat trigger.
-    if (typeof Alien.lastDefensiveTriggerFrame === 'undefined') {
-      Alien.lastDefensiveTriggerFrame = 0;
-    }
-    const defensiveInterval = this.calculateDefensiveInterval();
-    const framesSinceDefense = gameFrame - Alien.lastDefensiveTriggerFrame;
-
-    let defenseTriggered = false;
-
-    // Threat reactive trigger: if player (ship/astronaut) near any nest and enough cooldown passed.
-    if (Nest.nests.length) {
-      const playerEntity = isWalking && astronaut ? astronaut : ship;
-      if (playerEntity && playerEntity.pos) {
-        const THREAT_RADIUS = 260; // proximity that provokes defense early
-        const THREAT_RADIUS_SQ = THREAT_RADIUS * THREAT_RADIUS; // Squared for faster comparison
-        // Use squared distance to avoid expensive sqrt calls
-        const underThreat = Nest.nests.some(n => {
-          if (!n?.pos) return false;
-          const dx = wrapDx(n.pos.x - playerEntity.pos.x);
-          const dy = n.pos.y - playerEntity.pos.y;
-          return dx * dx + dy * dy < THREAT_RADIUS_SQ;
-        });
-        if (underThreat && framesSinceDefense > defensiveInterval * 0.35) {
-          this.organizeDefensiveBehavior();
-          Alien.lastDefensiveTriggerFrame = gameFrame;
-          defenseTriggered = true;
-          if (debug?.isEnabled) debug.log(`[DEFENSE] Threat trigger at frame ${gameFrame}`);
-        }
-      }
-    }
-
-    // Scheduled trigger (elapsed time >= interval)
-    if (!defenseTriggered && Nest.nests.length && framesSinceDefense >= defensiveInterval) {
+    if (Alien.isTimeToDefend()) {
       this.organizeDefensiveBehavior();
       Alien.lastDefensiveTriggerFrame = gameFrame;
-      defenseTriggered = true;
-      if (debug?.isEnabled) debug.log(`[DEFENSE] Interval trigger at frame ${gameFrame}`);
-    }
-
-    // Fallback probabilistic trigger if we are midway to interval and nothing happened yet
-    if (!defenseTriggered && Nest.nests.length && framesSinceDefense > defensiveInterval * 0.55) {
-      // Probability scales up the closer we get to full interval (soft ramp)
-      const progress = framesSinceDefense / defensiveInterval; // 0.55 .. 1+
-      const baseProb = 0.0004; // baseline
-      const scaledProb = baseProb * (1 + (progress - 0.55) * 2.5); // gentle ramp
-      if (random() < scaledProb) {
-        this.organizeDefensiveBehavior();
-        Alien.lastDefensiveTriggerFrame = gameFrame;
-        defenseTriggered = true;
-        if (debug?.isEnabled) debug.log(`[DEFENSE] Probabilistic trigger at frame ${gameFrame} (p=${scaledProb.toFixed(5)})`);
-      }
-    }
-
-    // Debug instrumentation for skipped cases every ~5 seconds
-    if (debug?.isEnabled && gameFrame % 300 === 0) {
-      if (!Nest.nests.length) {
-        debug.log('[DEFENSE] Skipped: no nests present');
-      } else if (!defenseTriggered) {
-        debug.log(`[DEFENSE] Waiting: ${framesSinceDefense}/${defensiveInterval}`);
-      }
+      debug.log(`Aliens defend their nests at step ${gameFrame}`);
     }
 
     for (let i = Alien.aliens.length - 1; i >= 0; i--) {
@@ -494,14 +399,11 @@ class Alien extends Entity {
   }
 
   static organizeGroupAttack() {
-    const currentTime = millis();
+    const currentTime = GameTimer.now;
     if (currentTime - this.lastAttackAnnouncementTime >= this.ATTACK_ANNOUNCEMENT_COOLDOWN) {
       announcer.speak(`Coordinated Attack.`, 0, 1, 0);
       this.lastAttackAnnouncementTime = currentTime;
     }
-
-    const target = isWalking ? astronaut : ship;
-    if (!target || !target.pos) return;
 
     const availableAliens = Alien.aliens.filter(alien => !alien.hasGrabbedPod && alien !== Alien.getClosestAlienToPod());
 
@@ -517,7 +419,7 @@ class Alien extends Entity {
     // Only organize defensive behavior if there are nests to defend
     if (Nest.nests.length === 0) return;
 
-    const currentTime = millis();
+    const currentTime = GameTimer.now;
     if (currentTime - this.lastDefensiveAnnouncementTime >= this.DEFENSIVE_ANNOUNCEMENT_COOLDOWN) {
       announcer.speak(`Coordinated Defence.`, 0, 1, 0);
       this.lastDefensiveAnnouncementTime = currentTime;
@@ -540,15 +442,7 @@ class Alien extends Entity {
   }
 
   static getClosestAlienToPod() {
-    if (!pod || !pod.pos) return null;
-
-    return Alien.aliens.reduce(
-      (closest, alien) => {
-        const distance = worldDist(alien.pos, pod.pos);
-        return distance < closest.distance ? { alien, distance } : closest;
-      },
-      { alien: null, distance: Infinity }
-    ).alien;
+    return pod && pod.pos ? closestTo(pod.pos, Alien.aliens) : null;
   }
 
   static createAliens(count, color) {
@@ -574,9 +468,7 @@ class Alien extends Entity {
   }
 
   static drawAliens() {
-    for (const alien of Alien.aliens) {
-      isInView(alien.pos, alien.size) && alien.draw();
-    }
+    drawInView(Alien.aliens);
   }
 
   draw() {

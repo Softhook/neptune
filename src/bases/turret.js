@@ -54,56 +54,16 @@ class Turret extends Entity {
     drawBurst(this);
   }
 
+  // Fortresses come first, as the greatest threat, and then nests
   findClosestTarget() {
-    let closestTarget = null;
-    let closestDist = Infinity;
-
-    const checkEntity = entity => {
-      if (entity && entity.pos) {
-        const d = worldDist(this.pos, entity.pos);
-        if (d < closestDist && d < this.range) {
-          closestTarget = entity;
-          closestDist = d;
-        }
-      }
-    };
-
-    // Prioritize fortresses first (highest threat)
-    for (const fortress of AlienFortress.fortresses) {
-      checkEntity(fortress);
-    }
-    if (closestTarget) return closestTarget; // Return fortress if found
-
-    // Then prioritize nests
-    for (const nest of Nest.nests) {
-      checkEntity(nest);
-    }
-    if (closestTarget) return closestTarget; // Return nest if found
-
-    Alien.aliens.forEach(checkEntity);
-    Destroyer.destroyers.forEach(checkEntity);
-    Zapper.zappers.forEach(checkEntity);
-    Hunter.hunters.forEach(checkEntity);
-    Nest.nests.forEach(checkEntity);
-
-    AlienWorm.worms.forEach(worm => {
-      if (worm && worm.segments && worm.segments.length > 0) {
-        checkEntity({ pos: worm.segments[0].pos });
-      }
-    });
-
-    return closestTarget;
+    const closest = targets => closestTo(this.pos, targets, this.range);
+    const wormHeads = AlienWorm.worms.map(worm => ({ pos: worm.segments[0].pos }));
+    return closest(AlienFortress.fortresses) || closest(Nest.nests) || closest([...flyingAliens(), ...wormHeads]);
   }
 
   getTargetPosition(target) {
-    if (target instanceof AlienWorm) {
-      return target.segments[0].pos;
-    } else if (target instanceof AlienFortress || target instanceof Nest) {
-      return createVector(target.pos.x, target.pos.y + 10); // They are drawn, and hit, this much lower
-    } else if (target && target.pos) {
-      return target.pos;
-    }
-    return null;
+    const isNest = target instanceof Nest || target instanceof AlienFortress;
+    return isNest ? createVector(target.pos.x, target.pos.y + 10) : target.pos; // They are drawn, and hit, this much lower
   }
 
   shoot(target) {

@@ -72,11 +72,7 @@ class Particle {
   static drawParticles() {
     noStroke();
     if (Scene3D.active) return;
-    for (const particle of Particle.activeParticles) {
-      if (isInView(particle.pos, particle.size)) {
-        particle.draw();
-      }
-    }
+    drawInView(Particle.activeParticles);
   }
 
   static createThrustParticles(ship) {

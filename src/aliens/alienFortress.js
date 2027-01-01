@@ -86,11 +86,7 @@ class AlienFortress extends Nest {
   }
 
   static drawFortresses() {
-    for (const fortress of AlienFortress.fortresses) {
-      if (isInView(fortress.pos, fortress.size)) {
-        fortress.draw();
-      }
-    }
+    drawInView(AlienFortress.fortresses);
   }
 
   static createFromNest(nest) {

@@ -43,6 +43,20 @@ function overlaps(a, b) {
   return isWithin(a.pos, b.pos, (a.size + b.size) / 2);
 }
 
+// The thing nearest to pos, or null if none is closer than reach
+function closestTo(pos, things, reach = Infinity) {
+  let closest = null,
+    closestSq = reach * reach;
+  for (const thing of things) {
+    const awaySq = distanceSq(pos, thing.pos);
+    if (awaySq < closestSq) {
+      closest = thing;
+      closestSq = awaySq;
+    }
+  }
+  return closest;
+}
+
 function vectorTo(from, to) {
   return createVector(wrapDx(to.x - from.x), to.y - from.y);
 }

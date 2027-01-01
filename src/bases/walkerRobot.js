@@ -165,28 +165,8 @@ class WalkerRobot extends Entity {
   }
 
   findTarget() {
-    const targets = [...(Alien.aliens || []), ...(Nest.nests || []), ...(AlienFortress.fortresses || [])];
-
-    // Include worm segments as individual targets
-    for (const worm of AlienWorm.worms) {
-      targets.push(...worm.segments);
-    }
-
-    let closestTarget = null;
-    let closestDistanceSq = this.shootRange * this.shootRange;
-
-    for (const target of targets) {
-      if (target && target.pos) {
-        // Use squared distance to avoid sqrt
-        const away = distanceSq(this.pos, target.pos);
-        if (away < closestDistanceSq) {
-          closestTarget = target;
-          closestDistanceSq = away;
-        }
-      }
-    }
-
-    return closestTarget;
+    const wormSegments = AlienWorm.worms.flatMap(worm => worm.segments);
+    return closestTo(this.pos, [...Alien.aliens, ...Nest.nests, ...AlienFortress.fortresses, ...wormSegments], this.shootRange);
   }
 
   draw() {
@@ -350,11 +330,7 @@ class WalkerRobot extends Entity {
   }
 
   static drawWalkers() {
-    for (const walker of WalkerRobot.walkers) {
-      if (isInView(walker.pos, walker.size)) {
-        walker.draw();
-      }
-    }
+    drawInView(WalkerRobot.walkers);
   }
 
   static resetWalkers() {

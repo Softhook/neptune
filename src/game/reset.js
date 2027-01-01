@@ -19,7 +19,6 @@ function resetGame() {
   money = 0;
   gameState = 'playing';
   showLevelTransition = false;
-  levelTransitionTimer = 0;
   dayNightCycle = 0;
   atEarth = false;
   gravity = createVector(0, 0.02);
@@ -51,7 +50,7 @@ function clearWorld() {
   cameraFollowsMissile = false;
   cameraFollowsDrone = false;
   cameraOffset = 0;
-  Missile.lastLaunchTime = 0;
+  Missile.lastLaunchTime = -Infinity;
 
   turrets = [];
   bombs = [];
@@ -69,7 +68,7 @@ function clearWorld() {
 
   Alien.aliens = [];
   Alien.totalAliens = 0;
-  Alien.lastAttackAnnouncementTime = 0;
+  Alien.lastAttackAnnouncementTime = -Infinity;
   Hunter.hunters = [];
   Zapper.zappers = [];
   Destroyer.destroyers = [];
@@ -78,7 +77,7 @@ function clearWorld() {
   AlienWorm.worms = [];
   AlienPlant.plants = [];
   AlienPlant.clusterCenters = [];
-  AlienPlant.lastSpawnTime = 0;
+  AlienPlant.lastSpawnTime = -Infinity;
   WindReed.reeds = [];
   alienQueen = AlienQueen.create();
   alienKing = AlienKing.create();
@@ -144,14 +143,7 @@ function startSounds() {
 
 function placePodOnSurface() {
   const minDistanceFromPlayer = 800; // Minimum distance from player
-  let playerX;
-
-  // Determine player position based on whether they're walking or in the ship
-  if (isWalking && !astronaut.isInShip) {
-    playerX = astronaut.pos.x;
-  } else {
-    playerX = ship.pos.x;
-  }
+  const playerX = thePlayer().pos.x;
 
   let podX, podY;
   let attempts = 0;

@@ -11,14 +11,6 @@ function updateGame() {
 
   windSound.setWindForce(windForce);
 
-  if (showLevelTransition) {
-    levelTransitionTimer--;
-  } else {
-    if (levelTransitionTimer <= 0) {
-      showLevelTransition = false;
-    }
-  }
-
   if (!isWalking) {
     ship.update();
   } else {
@@ -156,14 +148,9 @@ function startNewLevel() {
   announcer.speak(`Level ${level}. The wind force changed to ${Math.round((wind.mag() / maxWindForce) * 100)}%.`, 0, 2, 3000);
 
   showLevelTransition = true;
-  levelTransitionTimer = 3000; // 3 seconds
-
   GameTimer.create(
     'levelTransition',
-    () => {
-      showLevelTransition = false;
-      levelTransitionTimer = 0;
-    },
+    () => (showLevelTransition = false),
     3000
   );
 }
