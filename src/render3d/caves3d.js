@@ -114,109 +114,130 @@ const Caves3D = (() => {
 
   const wrapCol = i => ((i % cells.count) + cells.count) % cells.count;
 
-  // Brings the map up to date around some points. Each cell is CELL units across
-  function paintMap({ first, last }) {
-    const margin = MARGIN, lap = cells.count;
+  // Kept between one painting and the next, as making them anew each time would be slow
+  const sheets = { size: 0 };
+  function clearSheets(size) {
+    if (sheets.size < size) {
+      const numbers = () => new Int16Array(size);
+      Object.assign(sheets, { size, air: new Uint8Array(size), depth: new Float32Array(size), sharp: new Float32Array(size), sky: numbers(), least: numbers(), cave: numbers() });
+    }
+    sheets.air.fill(0, 0, size);
+    sheets.depth.fill(-31, 0, size);
+    sheets.sky.fill(FARTHEST, 0, size);
+    sheets.cave.fill(510, 0, size);
+    return sheets;
+  }
+
+  // Brings the map up to date around some points, and adds the columns where the walls have changed to moved. Each cell is
+  // CELL units across. All of this is done for the whole cave after every blast, so its loops are written out and keep to
+  // the rows that matter
+  function paintMap({ first, last }, moved) {
+    const margin = MARGIN, lap = cells.count, R = ROWS_UP;
     const isHollow = i => isAnyHollow(surfacePoint(i));
     let from = first - margin, to = last + margin;
     while (to - from < lap - 1 && isHollow(from)) from--; // Never stops half way through a cave
     while (to - from < lap - 1 && isHollow(to)) to++;
     to = Math.min(to, from + lap - 1);
-    const wide = to - from + 1, at = (n, j) => n * ROWS_UP + j;
-    const air = new Uint8Array(wide * ROWS_UP), depth = new Float32Array(wide * ROWS_UP).fill(-31);
-    const sky = new Float32Array(wide * ROWS_UP).fill(FARTHEST), cave = new Float32Array(wide * ROWS_UP).fill(510);
-    let queue = [];
+    const wide = to - from + 1, size = wide * R;
+    const { air, depth, sharp, sky, least, cave } = clearSheets(size); // Column by column, from the top down
     for (let n = 0; n < wide; n++) {
-      const airs = airsAt(surfacePoint(from + n));
-      for (let j = 0; j < ROWS_UP; j++) {
-        const y = j * CELL, k = at(n, j);
-        for (let which = 0; which < airs.length; which++) {
-          const inside = Math.min(y - airs[which].roof, airs[which].floor - y);
-          if (inside > 0) air[k] = which ? 1 : 2;
-          depth[k] = Math.max(depth[k], Math.min(31, inside));
+      airsAt(surfacePoint(from + n)).forEach(({ roof, floor }, which) => {
+        const end = Math.min(R - 1, Math.floor((floor + 31) / CELL));
+        for (let j = Math.max(0, Math.ceil((roof - 31) / CELL)), k = n * R + j; j <= end; j++, k++) {
+          const inside = Math.min(j * CELL - roof, floor - j * CELL, 31);
+          if (inside > depth[k]) depth[k] = inside;
+          if (inside <= 0) continue;
+          air[k] = which ? 1 : 2;
+          if (which) cave[k] = 0;
+          else sky[k] = 0;
         }
-        if (air[k] === 2) sky[k] = 0;
-        else if (air[k] === 1) cave[k] = 0;
-      }
+      });
     }
     // Spreads out from the sky through the caves, a cell at a time
-    for (let n = 0; n < wide; n++) for (let j = 0; j < ROWS_UP; j++) {
-      if (air[at(n, j)] === 1 && ((n && air[at(n - 1, j)] === 2) || (n < wide - 1 && air[at(n + 1, j)] === 2))) { sky[at(n, j)] = CELL; queue.push(n, j); }
+    const { top, bottom } = rowsOf(from, to, margin);
+    let queue = [];
+    for (let n = 0; n < wide; n++) for (let j = top, k = n * R + top; j <= bottom; j++, k++) {
+      if (air[k] === 1 && ((n && air[k - R] === 2) || (n < wide - 1 && air[k + R] === 2))) { sky[k] = CELL; queue.push(k); }
     }
     while (queue.length) {
       const next = [];
-      for (let q = 0; q < queue.length; q += 2) {
-        const n = queue[q], j = queue[q + 1], here = sky[at(n, j)];
+      for (const k of queue) {
+        const j = k % R;
         for (const [dn, dj, far] of AROUND) {
-          const m = n + dn, i = j + dj;
-          if (m < 0 || m >= wide || i < 0 || i >= ROWS_UP || air[at(m, i)] !== 1 || sky[at(m, i)] <= here + far) continue;
-          sky[at(m, i)] = here + far;
-          next.push(m, i);
+          const m = k + dn * R + dj;
+          if (m < 0 || m >= size || j + dj < 0 || j + dj >= R || air[m] !== 1 || sky[m] <= sky[k] + far) continue;
+          sky[m] = sky[k] + far;
+          next.push(m);
         }
       }
       queue = next;
     }
     // Rock takes the distance to the sky from the cave it is next to. Far enough in that the smoothed edge, and not the
-    // cells, decides where the rock begins. These loops run for every cell near a cave, so they are written out
-    const R = ROWS_UP, { top, bottom } = rowsOf(from, to, margin);
+    // cells, decides where the rock begins. Each round takes the least of the cells around: up and down first, then across
     for (let round = 0; round < 3; round++) {
-      const before = sky.slice();
-      for (let n = 0; n < wide; n++) for (let j = top, k = at(n, top); j <= bottom; j++, k++) {
-        if (air[k]) continue;
-        let least = sky[k];
-        for (let m = n ? k - R : k; m <= (n < wide - 1 ? k + R : k); m += R) {
-          if (before[m] < least) least = before[m];
-          if (j > top && before[m - 1] < least) least = before[m - 1];
-          if (j < bottom && before[m + 1] < least) least = before[m + 1];
+      for (let n = 0; n < wide; n++) for (let j = top, k = n * R + top; j <= bottom; j++, k++) {
+        let low = sky[k];
+        if (j > top && sky[k - 1] < low) low = sky[k - 1];
+        if (j < bottom && sky[k + 1] < low) low = sky[k + 1];
+        least[k] = low;
+      }
+      for (let n = 0; n < wide; n++) {
+        const left = n ? R : 0, right = n < wide - 1 ? R : 0;
+        for (let k = n * R + top, end = n * R + bottom; k <= end; k++) {
+          if (!air[k]) sky[k] = Math.min(least[k - left], least[k], least[k + right]);
         }
-        sky[k] = least;
       }
     }
     // How far the nearest cave is: once forwards and once backwards, 5 for a step along and 7 for one across
     for (const way of [1, -1]) {
-      for (let c = 0; c < wide; c++) for (let step = 0; step <= bottom - top; step++) { // Columns and rows, seen from where it starts
-        const k = way > 0 ? at(c, top + step) : at(wide - 1 - c, bottom - step);
-        let least = cave[k];
-        if (step) least = Math.min(least, cave[k - way] + 5);
-        if (c) {
-          const beside = k - way * R;
-          least = Math.min(least, cave[beside] + 5);
-          if (step) least = Math.min(least, cave[beside - way] + 7);
-          if (step < bottom - top) least = Math.min(least, cave[beside + way] + 7);
+      const across = way * R, start = way > 0 ? top : bottom, steps = bottom - top;
+      for (let c = 0; c < wide; c++) { // Columns and rows, seen from where it starts
+        let k = (way > 0 ? c : wide - 1 - c) * R + start;
+        for (let step = 0; step <= steps; step++, k += way) {
+          let near = cave[k];
+          if (!near) continue;
+          if (step && cave[k - way] + 5 < near) near = cave[k - way] + 5;
+          if (c) {
+            const beside = k - across;
+            if (cave[beside] + 5 < near) near = cave[beside] + 5;
+            if (step && cave[beside - way] + 7 < near) near = cave[beside - way] + 7;
+            if (step < steps && cave[beside + way] + 7 < near) near = cave[beside + way] + 7;
+          }
+          cave[k] = near;
         }
-        cave[k] = least;
       }
     }
     const nextToHollow = Array.from({ length: wide }, (_, n) => [-2, -1, 0, 1, 2].some(d => isHollow(from + n + d)));
     // Rounds off the steps that come of dividing the rock into cells. Level edges stay where they are
     for (let round = 0; round < 3; round++) {
-      const sharp = depth.slice();
-      for (let n = 1; n < wide - 1; n++) for (let j = Math.max(1, top); nextToHollow[n] && j < Math.min(bottom, R - 1); j++) {
-        const k = at(n, j);
-        // The open ground is drawn as it is. Rounding it off would leave what stands on it in the air
-        if (cave[k] < 40) depth[k] = (2 * sharp[k] + sharp[k - ROWS_UP] + sharp[k + ROWS_UP] + 0.5 * (sharp[k - 1] + sharp[k + 1])) / 5;
+      sharp.set(depth.subarray(0, size));
+      for (let n = 1; n < wide - 1; n++) {
+        if (!nextToHollow[n]) continue;
+        for (let k = n * R + Math.max(1, top), end = n * R + Math.min(bottom, R - 1); k < end; k++) {
+          // The open ground is drawn as it is. Rounding it off would leave what stands on it in the air
+          if (cave[k] < 40) depth[k] = (2 * sharp[k] + sharp[k - R] + sharp[k + R] + 0.5 * (sharp[k - 1] + sharp[k + 1])) / 5;
+        }
       }
     }
     for (let n = 0; n < wide; n++) {
-      const col = wrapCol(from + n), isNear = cave.subarray(at(n, 0), at(n + 1, 0)).some(far => far < MARGIN * CELL);
+      const col = wrapCol(from + n);
+      let isNear = false, hasMoved = false;
+      for (let k = n * R + top, end = n * R + bottom; k <= end && !isNear; k++) isNear = cave[k] < MARGIN * CELL;
       paintedTops[col] = isNear ? surfacePoint(from + n).y : NaN;
-      for (let j = 0; j < ROWS_UP; j++) {
-        const k = at(n, j), o = (j * lap + col) * 4;
-        if (!isNear) {
-          cells.bytes.set([0, 255, 255, 0], o);
-          inAir[o / 4] = air[k];
-          toSky[o / 4] = FARTHEST;
-          continue;
+      for (let j = 0, k = n * R, cell = col; j < R; j++, k++, cell += lap) {
+        const o = cell * 4, far = isNear ? sky[k] : FARTHEST;
+        if (inAir[cell] !== air[k] || toSky[cell] !== far) {
+          inAir[cell] = air[k];
+          toSky[cell] = far;
+          hasMoved = true;
         }
-        cells.bytes[o] = Math.round(128 + depth[k] * 4);
-        cells.bytes[o + 1] = Math.round(Math.min(1, sky[k] / FARTHEST) * 255);
-        cells.bytes[o + 2] = Math.round(cave[k] / 2);
-        cells.bytes[o + 3] = air[k] === 2 ? 255 : 0;
-        inAir[o / 4] = air[k];
-        toSky[o / 4] = sky[k];
+        cells.bytes[o] = isNear ? Math.round(128 + depth[k] * 4) : 0;
+        cells.bytes[o + 1] = isNear ? Math.round((far / FARTHEST) * 255) : 255;
+        cells.bytes[o + 2] = isNear ? Math.round(cave[k] / 2) : 255;
+        cells.bytes[o + 3] = isNear && air[k] === 2 ? 255 : 0;
       }
+      if (hasMoved) moved.push(from + n);
     }
-    return { from, to };
   }
 
   const bump = (x, y, size, seed) => { // Smooth noise from -0.5 to 0.5
@@ -324,9 +345,10 @@ const Caves3D = (() => {
     // Only where something has been dug, or was before
     const changes = [...waiting, ...groundChanges.toDraw.splice(0)];
     // And wherever else the ground near a cave has moved: under rubble or diamonds, or in a quake
-    paintedTops.forEach((top, i) => {
-      if (!Number.isNaN(top) && top !== Math.fround(surfacePoint(i).y)) changes.push({ first: i, last: i });
-    });
+    for (let i = 0; i < count; i++) {
+      const top = paintedTops[i];
+      if (top === top && top !== Math.fround(moonSurface[i].y)) changes.push({ first: i, last: i }); // NaN is not equal to itself
+    }
     const seen = [];
     for (const { first, last } of changes.sort((a, b) => a.first - b.first)) {
       const before = seen[seen.length - 1];
@@ -338,19 +360,19 @@ const Caves3D = (() => {
     waiting = seen.filter(change => !now.includes(change));
     for (const change of now) {
       let touches = false;
-      for (let i = change.first - 2; i <= change.last + 2 && !touches; i++) touches = isAnyHollow(surfacePoint(i)) || hadCave.has(wrapCol(i)) || !Number.isNaN(paintedTops[wrapCol(i)]);
+      for (let i = change.first - 2; i <= change.last + 2 && !touches; i++) touches = isAnyHollow(surfacePoint(i)) || hadCave[wrapCol(i)] || !Number.isNaN(paintedTops[wrapCol(i)]);
       if (!touches) continue;
-      const { from, to } = paintMap(change);
-      for (let i = from - SIDEWAYS; i <= to + SIDEWAYS; i++) old.add(Math.floor(wrapCol(i) / SECTION));
+      const moved = [];
+      paintMap(change, moved);
+      for (const i of moved) for (const d of [-SIDEWAYS, 0, SIDEWAYS]) old.add(Math.floor(wrapCol(i + d) / SECTION));
       hasCave = true;
     }
     if (!hasCave) return;
-    hadCave = new Set();
-    for (let i = 0; i < count; i++) if (isAnyHollow(surfacePoint(i))) hadCave.add(i);
+    hadCave = Uint8Array.from({ length: count }, (_, i) => (isAnyHollow(moonSurface[i]) ? 1 : 0));
     map.needsUpdate = true;
     old.forEach(buildWalls);
   }
-  let hadCave = new Set();
+  let hadCave = []; // For each point, whether there was one when the map was last painted
 
   // --- Opening and closing ---
   function followed() {
