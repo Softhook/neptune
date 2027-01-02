@@ -66,8 +66,8 @@ class GroundShaker {
       if (!isAnyHollow(point)) { point.y = y; return; }
       const move = constrain(y - point.y, -14, 14);
       setAirs(point, airsAt(point).map(({ roof, floor }) => ({ roof: roof === SKY ? SKY : roof + move, floor: floor + move })));
-      looseRock.push({ first: i, last: i }); // The shaking brings weak roofs down
-      caveChanges.push({ first: i, last: i });
+      groundChanges.loose.push({ first: i, last: i }); // The shaking brings weak roofs down
+      groundChanges.toDraw.push({ first: i, last: i });
     });
   }
 

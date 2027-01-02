@@ -187,7 +187,7 @@ class WalkerRobot extends Entity {
 
   findTarget() {
     const wormSegments = AlienWorm.worms.flatMap(worm => worm.segments);
-    return closestTo(this.pos, [...Alien.aliens, ...Nest.nests, ...AlienFortress.fortresses, ...wormSegments], this.shootRange);
+    return closestTo(this.pos, inSight(this.pos, [...Alien.aliens, ...Nest.nests, ...AlienFortress.fortresses, ...wormSegments], this.shootRange));
   }
 
   draw() {

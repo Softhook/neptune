@@ -338,6 +338,11 @@ class Wingman extends Ship {
     }
   }
 
+  // Against rock. It only costs the wingman
+  breakUp() {
+    this.crash();
+  }
+
   crash() {
     if (this.isActive) {
       this.isActive = false;
@@ -377,7 +382,7 @@ class Wingman extends Ship {
   }
 
   findNearestEnemy() {
-    return closestTo(this.pos, [...flyingAliens(), ...AlienFortress.fortresses], this.attackRange);
+    return closestTo(this.pos, inSight(this.pos, [...flyingAliens(), ...AlienFortress.fortresses], this.attackRange));
   }
 
   findBombTarget() {

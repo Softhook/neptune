@@ -114,11 +114,13 @@ Many entities modify `moonSurface[]` array (bombs, meteors). Always:
 3. Use smooth crater edges to prevent visual artifacts
 
 ### Caves
-Nothing places a cave: they come from bombs and missiles (`blastRock()` and `digRock()` in `world/caves.js`), and rock without support falls in.
+Nothing places a cave: they come from bombs and missiles (`blastRock()` and `digRock()` in `world/digging.js`), and rock without support falls in (`world/caveIns.js`). `world/caves.js` answers questions about the ground.
 - What holds a roof is how low the room is and how thick the rock above it, not how long the tunnel is: what we see is a tunnel cut open, with rock in front and behind. Only a hill without solid rock at either end of its tunnel can be too long (`roomStrain()`)
 - Change the height of the ground with `reshapeSurface(pos, ...)`, which finds the floor of a cave if `pos` is in one
 - A point of `moonSurface` has its top at `y`, as always, and a list of `hollows` below it if anything has been dug out
 - For something that may be in a cave, use `groundUnder(pos)`, `isRock(pos)` and `isUnderground(pos)`. `getCachedSurfaceYAtX()` only knows the top of the hill
+- Use `windAt(pos)` and not `wind` for what the wind moves, and `canSee()` or `inSight()` for what can be shot at
+- After changing the ground, call `surfaceChanged()`, or `rockMoved()` if it may only have changed below the surface. `groundChanges` holds what is still to fall in and to be drawn
 - `aliens/flying.js` finds ways for aliens over the hills and through the caves, and keeps them out of the rock
 - `render3d/caves3d.js` draws them. It is slow to do again, so the walls are in sections, and caves that are off screen wait for their turn
 

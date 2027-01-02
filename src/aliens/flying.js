@@ -1,17 +1,6 @@
-// How aliens find their way: over the hills, in and out of caves, and never through rock.
+// How aliens find their way: over the hills, in and out of caves, and never through rock. See caves.js for what an air is.
 
 const nodeKey = (i, k) => (((i % (moonSurface.length - 1)) + moonSurface.length - 1) % (moonSurface.length - 1)) * 16 + k;
-
-// The airs that open into air k of point i, as { i, k }. See caves.js for what an air is
-function airsBeside(i, k) {
-  const here = airsAt(surfacePoint(i))[k], found = [];
-  for (const way of [1, -1]) {
-    const next = airsAt(surfacePoint(i + way));
-    const group = joinedAirs(surfacePoint(i), surfacePoint(i + way)).find(({ a }) => a.some(air => air.roof === here.roof));
-    for (const air of group.b) found.push({ i: i + way, k: next.findIndex(({ roof }) => roof === air.roof) });
-  }
-  return found;
-}
 
 // The way through the caves to somewhere, from everywhere it can be reached. For each air: the next one, and how far it is.
 // `mouths` are the places where the way comes in from the open
@@ -43,17 +32,6 @@ function wayLeadingTo(name, findStarts) {
   return way;
 }
 
-// Which air of the nearest point something is in
-function airNumberAt(pos) {
-  const i = Math.round(longitude(pos.x) / surfaceStep()), airs = airsAt(surfacePoint(i));
-  let best = 0, nearest = Infinity;
-  airs.forEach(({ roof, floor }, k) => {
-    const away = Math.max(roof - pos.y, pos.y - floor, 0);
-    if (away < nearest) { nearest = away; best = k; }
-  });
-  return { i, k: best };
-}
-
 // Every opening from a cave to the sky
 function openings() {
   const found = [];
@@ -69,6 +47,12 @@ function hasClearView(from, to) {
   for (let n = 1; n < steps; n++) if (isRock({ x: from.x + (dx * n) / steps, y: from.y + (dy * n) / steps })) return false;
   return true;
 }
+
+// In and around caves, rock can be in the way
+const canSee = (from, to) => !(isUnderground(from) || isUnderground(to)) || hasClearView(from, to);
+
+// Those of some targets that can be shot at from a place
+const inSight = (pos, targets, range) => targets.filter(target => isWithin(pos, target.pos, range) && canSee(pos, target.pos));
 
 // Where to fly now to get to a goal in the end. It is the goal itself if nothing is in the way
 function wayTo(flyer, goal) {

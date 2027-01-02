@@ -35,7 +35,7 @@ class Drone extends Entity {
   }
 
   applyWind() {
-    const windEffect = wind.copy().mult(0.2); // Scale wind down to a reasonable force
+    const windEffect = windAt(this.pos).mult(0.2); // Scale wind down to a reasonable force
     this.vel.add(windEffect); // Directly add a small portion of wind force
     this.vel.limit(0.4); // Prevent excessive acceleration
   }
@@ -88,6 +88,11 @@ class Drone extends Entity {
       dronePos = astronaut.pos.copy().add(0, -astronaut.size);
     } else {
       dronePos = ship.pos.copy().add(0, -ship.size);
+    }
+
+    if (isUnderground(dronePos) || isUnderground(thePlayer().pos)) { // Not into the roof
+      const { roof, floor } = airAt(thePlayer().pos);
+      dronePos.y = Math.max(dronePos.y, Math.min(roof + 15, (roof + floor) / 2));
     }
 
     const startVelocity = createVector(0, 0);

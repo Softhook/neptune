@@ -45,7 +45,7 @@ class Turret extends Entity {
 
   // Fortresses come first, as the greatest threat, and then nests
   findClosestTarget() {
-    const closest = targets => closestTo(this.pos, targets, this.range);
+    const closest = targets => closestTo(this.pos, inSight(this.pos, targets, this.range));
     const wormHeads = AlienWorm.worms.map(worm => ({ pos: worm.segments[0].pos }));
     return closest(AlienFortress.fortresses) || closest(Nest.nests) || closest([...flyingAliens(), ...wormHeads]);
   }

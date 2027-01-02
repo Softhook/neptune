@@ -235,7 +235,7 @@ class Alien extends Entity {
   }
 
   shoot(target) {
-    if (this.shootCooldown <= 0 && this.isAboveSurface() && target && target.pos && this.canSee(target)) {
+    if (this.shootCooldown <= 0 && this.isAboveSurface() && target && target.pos && canSee(this.pos, target.pos)) {
       const predictedPos = this.predictTargetPosition(target);
       const bulletVel = vectorTo(this.pos, predictedPos).normalize().mult(5);
       Bullet.addBullet(this.pos.copy(), bulletVel, 5, false);
@@ -258,11 +258,6 @@ class Alien extends Entity {
 
   isAboveSurface() {
     return !isRock(this.pos);
-  }
-
-  // In and around caves they only shoot at what they can see
-  canSee(target) {
-    return !(isUnderground(this.pos) || isUnderground(target.pos)) || hasClearView(this.pos, target.pos);
   }
 
   findNearestNest() {
@@ -355,7 +350,7 @@ class Alien extends Entity {
       ...MoonBase.moonBases.flatMap(base => base.balloons),
       ...turrets
     ];
-    return closestTo(this.pos, targets.filter(target => this.canSee(target)), this.shootingRange);
+    return closestTo(this.pos, inSight(this.pos, targets, this.shootingRange));
   }
 
   takeDamage(amount) {

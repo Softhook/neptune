@@ -65,7 +65,7 @@ class Hunter extends Alien {
   }
 
   shoot(target) {
-    if (this.shootCooldown <= 0 && this.isAboveSurface() && this.canSee(target)) {
+    if (this.shootCooldown <= 0 && this.isAboveSurface() && canSee(this.pos, target.pos)) {
       const bulletVel = vectorTo(this.pos, target.pos).normalize().mult(5);
       Bullet.addBullet(this.pos.copy(), bulletVel, 8, false);
       soundManager.play('alienShooting');

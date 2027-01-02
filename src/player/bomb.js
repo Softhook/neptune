@@ -15,7 +15,7 @@ class Bomb extends Entity {
     super.update();
     const under = wade(this, 0.04);
     this.vel.y += 0.05; // Gravity effect for slow fall
-    this.vel.add(p5.Vector.mult(wind, 1 - under)); // Apply wind effect to the bomb
+    this.vel.add(windAt(this.pos).mult(1 - under)); // Apply wind effect to the bomb
     Bubble.trail(this, 5);
 
     // Check if bomb is below the surface

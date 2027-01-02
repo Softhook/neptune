@@ -36,7 +36,7 @@ class Zapper extends Hunter {
       this.vel.add(direction).limit(2 * moveFactor);
 
       // Check if close enough to zap - use squared distance
-      if (isWithin(this.pos, ship.pos, this.zapRadius) && this.canSee(ship)) {
+      if (isWithin(this.pos, ship.pos, this.zapRadius) && canSee(this.pos, ship.pos)) {
         this.zap();
       }
     }

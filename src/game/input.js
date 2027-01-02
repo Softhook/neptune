@@ -98,7 +98,8 @@ function handlePlayingState() {
     }
 
     if (key === 'q') {
-      Wingman.spawnWingman();
+      if (isUnderground(thePlayer().pos)) announce('Wingmen can not reach you in here');
+      else Wingman.spawnWingman();
     }
   }
 

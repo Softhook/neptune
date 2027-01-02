@@ -71,11 +71,15 @@ class Ship extends Entity {
     this.pos.add(touch.x * touch.depth, touch.y * touch.depth);
     if (into <= 0) return;
     if (into >= this.safeLandingVelocity) {
-      energy -= 10000;
+      this.breakUp();
       return;
     }
     this.vel.add(touch.x * into * 1.4, touch.y * into * 1.4);
     if (into > 0.4) for (let n = 0; n < 5; n++) Particle.create(this.pos, p5.Vector.fromAngle(random(TWO_PI), random(0.3, 1.5)), random(3, 7), random(15, 35), color(random(60, 100)));
+  }
+
+  breakUp() {
+    energy -= 10000;
   }
 
   applyFriction() {
@@ -83,8 +87,7 @@ class Ship extends Entity {
   }
 
   applyWind() {
-    if (isUnderground(this.pos)) return; // There is none in there
-    const windForce = this.parachuteDeployed ? wind.copy().mult(5) : wind.copy();
+    const windForce = windAt(this.pos).mult(this.parachuteDeployed ? 5 : 1);
     this.vel.add(windForce.mult(1 - submersion(this)));
   }
 
@@ -267,7 +270,7 @@ class Ship extends Entity {
 
   checkImpact() {
     if (this.pos.y + this.size / 2 > this.getSurfaceY()) {
-      return this.aCrashOrAlanding() ? this.land(this.getSurfaceY()) : (energy -= 10000);
+      return this.aCrashOrAlanding() ? this.land(this.getSurfaceY()) : this.breakUp();
     }
     return false;
   }

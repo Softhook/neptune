@@ -177,8 +177,8 @@ class GameStateManager {
     moonSurface = fromSaved(world.moonSurface);
     for (const { i, hollows } of world.hollows || []) moonSurface[i].hollows = hollows.map(hollow => ({ ...hollow }));
     for (const i of world.cutFaces || []) moonSurface[i].isCut = true;
-    looseRock = [];
-    caveChanges.push({ first: 0, last: moonSurface.length - 2 });
+    groundChanges.loose = [];
+    groundChanges.toDraw.push({ first: 0, last: moonSurface.length - 2 });
     landmarks = (world.landmarks || []).filter(({ kind }) => LANDMARKS[kind]);
     worldWidth = moonSurface[moonSurface.length - 1].x; // Older saves have a smaller world
     joinSurfaceEnds(); // In older saves the ends don't meet

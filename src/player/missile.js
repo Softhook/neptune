@@ -127,6 +127,15 @@ class Missile extends Entity {
     AlienPlant.checkCollisionWithBomb(this);
   }
 
+  // In a cave it starts along the middle, the way the ship leans or else moves. Upwards it would only hit the roof
+  static alongCave() {
+    const lean = cos(ship.angle), way = (Math.abs(lean) > 0.15 ? lean : ship.vel.x) < 0 ? -1 : 1;
+    const x = ship.pos.x + way * ship.size, { roof, floor } = airAt({ x, y: ship.pos.y });
+    const missile = new Missile(createVector(x, (Math.max(roof, floor - 120) + floor) / 2), 10);
+    missile.vel.set(way * 5, 0);
+    return missile;
+  }
+
   static launchMissile() {
     if (activeMissile && activeMissile.active) {
       activeMissile.explode(); // Destroy the current active missile
@@ -135,8 +144,7 @@ class Missile extends Entity {
 
     const currentTime = GameTimer.now;
     if (!cameraFollowsMissile && currentTime - this.lastLaunchTime >= this.cooldownTime) {
-      const missilePos = ship.pos.copy().add(0, -ship.size);
-      activeMissile = new Missile(missilePos, 10);
+      activeMissile = isUnderground(ship.pos) ? Missile.alongCave() : new Missile(ship.pos.copy().add(0, -ship.size), 10);
       cameraFollowsMissile = true;
       soundManager.play('missileLaunch');
       this.lastLaunchTime = currentTime;

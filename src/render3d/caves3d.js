@@ -4,7 +4,7 @@
 // in shows. When the player comes close, the front of the hill melts away from there inwards, exactly along the
 // outline of the cave in the plane of play, so what you see is what you can hit. It closes again behind them.
 //
-// Reads game state only, and empties caveChanges. Nothing else here may change it, or call p5's random() or noise().
+// Reads game state only, and empties groundChanges.toDraw. Nothing else here may change it, or call p5's random() or noise().
 const Caves3D = (() => {
   const { clamp, mix, mixColor, smooth, hash } = Maths3D;
   const ALWAYS_OPEN = 130;   // How far in you can see from outside
@@ -308,10 +308,10 @@ const Caves3D = (() => {
       map.minFilter = map.magFilter = THREE.LinearFilter;
       uniforms.caveMap.value = map;
       uniforms.lapWidth.value = worldWidth;
-      caveChanges.push({ first: 0, last: count - 1 });
+      groundChanges.toDraw.push({ first: 0, last: count - 1 });
     }
     // Only where something has been dug, or was before
-    const changes = [...waiting, ...caveChanges.splice(0)];
+    const changes = [...waiting, ...groundChanges.toDraw.splice(0)];
     // And wherever else the ground near a cave has moved: under rubble or diamonds, or in a quake
     paintedTops.forEach((top, i) => {
       if (!Number.isNaN(top) && top !== Math.fround(surfacePoint(i).y)) changes.push({ first: i, last: i });

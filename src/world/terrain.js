@@ -3,8 +3,8 @@ const CUT_FACE = 55;
 const STEEPEST = 2.2; // Loose rock slides down anything steeper, so there are never needles or slots
 
 function generateMoonSurface() {
-  looseRock = [];
-  caveChanges.push({ first: 0, last: Math.round(worldWidth / SURFACE_STEP) - 1 });
+  groundChanges.loose = [];
+  groundChanges.toDraw.push({ first: 0, last: Math.round(worldWidth / SURFACE_STEP) - 1 });
   placeLandmarks();
   const count = Math.round(worldWidth / SURFACE_STEP),
     craters = oldCraters().filter(({ x, reach }) => [-1.7, 0, 1.7].every(part => !landmarkAt(x + part * reach))),
@@ -115,7 +115,7 @@ function surfaceChanged() {
   for (const point of moonSurface) point.y = constrain(point.y, HIGHEST_GROUND, height);
   slideLooseRock();
   moonSurface.forEach(tidyRock);
-  findCaveMouths();
+  hollowsChanged();
   moonSurface[moonSurface.length - 1].y = moonSurface[0].y;
   findShores();
   clearTerrainCache();
@@ -199,8 +199,8 @@ function digCrater(pos, craterWidth, depth) {
     point.isCut = false;
     return min(y + depth * 0.65 * craterShape(away / reach), height);
   });
-  looseRock.push({ first, last }); // It may have been holding something up
-  caveChanges.push({ first, last });
+  groundChanges.loose.push({ first, last }); // It may have been holding something up
+  groundChanges.toDraw.push({ first, last });
   surfaceChanged();
 }
 
@@ -238,8 +238,8 @@ function followGround() {
     if (was && Math.abs(wrapDx(was.x - x)) < 1 && Math.abs(was.ground - y) < 60) thing.pos.y += ground - was.ground;
     thing.groundWas = { x, ground };
   }
-  if (!hasGroundMoved) return;
-  hasGroundMoved = false;
+  if (!groundChanges.hasMoved) return;
+  groundChanges.hasMoved = false;
   settleOnSurface();
 }
 

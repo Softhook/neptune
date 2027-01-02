@@ -45,15 +45,15 @@ describe('caves', { concurrency: 3 }, () => {
     assert.ok(r.hollow === 0 && r.deeper > 10, JSON.stringify(r));
   }));
 
-  test('a narrow tunnel holds, and a hall that is too wide falls in', inHill(async ({ run }) => {
+  test('a narrow tunnel holds, and a hall that is too tall falls in', inHill(async ({ run }) => {
     const r = await run(() => {
       tunnel(2200);
       Lab.step(600, hover());
-      const narrow = hollow(2080, 2200), quiet = looseRock.length;
-      for (let x = 2250; x <= 2750; x += 20) for (const y of [600, 640, 680]) digRock({ x, y }, 32);
+      const narrow = hollow(2080, 2200), quiet = groundChanges.loose.length;
+      for (let x = 2250; x <= 2750; x += 20) for (const y of [600, 640, 680, 720, 760]) digRock({ x, y }, 32);
       const wide = hollow(2250, 2750);
       Lab.step(1500, hover());
-      return { narrow, quiet, wide, left: hollow(2250, 2750), loose: looseRock.length, top: getSurfaceYAtX(2500) };
+      return { narrow, quiet, wide, left: hollow(2250, 2750), loose: groundChanges.loose.length, top: getSurfaceYAtX(2500) };
     });
     assert.ok(r.narrow > 15 && r.quiet === 0, `the tunnel: ${JSON.stringify(r)}`);
     assert.ok(r.left < r.wide * 0.7, `the hall: ${JSON.stringify(r)}`);
@@ -66,16 +66,16 @@ describe('caves', { concurrency: 3 }, () => {
     const r = await run(() => {
       for (const point of moonSurface) point.y = point.x > 2000 && point.x < 4000 ? 480 : 760;
       surfaceChanged();
-      tunnel(3200, 708);
+      tunnel(3200, 698, 42);
       Lab.step(600, hover());
       const long = hollow(2000, 4000);
       earthquakeManager.start();
       Lab.step(900, hover());
       const shaken = hollow(2000, 4000);
-      for (let x = 3200; x <= 4100; x += 15) digRock({ x, y: 708 }, 32); // Out at the other side
+      for (let x = 3200; x <= 4100; x += 15) digRock({ x, y: 698 }, 42); // Out at the other side
       const through = hollow(2000, 4000);
       Lab.step(1500, hover());
-      return { long, shaken, through, left: hollow(2000, 4000), loose: looseRock.length };
+      return { long, shaken, through, left: hollow(2000, 4000), loose: groundChanges.loose.length };
     });
     assert.ok(r.long > 220 && r.shaken > r.long * 0.9, JSON.stringify(r));
     assert.ok(r.left < r.through * 0.95 && r.left > r.through * 0.3, `the middle should fall in, and not the rest: ${JSON.stringify(r)}`);
@@ -173,6 +173,75 @@ describe('caves', { concurrency: 3 }, () => {
     assert.ok(r.entered > 0, 'none came in');
   }));
 
+  test('a missile fired in a cave flies along it, whichever way the ship leans', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2400);
+      Lab.step(60, hover());
+      const inside = hover(2200, 735), roof = airAt({ x: 2200, y: 725 }).roof, flown = [];
+      for (const lean of [0.4, -0.4]) {
+        Lab.step(1, inside);
+        ship.angle = -HALF_PI + lean;
+        Missile.lastLaunchTime = -Infinity;
+        Missile.launchMissile();
+        const { x } = activeMissile.pos, missile = activeMissile;
+        Lab.step(12, inside);
+        flown.push(missile.pos.x - x);
+        missile.active = false;
+        Lab.step(2, inside);
+      }
+      return { flown, roof: airAt({ x: 2200, y: 725 }).roof - roof };
+    });
+    assert.ok(r.flown[0] > 40 && r.flown[1] < -40, JSON.stringify(r));
+    assert.ok(Math.abs(r.roof) < 1, 'it hit the roof');
+  }));
+
+  test('there is no wind in a cave, and no wingmen', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2400);
+      Lab.step(60, hover());
+      wind.set(0.3, 0);
+      const pushed = y => { const bomb = new Bomb(createVector(2200, y), createVector(0, 0), 10); bomb.update(); return bomb.vel.x; };
+      ship.pos.set(2200, 735);
+      Wingman.MAX_WINGMEN = 1;
+      key = 'q';
+      handlePlayingState();
+      const called = Wingman.wingmen.length;
+      ship.pos.set(2200, 300);
+      handlePlayingState();
+      return { inside: pushed(720), outside: pushed(300), called, calledOutside: Wingman.wingmen.length };
+    });
+    assert.ok(r.inside === 0 && r.outside > 0.2, JSON.stringify(r));
+    assert.deepEqual([r.called, r.calledOutside], [0, 1]);
+  }));
+
+  test('a wingman that flies against the rock costs the player nothing', inHill(async ({ run }) => {
+    const lost = await run(() => {
+      tunnel(2200);
+      const wingman = new Wingman(createVector(2150, 725), createVector(4, 0), 14);
+      wingman.isActive = true;
+      Wingman.wingmen.push(wingman);
+      while (wingman.pos.x < 2400 && !touchesCave(wingman.pos, 7)) wingman.pos.x++;
+      energy = baseEnergy;
+      wingman.hitRock();
+      return [baseEnergy - energy, Wingman.wingmen.length];
+    });
+    assert.deepEqual(lost, [0, 0]);
+  }));
+
+  test('turrets do not shoot at what is behind rock', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2400);
+      const alien = new Alien(createVector(2200, 700), createVector(0, 0), 20, 300), turret = new Turret(createVector(2200, 465));
+      Alien.aliens = [alien];
+      AlienWorm.worms = [];
+      turret.range = 300;
+      const under = turret.findClosestTarget() === alien;
+      alien.pos.y = 300;
+      return [under, turret.findClosestTarget() === alien];
+    });
+    assert.deepEqual(r, [false, true]);
+  }));
+
   test('what stands on the hill comes down with it', inHill(async ({ run }) => {
     const gaps = await run(() => {
       const at = x => createVector(x, 480 - 10);
@@ -203,7 +272,7 @@ describe('caves', { concurrency: 3 }, () => {
 
   test('a hall that is falling in goes on falling after loading', inHill(async ({ run }) => {
     const r = await run(() => {
-      for (let x = 2250; x <= 2750; x += 20) for (const y of [600, 640, 680]) digRock({ x, y }, 32);
+      for (let x = 2250; x <= 2750; x += 20) for (const y of [600, 640, 680, 720, 760]) digRock({ x, y }, 32);
       Lab.step(30, hover());
       const before = hollow(2200, 2800);
       GameStateManager.saveGame();
