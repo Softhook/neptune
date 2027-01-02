@@ -16,6 +16,7 @@ class WindReed extends Entity {
   static WIND_SCALE = 0.55; // Wind influence
   static NOISE_SCALE = 0.0035;
   static NOISE_TIME_SCALE = 0.0018;
+  static ROOT_DEPTH = 10; // How far below the surface the subterranean ones start
   static TAPER_FACTOR = 0.55; // How thin tip becomes (0-1)
 
   constructor(pos, subterranean = false, variant = 1, clusterColor = null) {
@@ -48,7 +49,6 @@ class WindReed extends Entity {
       const hueShift = random(-25, 25);
       this.color = color(90 + hueShift, gBase, 80 + random(35));
     }
-    this.tipGlow = random(15, 70);
     this.cached = [];
     this._clusterBoost = 1; // updated each update
     this._geometryFrame = -1; // track last frame geometry built
@@ -161,10 +161,9 @@ class WindReed extends Entity {
   }
 
   update() {
-    if (this.surfaceAttached) {
-      const targetY = getCachedSurfaceYAtX(this.pos.x);
-      this.pos.y = lerp(this.pos.y, targetY, 0.12);
-    }
+    // Follows the ground when it is dug away or shakes, or it would be left hanging with whatever grows on it
+    const targetY = getCachedSurfaceYAtX(this.pos.x) + (this.surfaceAttached ? 0 : WindReed.ROOT_DEPTH);
+    this.pos.y = lerp(this.pos.y, targetY, 0.12);
     // Cluster proximity growth boost
     const nearCluster = WindReed.isNearPlantCluster(this.pos.x, this.pos.y);
     this._clusterBoost = nearCluster ? WindReed.CLUSTER_GROW_MULT : 1;
@@ -202,39 +201,5 @@ class WindReed extends Entity {
     this.buildGeometry();
     const tip = this.cached[this.cached.length - 1];
     return tip ? tip.copy() : this.pos.copy();
-  }
-
-  draw() {
-    this.buildGeometry();
-    const tip = this.cached[this.cached.length - 1];
-    if (!isInView(this.pos, this.segmentLength * this.segments) && !isInView(tip, 10)) return;
-    push();
-    noFill();
-    // Draw tapered multi-pass stroke for natural look
-    const baseW = this.baseThickness;
-    for (let i = 0; i < this.cached.length - 1; i++) {
-      const p1 = this.cached[i];
-      const p2 = this.cached[i + 1];
-      const t = i / (this.cached.length - 1);
-      const w = lerp(baseW, baseW * WindReed.TAPER_FACTOR, t);
-      stroke(this.color);
-      strokeWeight(w);
-      line(p1.x, p1.y, p2.x, p2.y);
-    }
-    if (windForce > 0) {
-      const a = map(windForce, 0, maxWindForce, 0, this.tipGlow);
-      noStroke();
-      fill(180, 255, 180, a * (this.variant > 1 ? 1 : 0.8));
-      ellipse(tip.x, tip.y, 5 + (this.variant > 1 ? 2 : 0));
-    }
-    pop();
-  }
-
-  static drawReeds() {
-    if (Scene3D.active) return;
-    for (let i = 0; i < WindReed.reeds.length; i++) {
-      const r = WindReed.reeds[i];
-      r.draw();
-    }
   }
 }

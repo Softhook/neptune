@@ -182,30 +182,6 @@ window.Lab = (() => {
     return result;
   }
 
-  // --- The 2D canvas: every drawing command, as one number ---
-  function recordDrawing(draw) {
-    const proto = CanvasRenderingContext2D.prototype, originals = [];
-    let h = 0x811c9dc5, count = 0;
-    const add = text => { for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); };
-    for (const name of Object.getOwnPropertyNames(proto)) {
-      const original = Object.getOwnPropertyDescriptor(proto, name);
-      if (typeof original.value === 'function') {
-        if (/^(get|measure|is)/.test(name)) continue;
-        originals.push([name, original]);
-        proto[name] = function (...args) {
-          count++;
-          add(name + args.map(a => (typeof a === 'object' ? 'o' : a)).join());
-          return original.value.apply(this, args);
-        };
-      } else if (original.set) {
-        originals.push([name, original]);
-        Object.defineProperty(proto, name, { ...original, set(value) { add(name + value); original.set.call(this, value); } });
-      }
-    }
-    try { draw(); } finally { for (const [name, original] of originals) Object.defineProperty(proto, name, original); }
-    return { count, hash: (h >>> 0).toString(16) };
-  }
-
   // --- Driving the game ---
   function begin(seed = 1) {
     noLoop();
@@ -259,7 +235,7 @@ window.Lab = (() => {
   }
 
   return {
-    begin, step, frame, play, press, down, up, advance, snapshot, recordDrawing, hash, describe,
+    begin, step, frame, play, press, down, up, advance, snapshot, hash, describe,
     events, audio, timers, now: real.now,
     get steps() { return steps; }
   };

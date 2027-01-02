@@ -78,18 +78,4 @@ class BuildBaseMission extends Mission {
     this.initialBaseCount = 0;
     this.missionStartBaseIds = [];
   }
-
-  static draw() {
-    if (!this.isActive) return;
-    this.drawIdealBasePositions();
-  }
-
-  static drawIdealBasePositions() {
-    if (Scene3D.active) return;
-    push();
-    stroke(0, 255, 0, 100);
-    strokeWeight(2);
-    for (const spot of this.spots()) line(wrapX(spot), 0, wrapX(spot), height);
-    pop();
-  }
 }

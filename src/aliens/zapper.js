@@ -55,25 +55,6 @@ class Zapper extends Hunter {
     this.zapExplosionTimer = this.zapExplosionDuration;
   }
 
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    translate(this.pos.x, this.pos.y);
-
-    fill(this.color);
-    ellipse(0, 0, this.size, this.size);
-
-    // Draw zap explosion effect
-    if (this.zapExplosionTimer > 0) {
-      const explosionSize = map(this.zapExplosionTimer, this.zapExplosionDuration, 0, 0, this.zapRadius * 2);
-      noFill();
-      stroke(0, 255, 255, map(this.zapExplosionTimer, this.zapExplosionDuration, 0, 255, 0));
-      strokeWeight(2);
-      ellipse(0, 0, explosionSize);
-    }
-    pop();
-  }
-
   shoot() {} // Overwriting the default hunter shoot to do nothing
 
   static spawnZapper() {
@@ -82,9 +63,5 @@ class Zapper extends Hunter {
 
   static updateZappers() {
     this.updateAll(Zapper.zappers, 200, [235, 205, 255], [235, 255, 100]);
-  }
-
-  static drawZappers() {
-    drawInView(Zapper.zappers);
   }
 }

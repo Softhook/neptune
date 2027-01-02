@@ -295,33 +295,8 @@ class AlienQueen extends Entity {
 
   draw() {
     if (!this.isAlive) return;
-
-    if (Scene3D.active) {
-      noStroke();
-      drawAt(this.pos, () => this.drawHealthBar());
-      return;
-    }
-
-    //these are special canvas effects
-    drawingContext.save();
-    drawingContext.shadowBlur = 100;
-    drawingContext.shadowColor = color(0, 255, 0);
-
-    fill(this.getColor());
     noStroke();
-    beginShape();
-    for (const corner of this.corners) {
-      vertex(corner.pos.x, corner.pos.y);
-    }
-    endShape(CLOSE);
-
     drawAt(this.pos, () => this.drawHealthBar());
-
-    if (this.currentBurstFrame > 0) {
-      this.drawBurstDefense();
-    }
-
-    drawingContext.restore(); //
   }
 
   drawHealthBar() {
@@ -330,22 +305,12 @@ class AlienQueen extends Entity {
     const healthBarWidth = 100;
     const healthBarHeight = 10;
     const healthBarX = -healthBarWidth / 2;
-    let healthBarY = -this.size / 2 - healthBarHeight - 10;
-    if (Scene3D.active) healthBarY = max(healthBarY - this.size * 0.14, 12 - this.pos.y); // Clear of the crown, but on screen
+    const healthBarY = max(-this.size / 2 - healthBarHeight - 10 - this.size * 0.14, 12 - this.pos.y); // Clear of the crown, but on screen
     fillDamage();
     rect(healthBarX, healthBarY, healthBarWidth, healthBarHeight);
     fillHealth();
     const healthWidth = (this.health / this.maxHealth) * healthBarWidth;
     rect(healthBarX, healthBarY, healthWidth, healthBarHeight);
-    pop();
-  }
-
-  drawBurstDefense() {
-    push();
-    noFill();
-    stroke(255, 100, 100, map(this.currentBurstFrame, this.burstDefenseAnimationFrames, 0, 255, 0));
-    strokeWeight(3);
-    ellipse(this.pos.x, this.pos.y, this.burstDefenseRadius * 2);
     pop();
   }
 

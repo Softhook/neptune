@@ -473,17 +473,3 @@ function hurtBelow(x, from, to, amount) {
   const { pos, size } = thePlayer();
   if (Math.abs(wrapDx(pos.x - x)) < size / 2 && pos.y > from - size && pos.y < to + size) energy -= amount * 7;
 }
-
-// --- The test ---
-// Starts beside the big mesa, on level ground
-function testStart() {
-  const mesas = landmarks.find(({ kind }) => kind === 'mesas'), step = surfaceStep();
-  if (!mesas) return null;
-  const middle = Math.round((mesas.x - 0.66 * mesas.reach) / step), level = surfacePoint(middle).y;
-  for (let k = -22; k <= 22; k++) {
-    const point = surfacePoint(middle + k);
-    point.y = lerp(level, point.y, smoothly(constrain((Math.abs(k) - 13) / 9, 0, 1)));
-  }
-  surfaceChanged();
-  return middle * step;
-}

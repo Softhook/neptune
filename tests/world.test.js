@@ -120,7 +120,8 @@ describe('the world', { concurrency: 4 }, () => {
         Lab.step(1);
         const middle = cameraOffset + width / 2;
         for (const thing of [...Alien.aliens, ...Nest.nests, ...MoonBase.moonBases, ...AlienPlant.plants]) {
-          if (seen.has(thing)) worst = Math.max(worst, Math.abs(thing.pos.x - middle));
+          const lean = thing.isAnchoredToReed ? 300 : 0; // It goes where the tip of its reed is, and it is the root that stays near
+          if (seen.has(thing)) worst = Math.max(worst, Math.abs(thing.pos.x - middle) - lean);
           seen.add(thing);
         }
         const now = ship.pos.x - cameraOffset;
@@ -150,5 +151,25 @@ describe('the world', { concurrency: 4 }, () => {
   test('a landed ship stands on its base, not on the rock under it', play(async ({ run }) => {
     const gap = await run(() => { Lab.step(60); return ship.pos.y + ship.size / 2 - MoonBase.moonBases[0].pos.y; });
     assert.ok(Math.abs(gap) < 0.01, `it is ${gap} too low`);
+  }));
+
+  test('plants and reeds are never left in the air when the ground under them is dug away', play(async ({ run }) => {
+    const r = await run(() => {
+      const hold = () => { energy = baseEnergy; ship.isLanded = false; ship.vel.set(0, 0); ship.pos.y = 200; };
+      const above = item => getSurfaceYAtX(item.pos.x) - item.pos.y;
+      for (let i = 0; i < 3; i++) AlienPlant.createNewCluster();
+      WindReed.reeds = AlienPlant.clusterCenters.flatMap(({ x, color }) => [false, true].map(isSunk => new WindReed(createVector(x, getSurfaceYAtX(x) + (isSunk ? 10 : 0)), isSunk, 1, color)));
+      WindReed.reeds.forEach((reed, i) => (reed.id = i + 1));
+      for (let i = 0; i < 12; i++) AlienPlant.spawnNewPlant();
+      const onGround = () => AlienPlant.plants.filter(plant => !plant.isAnchoredToReed);
+      const fresh = onGround().map(above), before = WindReed.reeds.map(reed => reed.pos.y);
+      for (const { pos } of [...WindReed.reeds]) digCrater(pos.x, 120, 70);
+      Lab.step(200, hold);
+      return { fresh, sunk: WindReed.reeds.slice(0, before.length).map((reed, i) => reed.pos.y - before[i]), reeds: WindReed.reeds.map(above), plants: onGround().map(plant => above(plant) - plant.currentSize / 2) };
+    });
+    assert.ok(r.fresh.length && Math.max(...r.fresh) < 10, `new plants start ${r.fresh} up`);
+    assert.ok(Math.min(...r.sunk) > 20, 'the ground was dug away');
+    assert.ok(Math.max(...r.reeds) < 2, `reeds are ${r.reeds} up`);
+    assert.ok(Math.max(...r.plants) < 2, `plants are ${r.plants} up`);
   }));
 });

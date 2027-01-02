@@ -122,7 +122,7 @@ function placeLandmarks() {
     return list;
   };
   let room = worldWidth * 0.78;
-  const chosen = shuffle(['sea', 'mesas', ...shuffle(others.filter(kind => kind !== 'mesas'))].filter(kind => {
+  const chosen = shuffle(['sea', ...shuffle(others)].filter(kind => {
     const fits = room >= LANDMARKS[kind].reach * 2;
     if (fits) room -= LANDMARKS[kind].reach * 2;
     return fits;

@@ -97,16 +97,6 @@ class SupplyRunMission extends Mission {
     GameTimer.clearTimer(this.missionTimerKey);
   }
 
-  static draw() {
-    if (!this.isActive) return;
-
-    // Draw supplies
-    for (const supply of this.supplies) {
-      if (!supply.isCollected && isInView(supply.pos, supply.size)) {
-        supply.draw();
-      }
-    }
-  }
 }
 
 class Supply extends Entity {
@@ -114,34 +104,11 @@ class Supply extends Entity {
     super(pos, createVector(0, 0), size);
     this.size = size;
     this.isCollected = false;
-    this.sprite = this.createSprite();
-  }
-
-  createSprite() {
-    const sprite = createSprite(this.size, this.size);
-    sprite.fill(255, 215, 0); // Gold color for visibility
-    sprite.noStroke();
-    sprite.rect(0, 0, this.size, this.size, 5); // Rounded square
-    sprite.fill(0);
-    sprite.textSize(10);
-    sprite.textAlign(CENTER, CENTER);
-    sprite.text('H2O', this.size / 2, this.size / 2);
-    return sprite;
   }
 
   update() {
     // a slight floating animation
     this.pos.y += sin(gameFrame * 0.05) * 0.5;
-  }
-
-  draw() {
-    if (!this.isCollected && !Scene3D.active) {
-      push();
-      translate(this.pos.x, this.pos.y);
-      imageMode(CENTER);
-      image(this.sprite, 0, 0);
-      pop();
-    }
   }
 
   collect() {

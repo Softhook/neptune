@@ -21,40 +21,6 @@ class DrillRig extends Entity {
     this.checkCollisions();
   }
 
-  draw() {
-    push();
-    translate(this.pos.x, this.pos.y);
-
-    // Base - rectangular shape
-    fill(200, 200, 255);
-    rect(-15, 0, 30, 15);
-    const energyFillHeight = map(this.energyGenerated, 0, 100, 0, 15); // Base filling as energy is extracted
-    fill(255, 0, 0);
-    rect(-15, 15 - energyFillHeight, 30, energyFillHeight); // Energy indicator in the base
-
-    // Trapezoid on top
-    fill(200, 200, 255);
-    const topOffset = this.isInCluster ? sin(GameTimer.now / 200) * 5 : 0; // Animate top points if extracting energy
-    beginShape();
-    vertex(-10, 1); // Bottom-left of trapezoid
-    vertex(10, 1); // Bottom-right of trapezoid
-    vertex(6, -20 + topOffset); // Top-right, animated
-    vertex(-6, -20 + topOffset); // Top-left, animated
-    endShape(CLOSE);
-
-    pop();
-  }
-
-  drawHealthBar() {
-    push();
-    translate(this.pos.x, this.pos.y - 45);
-    fill(255, 0, 0);
-    rect(-15, 0, 30, 5);
-    fill(0, 255, 0);
-    rect(-15, 0, map(this.health, 0, 100, 0, 30), 5);
-    pop();
-  }
-
   generateEnergy() {
     this.energyGenerated += DrillRig.ENERGY_GENERATION_RATE;
     if (this.energyGenerated >= 100) {
@@ -120,10 +86,5 @@ class DrillRig extends Entity {
     for (const rig of [...DrillRig.rigs]) {
       rig.update(); // Which may remove it
     }
-  }
-
-  static drawRigs() {
-    if (Scene3D.active) return;
-    drawInView(DrillRig.rigs);
   }
 }

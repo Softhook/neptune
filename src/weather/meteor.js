@@ -12,20 +12,6 @@ class Meteor extends Entity {
     return submersion(this) > 0.5 || this.checkCollision();
   }
 
-  draw() {
-    push();
-    fill(200, 100, 0);
-    noStroke();
-    ellipse(this.pos.x, this.pos.y, this.size);
-    // Draw a fiery tail
-    for (let i = 0; i < 5; i++) {
-      const tailPos = p5.Vector.sub(this.pos, p5.Vector.mult(this.vel, i * 2));
-      fill(255, 100 + i * 30, 0, 200 - i * 40);
-      ellipse(tailPos.x, tailPos.y, this.size - i * 2);
-    }
-    pop();
-  }
-
   checkCollision() {
     // Check collision wile inflight
 
@@ -202,11 +188,6 @@ class Meteor extends Entity {
         Meteor.startMeteorShower();
       }
     }
-  }
-
-  static drawMeteors() {
-    if (Scene3D.active) return;
-    drawInView(Meteor.meteors);
   }
 
   static spawnMeteor() {

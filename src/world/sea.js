@@ -122,19 +122,3 @@ function updateSea() {
   Splash.update();
   Bubble.update();
 }
-
-// For the 2D look. The 3D one is in render3d/water3d.js
-function drawSea() {
-  if (!sea) return;
-  const x = wrapX(sea.x);
-  noStroke();
-  fill(0, 90, 130, 150);
-  beginShape();
-  for (let away = sea.left; away <= sea.right; away += 10) vertex(x + away, SEA_LEVEL - waveAt(x + away));
-  for (let away = sea.right; away >= sea.left; away -= 10) vertex(x + away, Math.max(SEA_LEVEL, getCachedSurfaceYAtX(x + away)));
-  endShape(CLOSE);
-  fill(210, 235, 245, 200);
-  for (const splash of Splash.all) for (const drop of Splash.drops(splash)) ellipse(wrapX(drop.x), drop.y, drop.size * 2);
-  fill(210, 235, 245, 110);
-  for (const { pos, size } of Bubble.all) ellipse(wrapX(pos.x), pos.y, size * 2);
-}

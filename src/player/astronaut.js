@@ -6,7 +6,6 @@ class Astronaut extends Entity {
     super(pos, createVector(0, 0), size);
     this.uniqueId = 'astronaut-main'; // Unique identifier for serialization
     this.walkSpeed = 2;
-    this.sprite = this.createSprite(color(255));
     this.hasGrabbedPod = false;
     this.isInShip = true;
     this.facing = 1; // 1 for right, -1 for left
@@ -31,37 +30,6 @@ class Astronaut extends Entity {
     this.isHoldingBombThrow = false;
 
     this.ridingWalker = null;
-  }
-
-  createSprite(spriteColor) {
-    const sprite = createSprite(20, 30);
-    sprite.fill(spriteColor);
-    sprite.noStroke();
-    sprite.ellipse(10, 8, 16, 16); // Head
-    sprite.rect(6, 16, 8, 12); // Body
-    sprite.rect(2, 16, 4, 8); // Left arm
-    sprite.rect(14, 16, 4, 8); // Right arm
-    sprite.rect(6, 28, 3, 6); // Left leg
-    sprite.rect(11, 28, 3, 6); // Right leg
-    return sprite;
-  }
-
-  updateSpriteColor() {
-    let spriteColor;
-    if (this.walkSpeed < 2) {
-      spriteColor = color(0, 255, 0); // Slow
-    }
-    if (this.walkSpeed === 2) {
-      spriteColor = color(255); // White normal
-    }
-    if (this.walkSpeed === 3) {
-      spriteColor = color(255, 255, 200);
-    }
-    if (this.walkSpeed === 4) {
-      spriteColor = color(255, 200, 200);
-    }
-
-    this.sprite = this.createSprite(spriteColor);
   }
 
   update() {
@@ -212,36 +180,6 @@ class Astronaut extends Entity {
       // Smoothly settle onto surface after dismount
       const targetY = getCachedSurfaceYAtX(this.pos.x) - this.size / 2;
       this.pos.y = lerp(this.pos.y, targetY, 0.6);
-    }
-  }
-
-  draw() {
-    if (this.isInShip || Scene3D.active) return; // Skip drawing if in ship
-
-    push();
-    translate(this.pos.x, this.pos.y);
-    scale(this.facing, 1); // Flip the sprite based on facing
-    image(this.sprite, -this.size / 2, -this.size / 2);
-    pop();
-
-    // Draw targeting line
-    stroke(255); // White color
-    strokeWeight(1);
-    const lineStart = createVector(
-      this.pos.x + this.facing * this.targetLineOffset * cos(this.targetAngle),
-      this.pos.y + this.targetLineOffset * sin(this.targetAngle)
-    );
-    const lineEnd = createVector(
-      lineStart.x + this.facing * this.targetLineLength * cos(this.targetAngle),
-      lineStart.y + this.targetLineLength * sin(this.targetAngle)
-    );
-    line(lineStart.x, lineStart.y, lineEnd.x, lineEnd.y);
-    noStroke();
-
-    // Draw pod if astronaut is carrying it
-    if (this.hasGrabbedPod && pod) {
-      fill(255, 0, 0);
-      ellipse(this.pos.x, this.pos.y - this.size / 2 - 5, pod.size / 2, pod.size / 2);
     }
   }
 

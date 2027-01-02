@@ -113,9 +113,7 @@ function wrapWorld() {
     point.x = wrapX(point.x);
   }
   if (quantumStorm.isActive) wrapAll(quantumStorm.quantumParticles);
-  if (magneticStorm.isActive) {
-    for (const particle of magneticStorm.particles) wrapGroup(particle.pos.x, [particle.pos, particle.prevPos]);
-  }
+  if (magneticStorm.isActive) wrapAll(magneticStorm.particles);
 
   for (const worm of AlienWorm.worms) wrapGroup(worm.segments[0].pos.x, worm.segments.map(positionOf));
   for (const boss of [alienQueen, alienKing]) {

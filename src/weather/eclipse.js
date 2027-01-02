@@ -55,14 +55,6 @@ class Eclipse {
     }
   }
 
-  draw() {
-    if (this.isActive && !Scene3D.active) {
-      fill(0, 0, 0, this.alpha);
-      noStroke();
-      rect(viewLeft - 50, 0, width + 100, height);
-    }
-  }
-
   deactivate() {
     this.isActive = false;
   }

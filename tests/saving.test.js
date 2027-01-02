@@ -56,7 +56,7 @@ describe('saving', { concurrency: 4 }, () => {
     }));
   }
 
-  for (const name of ['left alone', 'defences', 'infested with plants', 'on foot', 'riding a walker', 'saving a busy world',
+  for (const name of ['left alone', 'defences', 'infested with plants', 'caves', 'on foot', 'riding a walker', 'saving a busy world',
     'methane blizzard', 'helium blizzard', 'rainbow rain', 'quantum storm', 'magnetic storm', 'eclipse', 'diamond rain', 'meteor shower']) {
     test(`with: ${name}`, play(async ({ run }) => {
       const scene = scenarios[name];

@@ -17,7 +17,10 @@ const Caves3D = (() => {
   const AROUND = [[1, 0, 5], [-1, 0, 5], [0, 1, 5], [0, -1, 5], [1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 7]];
   const BEFORE = [[-1, 0, 5], [0, -1, 5], [-1, -1, 7], [-1, 1, 7]];
 
-  let mesh = null, map = null, openTo = ALWAYS_OPEN, lastFrame = -1;
+  const SECTION = 100;       // How many cells of the lap one piece of the walls covers. An even number
+  const SIDEWAYS = 20;       // How many cells further than a change the walls can move
+
+  let sections = [], map = null, openTo = ALWAYS_OPEN, lastFrame = -1;
   const uniforms = {
     caveMap: { value: null }, lapWidth: { value: 1 }, openTo: { value: ALWAYS_OPEN }, reveal: { value: 0 },
     lamp: { value: null }, daylight: { value: 1 }
@@ -192,6 +195,7 @@ const Caves3D = (() => {
         toSky[o / 4] = sky[k];
       }
     }
+    return { from, to };
   }
 
   const bump = (x, y, size, seed) => { // Smooth noise from -0.5 to 0.5
@@ -202,10 +206,16 @@ const Caves3D = (() => {
 
   const STONE = [[80, 73, 68], [95, 87, 80], [68, 63, 62], [86, 79, 76]];
 
-  // The back wall, as a sheet that goes further back the further it is from the rock around it: quickly from the floor,
+  // Sections out of sight are not drawn. An empty one is never in sight
+  function placeSection(geometry, hasWalls) {
+    geometry.boundingSphere = hasWalls ? null : new THREE.Sphere(new THREE.Vector3(0, -1e6, 0), 0);
+    if (hasWalls) geometry.computeBoundingSphere();
+  }
+
+  // The back wall of the caves in one section, as a sheet that goes further back the further it is from the rock around it: quickly from the floor,
   // which makes it a floor, and slowly from the roof and sides
-  function buildWalls() {
-    const lap = cells.count, position = [], color = [], away = [], index = [], places = new Map();
+  function buildWalls(which) {
+    const lap = cells.count, position = [], color = [], away = [], index = [], around = [], places = new Map();
     const isCave = (i, j) => j >= 0 && j < ROWS_UP && inAir[j * lap + wrapCol(i)] === 1;
     const isAir = (i, j) => j >= 0 && j < ROWS_UP && inAir[j * lap + wrapCol(i)] > 0;
     const run = (i, j, di, dj, most) => { let n = 0; while (n < most && isAir(i + di * n, j + dj * n)) n++; return n * CELL; };
@@ -240,25 +250,38 @@ const Caves3D = (() => {
       places.set(k, position.length / 3 - 1);
       return position.length / 3 - 1;
     };
-    for (let i = 0; i < lap; i += 2) {
+    // A little of the sections next to it counts for the shading, so that there is no seam
+    const first = which * SECTION, last = Math.min(lap, first + SECTION);
+    for (let i = first - 2; i < last + 2; i += 2) {
       if (![-2, 0, 2, 3].some(d => isAnyHollow(surfacePoint(i + d)))) continue;
       for (let j = 0; j < ROWS_UP; j += 2) {
         let touches = false;
         for (let di = -1; di <= 3 && !touches; di++) for (let dj = -1; dj <= 3 && !touches; dj++) touches = isCave(i + di, j + dj);
         if (!touches) continue;
         const a = corner(i, j), b = corner(i + 2, j), c = corner(i, j + 2), d = corner(i + 2, j + 2);
-        index.push(a, c, b, b, c, d);
+        (i >= first && i < last ? index : around).push(a, c, b, b, c, d);
       }
     }
-    const { geometry } = mesh;
+    const { geometry } = sections[which];
     geometry.dispose();
-    geometry.setIndex(index);
+    geometry.setIndex([...index, ...around]);
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
     geometry.setAttribute('away', new THREE.Float32BufferAttribute(away, 2));
     geometry.deleteAttribute('normal');
     geometry.computeVertexNormals();
+    geometry.setIndex(index);
+    placeSection(geometry, index.length);
   }
+
+  // Changes that are not drawn yet, as { first, last }. Those on screen are drawn at once, and the others one at a time
+  // while nothing else happens: with many caves, a quake would hold up the game
+  let waiting = [];
+
+  const isNear = ({ first, last }) => {
+    const middle = (first + last) / 2 * CELL, reach = (last - first) / 2 * CELL + width / 2 + (Camera3D.active ? 3000 : 1300);
+    return Math.abs(wrapDx(cameraOffset + width / 2 - middle)) < reach;
+  };
 
   function rebuild() {
     const count = Math.round(worldWidth / CELL);
@@ -277,7 +300,7 @@ const Caves3D = (() => {
       caveChanges.push({ first: 0, last: count - 1 });
     }
     // Only where something has been dug, or was before
-    const changes = caveChanges.splice(0);
+    const changes = [...waiting, ...caveChanges.splice(0)];
     // And wherever else the ground near a cave has moved: under rubble or diamonds, or in a quake
     paintedTops.forEach((top, i) => {
       if (!Number.isNaN(top) && top !== Math.fround(surfacePoint(i).y)) changes.push({ first: i, last: i });
@@ -289,18 +312,21 @@ const Caves3D = (() => {
       else seen.push({ first, last });
     }
     let hasCave = false;
-    for (const change of seen) {
+    const near = seen.filter(isNear), now = near.length ? near : seen.slice(0, 1), old = new Set();
+    waiting = seen.filter(change => !now.includes(change));
+    for (const change of now) {
       let touches = false;
       for (let i = change.first - 2; i <= change.last + 2 && !touches; i++) touches = isAnyHollow(surfacePoint(i)) || hadCave.has(wrapCol(i)) || !Number.isNaN(paintedTops[wrapCol(i)]);
       if (!touches) continue;
-      paintMap(change);
+      const { from, to } = paintMap(change);
+      for (let i = from - SIDEWAYS; i <= to + SIDEWAYS; i++) old.add(Math.floor(wrapCol(i) / SECTION));
       hasCave = true;
     }
     if (!hasCave) return;
     hadCave = new Set();
     for (let i = 0; i < count; i++) if (isAnyHollow(surfacePoint(i))) hadCave.add(i);
     map.needsUpdate = true;
-    buildWalls();
+    old.forEach(buildWalls);
   }
   let hadCave = new Set();
 
@@ -326,11 +352,16 @@ const Caves3D = (() => {
     // makeMesh and addLand are those of scene3d.js
     start(makeMesh, addLand) {
       uniforms.lamp.value = uniforms.lamp.value || new THREE.Vector3();
-      mesh = makeMesh(0);
-      mesh.material.side = THREE.DoubleSide;
-      mesh.receiveShadow = false; // The hill over it would shade all of it, whether or not it is open
-      lightInside(mesh.material);
-      addLand(mesh, 2000);
+      const { material } = makeMesh(0);
+      material.side = THREE.DoubleSide;
+      lightInside(material);
+      sections = Array.from({ length: Math.ceil(Math.round(worldWidth / CELL) / SECTION) }, () => {
+        const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material); // No shadows: the hill over it would shade all of it, whether or not it is open
+        placeSection(mesh.geometry, false);
+        return addLand(mesh, 2000);
+      });
+      if (map) map.dispose();
+      map = null; // Or the new walls would stay empty
     },
     openUp, rebuild, pose,
     // How far the drawn floor of a cave is below the real one at a point, for testing. Less than 0 if it is above it
@@ -344,6 +375,11 @@ const Caves3D = (() => {
         return 60;
       }));
     },
+    // Whether the back wall behind a point would be drawn, for testing
+    hasWalls(i) {
+      const { index, boundingSphere } = sections[Math.floor(wrapCol(i) / SECTION)].geometry;
+      return index.count > 0 && Math.abs(boundingSphere.center.x - wrapCol(i) * CELL) <= boundingSphere.radius;
+    },
     // How much solid ground is left out of the picture below the surface at a point, for testing
     hiddenGround(i) {
       const top = surfacePoint(i).y, col = wrapCol(i), at = (j, part) => cells.bytes[(j * cells.count + col) * 4 + part];
@@ -353,6 +389,7 @@ const Caves3D = (() => {
       }
       return 200;
     },
-    get openTo() { return openTo; }
+    get openTo() { return openTo; },
+    get isBehind() { return waiting.length > 0; }
   };
 })();

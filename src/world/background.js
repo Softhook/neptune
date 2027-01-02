@@ -1,9 +1,4 @@
 const CYCLE_SPEED = 0.00002; // How much of a day passes each step
-const NIGHT = [0, 0, 0];
-const DAWN = [255, 200, 100];
-const DAY = [135, 206, 235];
-const DUSK = [255, 100, 100];
-let skyColors; // The colours above in order, made in setup
 
 function getTimeOfDay() {
   const cyclePosition = dayNightCycle * 4; // Multiply by 4 because we have 4 phases
@@ -36,12 +31,6 @@ function createBackgroundStars() {
   }
 }
 
-function getSkyColor(t) {
-  const index = Math.floor(t * 4);
-  const fraction = (t * 4) % 1;
-  return lerpColor(skyColors[index], skyColors[index + 1], fraction);
-}
-
 function updateBackground() {
   dayNightCycle = (dayNightCycle + CYCLE_SPEED) % 1;
 
@@ -52,52 +41,8 @@ function updateBackground() {
 }
 
 function drawBackground() {
-  // Draw sky
-  if (Scene3D.active) {
-    Scene3D.drawSky();
-  } else {
-    drawFlatSky();
-  }
-
-  // Draw the rotating planet image if atEarth is true
-  if (atEarth && !Scene3D.active) {
-    drawRotatingEarth();
-  }
-
-  if (!Scene3D.active) drawShootingStars();
+  Scene3D.drawSky();
   drawWindLinesOptimized();
-}
-
-// The original single-colour sky, used when 3D graphics are off
-function drawFlatSky() {
-  background(getSkyColor(dayNightCycle));
-
-  // Calculate cycle-based effects
-  const cycleEffect = (sin(dayNightCycle * TWO_PI) + 1) / 2; // Range 0 to 1
-  const starBrightness = map(cycleEffect, 0, 1, 255, 0);
-
-  // Draw stars
-  if (starBrightness > 10) {
-    // Small threshold to avoid drawing very faint stars
-    noStroke();
-    fill(255, starBrightness);
-    for (const star of backgroundStars) {
-      // Only draw stars within view bounds for performance
-      const x = wrapX(star.x);
-      if (x >= viewLeft && x <= viewRight) {
-        ellipse(x, star.y, star.size);
-      }
-    }
-  }
-}
-
-function drawRotatingEarth() {
-  push();
-  imageMode(CENTER);
-  translate(wrapX(worldWidth / 2), 600);
-  rotate(gameFrame * 0.0005); // Slow rotation
-  image(earthImage, 0, 0); // Draw the image at the rotation center
-  pop();
 }
 
 function createShootingStar() {
@@ -130,35 +75,6 @@ function updateShootingStars() {
 
     if (star.length <= 0 || !isInView({ x: star.x, y: star.y }, 2)) {
       shootingStars.splice(i, 1);
-    }
-  }
-}
-
-function drawShootingStars() {
-  for (const star of shootingStars) {
-    const cosAngle = cos(star.angle);
-    const sinAngle = sin(star.angle);
-
-    if (isInView({ x: star.x, y: star.y }, 2)) {
-      push();
-      // Pre-calculate values outside loop
-      const segmentLength = star.length / 6;
-      const cosSegment = cosAngle * segmentLength;
-      const sinSegment = sinAngle * segmentLength;
-
-      // Draw the fading trail with batched graphics state
-      for (let j = 0; j < 6; j++) {
-        const alpha = 255 - j * 28.33; // Optimized: avoid map() call
-        const segmentStartX = star.x - cosSegment * j;
-        const segmentStartY = star.y - sinSegment * j;
-        const segmentEndX = star.x - cosSegment * (j + 1);
-        const segmentEndY = star.y - sinSegment * (j + 1);
-
-        stroke(200, alpha);
-        strokeWeight(2 - j * 0.2);
-        line(segmentStartX, segmentStartY, segmentEndX, segmentEndY);
-      }
-      pop();
     }
   }
 }

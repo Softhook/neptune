@@ -108,7 +108,6 @@ class Upgrades {
       case 'moonBase':
         MoonBase.moonBases.forEach(base => {
           base.towerWidth += 1;
-          base.radarDishRadius += 1;
           base.maxHealth += 50;
           base.healRate += 1;
           base.health = base.maxHealth; // Heal base to full after upgrade
@@ -121,7 +120,6 @@ class Upgrades {
       case 'astronautSpeed':
         astronaut.walkSpeed += 1;
         astronaut.bombThrowCooldownTime -= 2;
-        astronaut.updateSpriteColor();
         break;
       case 'parachute':
         ship.parachuteSize += 5;

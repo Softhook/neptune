@@ -13,7 +13,7 @@ const { openGame, launch } = require('./game');
 let browser = null;
 after(async () => browser && (await browser).close());
 
-// options: seed, players (0 stays on the title screen), draw3D, and those of openGame
+// options: seed, players (0 stays on the title screen), and those of openGame
 function play(options, check) {
   if (typeof options === 'function') return play({}, options);
   return async t => {

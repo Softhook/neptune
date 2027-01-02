@@ -16,15 +16,6 @@ class RescueMission extends Mission {
     this.startTimer();
   }
 
-  static draw() {
-    if (this.isActive && this.strandedAstronaut) {
-      this.strandedAstronaut.draw();
-    }
-    if (this.crashedShip) {
-      this.crashedShip.draw();
-    }
-  }
-
   static timeUp() {
     Hunter.spawnHunter();
   }
@@ -104,23 +95,7 @@ class StrandedAstronaut extends Astronaut {
     this.isRescued = false;
     this.moveSpeed = 1;
     this.isInShip = false;
-    this.sprite = this.createSprite();
     this.health = StrandedAstronaut.defaultHealth;
-  }
-
-  createSprite() {
-    const sprite = createSprite(20, 30);
-    sprite.fill(255, 0, 0);
-    sprite.noStroke();
-    sprite.rect(2, 16, 4, 8); // Left arm
-    sprite.rect(11, 28, 3, 6); // Right leg
-    sprite.fill(255);
-    sprite.ellipse(10, 8, 16, 16); // Head
-    sprite.rect(6, 16, 8, 12); // Body
-    sprite.rect(14, 16, 4, 8); // Right arm
-    sprite.rect(6, 28, 3, 6); // Left leg
-
-    return sprite;
   }
 
   update() {
@@ -142,14 +117,6 @@ class StrandedAstronaut extends Astronaut {
   findClosestRescuer() {
     const rescuers = [ship.isLanded && ship, isWalking && astronaut].filter(Boolean);
     return closestTo(this.pos, rescuers, 200);
-  }
-
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    translate(this.pos.x, this.pos.y);
-    image(this.sprite, -this.size / 2, -this.size / 2);
-    pop();
   }
 
   takeDamage(amount) {

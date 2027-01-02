@@ -22,18 +22,6 @@ class DiamondRain {
     return this.checkCollision();
   }
 
-  draw() {
-    push();
-    fill(this.color);
-    beginShape();
-    vertex(this.pos.x, this.pos.y - this.size / 2);
-    vertex(this.pos.x - this.size / 2, this.pos.y);
-    vertex(this.pos.x, this.pos.y + this.size / 2);
-    vertex(this.pos.x + this.size / 2, this.pos.y);
-    endShape(CLOSE);
-    pop();
-  }
-
   checkCollision() {
     if (!touchesSurface(this.pos, this.size / 2)) return false;
     soundManager.play('diamondImpact');
@@ -85,11 +73,6 @@ class DiamondRain {
     }
 
     settleOnSurface();
-  }
-
-  static drawDiamonds() {
-    if (Scene3D.active) return;
-    drawInView(DiamondRain.diamonds);
   }
 
   static spawnDiamond() {

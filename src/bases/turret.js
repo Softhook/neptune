@@ -43,17 +43,6 @@ class Turret extends Entity {
     }
   }
 
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    translate(this.pos.x, this.pos.y);
-    fill(200);
-    triangle(0, -10, -10, 10, 10, 10);
-    pop();
-
-    drawBurst(this);
-  }
-
   // Fortresses come first, as the greatest threat, and then nests
   findClosestTarget() {
     const closest = targets => closestTo(this.pos, targets, this.range);

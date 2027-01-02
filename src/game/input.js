@@ -40,7 +40,7 @@ function keyPressed() {
 // A game can be loaded from any screen, but only saved while playing. Returns whether the key was one of these
 function handleSavingKeys() {
   const saves = keyCode === 116 || (key === 'S' && keyIsDown(16)), loads = keyCode === 117 || (key === 'L' && keyIsDown(16));
-  if (!(saves || loads) || gameState === 'loading' || gameState === 'error') return false;
+  if (!(saves || loads) || gameState === 'loading' || gameState === 'error' || gameState === 'unsupported') return false;
   if (saves && gameState === 'playing') {
     announce(GameStateManager.saveGame() ? 'Game saved' : 'Failed to save game');
   } else if (loads) {
@@ -112,13 +112,8 @@ function handlePlayingState() {
     return false;
   }
 
-  // Switch between the 3D and original 2D look
-  if (key === 'v') {
-    Scene3D.toggle();
-  }
-
-  // Another design for the ship, which only the 3D look shows
-  if (key === 'c' && Scene3D.active) {
+  // Another design for the ship
+  if (key === 'c') {
     announce(`Ship: ${Ships3D.next()}`);
   }
 

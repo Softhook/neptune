@@ -29,7 +29,7 @@ const SAVED_KINDS = {
       if (d.id) MoonBase.lastId = d.id - 1; // Its timers, and the mission to build bases, know it by this
       return new MoonBase(d.width, d.height, d.pos);
     },
-    fields: 'id name health maxHealth healRate towerWidth radarDishRadius droneRespawnCooldown',
+    fields: 'id name health maxHealth healRate towerWidth droneRespawnCooldown',
     save: base => ({
       balloons: saveAll('balloon', base.balloons),
       drone: base.drone && base.drone.active ? saveThing('baseDrone', base.drone) : null
@@ -118,7 +118,7 @@ const SAVED_KINDS = {
   },
   artifact: {
     make: d => new Artifact(d.pos, d.size),
-    fields: 'baseColor glowColor shape rotation rotationSpeed pulseSpeed pulseAmount time'
+    fields: 'baseColor shape rotation rotationSpeed pulseSpeed pulseAmount time'
   },
   supply: { make: d => new Supply(d.pos, d.size), fields: 'isCollected' },
   alienArtifact: { make: d => new AlienArtifact(d.pos, d.size), fields: 'health rotation' }

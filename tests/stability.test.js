@@ -98,7 +98,6 @@ describe('stability', { concurrency: 3 }, () => {
     await page.waitForTimeout(1500);
     const before = await run(() => ({ gameFrame, now: performance.now(), sound: getAudioContext().state, sounds: Object.keys(soundManager.sounds).length, playing: soundManager.isPlaying('shipThrust') }));
     await page.keyboard.up('ArrowUp');
-    await page.keyboard.press('v');
     await page.waitForTimeout(1500);
     const after = await run(() => ({ gameFrame, now: performance.now(), playing: soundManager.isPlaying('shipThrust'), gameState }));
     assert.equal(before.sound, 'running');
@@ -111,7 +110,7 @@ describe('stability', { concurrency: 3 }, () => {
   }));
 
   for (const [where, breakIt, key] of [
-    ['while drawing', () => { ship.draw = () => { throw new Error('broken on purpose'); }; }],
+    ['while drawing', () => { const draw = Scene3D.drawWorld; Scene3D.drawWorld = () => { Scene3D.drawWorld = draw; throw new Error('broken on purpose'); }; }],
     ['in a key press', () => { ship.shoot = () => { throw new Error('broken on purpose'); }; }, ' ']
   ]) {
     test(`an error ${where} shows the error screen, and a key starts again`, play({ lab: false }, async ({ page, run, problems }) => {

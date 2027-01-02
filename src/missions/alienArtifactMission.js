@@ -131,43 +131,6 @@ class AlienArtifact extends Entity {
     this.isDestroyed = false;
     this.rotation = 0;
     this.rotationSpeed = 0.008; // Slightly slower rotation for a more menacing presence
-    this.sprite = this.createSprite();
-  }
-
-  createSprite() {
-    // Create a graphics buffer with increased dimensions for more detail
-    const sprite = createSprite(this.size * 3, this.size * 3);
-    sprite.clear();
-
-    // Enable smooth edges
-    sprite.noStroke();
-
-    // Draw the main blobby shape with gradient shading for pseudo-3D effect
-    const centerX = this.size * 1.5;
-    const centerY = this.size * 1.5;
-
-    // Create a radial gradient effect
-    for (let r = this.size * 1.5; r > 0; r -= 1) {
-      const inter = map(r, 0, this.size * 1.5, 0, 1);
-      const c = lerpColor(color(50, 0, 200, 200), color(0, 255, 0, 50), inter); // Gradient from dark blue to light green
-      sprite.fill(c);
-      sprite.ellipse(centerX, centerY, r * 2, r * 2);
-    }
-
-    // Add multiple overlapping blobs for a more organic look
-    for (let i = 0; i < 5; i++) {
-      const offsetX = random(-this.size / 2, this.size / 2);
-      const offsetY = random(-this.size / 2, this.size / 2);
-      const blobSize = random(this.size, this.size * 1.5);
-      sprite.fill(0, 150, 0, 100); // Semi-transparent dark green
-      sprite.ellipse(centerX + offsetX, centerY + offsetY, blobSize, blobSize);
-    }
-
-    // Add highlights to simulate lighting for pseudo-3D effect
-    sprite.fill(255, 255, 255, 80);
-    sprite.ellipse(centerX - this.size / 3, centerY - this.size / 3, this.size / 1.5, this.size / 1.5);
-
-    return sprite;
   }
 
   update() {
@@ -178,15 +141,6 @@ class AlienArtifact extends Entity {
 
   draw() {
     if (this.isDestroyed) return;
-
-    if (!Scene3D.active) {
-      push();
-      translate(this.pos.x, this.pos.y);
-      rotate(this.rotation);
-      imageMode(CENTER);
-      image(this.sprite, 0, 0);
-      pop();
-    }
 
     // Display health bar above the artifact
     drawAt(this.pos, () => this.drawHealthBar());

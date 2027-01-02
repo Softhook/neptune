@@ -10,27 +10,8 @@ class AlienWorm {
       this.segments.push({
         pos: createVector(pos.x - i * 20, pos.y),
         size: i === 0 ? 30 : 25, // Head segment is larger
-        angle: 0,
-        tentacles: []
+        angle: 0
       });
-
-      // Add tentacles to each segment
-      if (i === 0) {
-        // More tentacles for the head
-        for (let j = 0; j < 6; j++) {
-          this.segments[i].tentacles.push({
-            length: random(10, 20),
-            angle: (j * TWO_PI) / 6
-          });
-        }
-      } else {
-        for (let j = 0; j < 3; j++) {
-          this.segments[i].tentacles.push({
-            length: random(5, 15),
-            angle: (j * TWO_PI) / 3
-          });
-        }
-      }
     }
     this.speed = 0.5;
     this.health = 10;
@@ -95,54 +76,6 @@ class AlienWorm {
     this.isFrozen = true;
     this.freezeTimer = Math.max(this.freezeTimer, duration);
     this.slowMovementFactor = 0.4;
-  }
-
-  draw() {
-    push();
-
-    // Draw all segment bodies first (no stroke)
-    fill(this.color);
-    noStroke();
-    for (let i = 0; i < this.segments.length; i++) {
-      const segment = this.segments[i];
-      ellipse(segment.pos.x, segment.pos.y, segment.size, segment.size * 0.8);
-    }
-
-    // Draw all tentacles with stroked lines
-    stroke(this.color);
-    for (let i = 0; i < this.segments.length; i++) {
-      const segment = this.segments[i];
-      strokeWeight(segment.size * 0.1);
-
-      for (const tentacle of segment.tentacles) {
-        const tentacleAngle = segment.angle + tentacle.angle;
-        const x1 = segment.pos.x + cos(tentacleAngle) * segment.size * 0.5;
-        const y1 = segment.pos.y + sin(tentacleAngle) * segment.size * 0.5;
-        const x2 = x1 + cos(tentacleAngle) * tentacle.length;
-        const y2 = y1 + sin(tentacleAngle) * tentacle.length;
-
-        line(x1, y1, x2, y2);
-      }
-    }
-
-    // Draw all tentacle tips (no stroke)
-    noStroke();
-    fill(this.color);
-    for (let i = 0; i < this.segments.length; i++) {
-      const segment = this.segments[i];
-
-      for (const tentacle of segment.tentacles) {
-        const tentacleAngle = segment.angle + tentacle.angle;
-        const x1 = segment.pos.x + cos(tentacleAngle) * segment.size * 0.5;
-        const y1 = segment.pos.y + sin(tentacleAngle) * segment.size * 0.5;
-        const x2 = x1 + cos(tentacleAngle) * tentacle.length;
-        const y2 = y1 + sin(tentacleAngle) * tentacle.length;
-
-        ellipse(x2, y2, segment.size * 0.2);
-      }
-    }
-
-    pop();
   }
 
   checkCollisions() {
@@ -231,31 +164,11 @@ class AlienWorm {
 
   grow() {
     this.health += this.health;
-    // Increase the size of all segments
-    for (const segment of this.segments) {
-      segment.size += 10;
-      // Increase tentacle length
-      for (const tentacle of segment.tentacles) {
-        tentacle.length += random(2, 5);
-      }
-    }
+    for (const segment of this.segments) segment.size += 10;
 
     // Add a new segment at the end
-    const lastSegment = this.segments[this.segments.length - 1];
-    const newSegment = {
-      pos: createVector(lastSegment.pos.x, lastSegment.pos.y),
-      size: 25,
-      angle: 0,
-      tentacles: []
-    };
-    // Add tentacles to the new segment
-    for (let j = 0; j < 3; j++) {
-      newSegment.tentacles.push({
-        length: random(5, 15),
-        angle: (j * TWO_PI) / 3
-      });
-    }
-    this.segments.push(newSegment);
+    const { pos } = this.segments[this.segments.length - 1];
+    this.segments.push({ pos: pos.copy(), size: 25, angle: 0 });
 
     // Increase health and speed
     this.health += 5;
@@ -305,15 +218,6 @@ class AlienWorm {
 
         soundManager.play('wormDead');
         AlienWorm.worms.splice(i, 1);
-      }
-    }
-  }
-
-  static drawWorms() {
-    if (Scene3D.active) return;
-    for (const worm of AlienWorm.worms) {
-      if (isInView(worm.segments[0].pos, worm.segments[0].size * 6)) {
-        worm.draw();
       }
     }
   }

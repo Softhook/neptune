@@ -33,12 +33,11 @@ function setup() {
   upgrades = new Upgrades();
   upgradeMenu = new UpgradeMenu(upgrades);
 
-  skyColors = [NIGHT, DAWN, DAY, DUSK, NIGHT].map(c => color(...c));
   generateMoonSurface();
   createWeather();
   alienQueen = AlienQueen.create();
   alienKing = AlienKing.create();
-  gameState = 'loading';
+  gameState = Scene3D.isReady ? 'loading' : 'unsupported';
 }
 
 // p5 stops drawing for good if draw() throws, so errors are caught here to leave the error screen working
@@ -79,6 +78,9 @@ function advanceAndDraw() {
       break;
     case 'error':
       Menus.error();
+      break;
+    case 'unsupported':
+      Menus.unsupported();
       break;
   }
   Menus.notice();

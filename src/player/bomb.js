@@ -26,12 +26,6 @@ class Bomb extends Entity {
     return this.checkCollision() || this.checkAlienCollision();
   }
 
-  draw() {
-    if (Scene3D.active) return;
-    fill(...Bomb.bombColour);
-    ellipse(this.pos.x, this.pos.y, this.size, this.size);
-  }
-
   static updateBombColour() {
     const bombDamageLevel = upgrades.availableUpgrades.bombDamage.level;
 

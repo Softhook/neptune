@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { play } = require('./support/play');
 const { scenarios } = require('./support/scenarios');
 
-for (const name of ['patrol', 'defences', 'king', 'helium blizzard', 'rainbow rain', 'a crowd']) {
+for (const name of ['patrol', 'defences', 'king', 'helium blizzard', 'rainbow rain', 'caves', 'a crowd']) {
   test(`${name} is quick enough for 60 frames a second`, play(async ({ run }) => {
     const scene = scenarios[name] || {
       setup: () => {
@@ -18,20 +18,18 @@ for (const name of ['patrol', 'defences', 'king', 'helium blizzard', 'rainbow ra
       eval(`(${setup})`)();
       each = eval(`(${each})`);
       Lab.step(200, each);
-      const steps = [], frames = { '2D': [], '3D': [] };
+      const steps = [], frames = [];
       const time = (list, work) => { const start = Lab.now(); work(); list.push(Lab.now() - start); };
       for (let i = 200; i < 500; i++) {
         time(steps, () => Lab.step(1, () => each(i)));
-        const look = i < 350 ? '2D' : '3D';
-        if (Scene3D.active !== (look === '3D')) { Scene3D.toggle(); Lab.frame(); }
-        time(frames[look], Lab.frame);
+        time(frames, Lab.frame);
       }
       const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
-      return { step: middle(steps), '2D': middle(frames['2D']), '3D': middle(frames['3D']) };
+      return { step: middle(steps), frame: middle(frames) };
     }, [scene.setup.toString(), scene.each.toString()]);
     const text = JSON.stringify(r);
     assert.ok(r.step < 3, `a step of the game is too slow: ${text}`);
-    assert.ok(r['2D'] < 10 && r['3D'] < 10, `drawing is too slow: ${text}`);
+    assert.ok(r.frame < 10, `drawing is too slow: ${text}`);
   }));
 }
 

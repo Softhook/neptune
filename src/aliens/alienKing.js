@@ -265,38 +265,8 @@ class AlienKing extends AlienQueen {
 
   draw() {
     if (!this.isAlive) return;
-
-    if (Scene3D.active) {
-      noStroke();
-      drawAt(this.pos, () => this.drawHealthBar());
-      return;
-    }
-
-    push();
-    drawingContext.save();
-    drawingContext.shadowBlur = 100;
-    drawingContext.shadowColor = this.currentColor;
-
-    fill(this.currentColor);
     noStroke();
-    beginShape();
-    for (const corner of this.corners) {
-      vertex(corner.pos.x, corner.pos.y);
-    }
-    endShape(CLOSE);
-
     drawAt(this.pos, () => this.drawHealthBar());
-
-    if (this.currentBurstFrame > 0) {
-      this.drawBurstDefense();
-    }
-
-    if (this.laserCurrentDuration > 0 && this.laserTarget && this.laserTarget.pos) {
-      this.drawLaser();
-    }
-
-    drawingContext.restore();
-    pop();
   }
 
   drawHealthBar() {
@@ -305,20 +275,13 @@ class AlienKing extends AlienQueen {
     const healthBarWidth = 200;
     const healthBarHeight = 15;
     const healthBarX = -healthBarWidth / 2;
-    let healthBarY = -this.size / 2 - healthBarHeight - 20;
-    if (Scene3D.active) healthBarY = max(healthBarY - this.size * 0.14, 12 - this.pos.y); // Clear of the crown, but on screen
+    const healthBarY = max(-this.size / 2 - healthBarHeight - 20 - this.size * 0.14, 12 - this.pos.y); // Clear of the crown, but on screen
     fillDamage();
     rect(healthBarX, healthBarY, healthBarWidth, healthBarHeight);
     fillHealth();
     const healthWidth = (this.health / this.maxHealth) * healthBarWidth;
     rect(healthBarX, healthBarY, healthWidth, healthBarHeight);
     pop();
-  }
-
-  drawLaser() {
-    stroke(255, 0, 0, 200);
-    strokeWeight(3);
-    line(this.pos.x, this.pos.y, this.laserTarget.pos.x, this.laserTarget.pos.y);
   }
 
   static create() {

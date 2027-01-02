@@ -25,7 +25,7 @@ let gameFrame = 0; // Simulation steps so far. Use this instead of p5's frameCou
 let gameRun = 0; // Increases on every reset, so delayed callbacks can tell their game has ended
 
 // --- The game being played ---
-let gameState; // 'loading', 'title', 'start', 'playing', 'gameOver', 'victory' or 'error'
+let gameState; // 'loading', 'title', 'start', 'playing', 'gameOver', 'victory', 'error' or 'unsupported'
 let gameMode = 'singlePlayer'; // or 'twoPlayer'
 let level = 1;
 let money;

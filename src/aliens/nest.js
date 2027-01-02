@@ -7,7 +7,6 @@ class Nest extends Entity {
     this.health = 5;
     this.shootCooldown = 0;
     this.podsCollected = 0;
-    this.blobPoints = this.generateBlobPoints();
     this.maxShootCooldown = 60;
     this.bulletVelocity = 6;
     this.bulletSize = 8;
@@ -26,44 +25,14 @@ class Nest extends Entity {
     this.currentBurstFrame = 0;
   }
 
-  generateBlobPoints() {
-    const points = [];
-    const numPoints = floor(random(5, 8));
-    for (let i = 0; i < numPoints; i++) {
-      const angle = map(i, 0, numPoints, 0, TWO_PI);
-      const r = (this.size / 2) * random(0.8, 1.2);
-      const x = r * cos(angle);
-      const y = r * sin(angle);
-      points.push(createVector(x, y));
-    }
-    return points;
-  }
-
   draw() {
     push();
     translate(this.pos.x, this.pos.y + 10);
-    fill(this.color);
-
-    // Draw the blobby shape
-    if (!Scene3D.active) {
-      beginShape();
-      for (let i = 0; i < this.blobPoints.length; i++) {
-        const p = this.blobPoints[i];
-        curveVertex(p.x, p.y);
-      }
-      // Add the first two points again to close the shape smoothly
-      curveVertex(this.blobPoints[0].x, this.blobPoints[0].y);
-      curveVertex(this.blobPoints[1].x, this.blobPoints[1].y);
-      endShape(CLOSE);
-    }
-
     // Draw health bar
     fillHealth();
     rect(-this.size / 2, -this.size / 2 - 10, this.size * (this.health / 5), 5);
 
     pop();
-
-    drawBurst(this, [255, 100, 100]);
   }
 
   update() {

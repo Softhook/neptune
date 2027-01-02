@@ -11,7 +11,6 @@ class Hunter extends Alien {
     this.state = 'chase';
     this.pulsePhase = random(0, 1);
     this.pulseSpeed = 0.05;
-    this.maxPulseSize = 1.4;
     this.maxSpeed = 3;
   }
 
@@ -56,19 +55,6 @@ class Hunter extends Alien {
 
   updateTarget() {
     this.target = thePlayer();
-  }
-
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    translate(this.pos.x, this.pos.y);
-
-    const pulseSize = map(sin(this.pulsePhase), -1, 1, 1, this.maxPulseSize);
-    const currentSize = this.size * pulseSize;
-    fill(200, 255, 0);
-    ellipse(0, 0, currentSize, currentSize);
-
-    pop();
   }
 
   checkShootingOpportunity() {
@@ -117,9 +103,5 @@ class Hunter extends Alien {
 
   static updateHunters() {
     this.updateAll(Hunter.hunters, 150, [200, 255, 0], [0, 255, 0]);
-  }
-
-  static drawHunters() {
-    drawInView(Hunter.hunters);
   }
 }

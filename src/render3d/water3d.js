@@ -8,7 +8,7 @@ const Water3D = (() => {
   const DISTANCES = [0, -14, -32, -56, -86, -124, -170, -226, -292, -370, -460, -560];
   const LEVEL = VIEW_HEIGHT - SEA_LEVEL;
 
-  let scene, layer, group = null, pane, shape = '';
+  let scene, layer, group = null, pane, shape = '', materials = null;
   const uniforms = {
     frame: { value: 0 }, noiseMap: null,
     deep: { value: null }, shallow: { value: null }, sky: { value: null }, haze: { value: null }, glow: { value: 1 }
@@ -58,10 +58,16 @@ const Water3D = (() => {
     layer = paneLayer;
     uniforms.noiseMap = noiseMap;
     for (const name of ['deep', 'shallow', 'sky', 'haze']) uniforms[name].value = new THREE.Color();
+    // Kept for good. The graphics card takes long to prepare a new one, and the meshes change with every crater
+    const material = (fragmentShader, wall = 0) => new THREE.ShaderMaterial({
+      uniforms: { ...uniforms, wall: { value: wall } }, vertexShader: VERTEX, fragmentShader, transparent: !wall, depthWrite: Boolean(wall), side: THREE.DoubleSide
+    });
+    materials = { pane: material(UNDER), wall: material(UNDER, 1), surface: material(SURFACE) };
+    materials.pane.depthTest = false;
   }
 
   // points is a grid of [x, y, z, waves, solid]
-  function makeMesh(points, fragmentShader, wall = 0) {
+  function makeMesh(points, material) {
     const cols = points.length, rows = points[0].length, position = [], kind = [], index = [];
     for (const column of points) for (const [x, y, z, waves, solid] of column) { position.push(x, y, z); kind.push(waves, solid); }
     for (let i = 0; i < cols - 1; i++) {
@@ -74,9 +80,7 @@ const Water3D = (() => {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     geometry.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 2));
     geometry.setIndex(index);
-    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { ...uniforms, wall: { value: wall } }, vertexShader: VERTEX, fragmentShader, transparent: !wall, depthWrite: Boolean(wall), side: THREE.DoubleSide
-    }));
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
     return mesh;
   }
@@ -85,20 +89,19 @@ const Water3D = (() => {
   function rebuild() {
     if (group) {
       scene.remove(group);
-      for (const { geometry, material } of group.children) { geometry.dispose(); material.dispose(); }
+      for (const { geometry } of group.children) geometry.dispose();
     }
     group = null;
     if (!sea) return;
     const across = (from, to, make) => Array.from({ length: Math.ceil((to - from) / STEP) + 1 }, (_, i) => make(Math.min(to, from + i * STEP)));
     const { left, right } = sea;
-    pane = makeMesh(across(left, right, x => [[x, LEVEL, 0, 1, 1], [x, Math.min(LEVEL, VIEW_HEIGHT - getSurfaceYAtX(sea.x + x)), 0, 0, 1]]), UNDER);
+    pane = makeMesh(across(left, right, x => [[x, LEVEL, 0, 1, 1], [x, Math.min(LEVEL, VIEW_HEIGHT - getSurfaceYAtX(sea.x + x)), 0, 0, 1]]), materials.pane);
     pane.layers.set(layer);
-    pane.material.depthTest = false;
-    const wall = makeMesh(across(left - 90, right + 90, x => [[x, LEVEL, -46, 0, 1], [x, -160, -46, 0, 1]]), UNDER, 1);
+    const wall = makeMesh(across(left - 90, right + 90, x => [[x, LEVEL, -46, 0, 1], [x, -160, -46, 0, 1]]), materials.wall);
     const surface = makeMesh(across(left - BEYOND, right + BEYOND, x => DISTANCES.map(z => {
       const outside = Math.max(0, left - x, x - right);
       return [x, LEVEL, z, 1, smooth(BEYOND, BEYOND * 0.35, outside) * smooth(-560, -330, z)];
-    })), SURFACE);
+    })), materials.surface);
     group = new THREE.Group();
     group.add(wall, surface, pane);
     scene.add(group);

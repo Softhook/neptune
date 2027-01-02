@@ -7,6 +7,7 @@ class AlienPlant extends Entity {
   static lastSpawnTime = -Infinity;
   static normalGrowthRate = [0.01, 0.03];
   static enhancedGrowthRate = [0.04, 0.08]; // faster growth during diamond rain
+  static ABOVE_TIP = 0.85; // How far above the tip of its reed the middle of a plant is, for its size. Its roots fill the gap
 
   constructor(pos, size, clusterColor, attachedReedId = null) {
     super(pos, createVector(0, 0), size);
@@ -17,7 +18,6 @@ class AlienPlant extends Entity {
     this.health = 100;
     this.decayRate = random(0.01, 0.03);
     this.color = this.generateColor(clusterColor);
-    this.shape = this.generateShape();
     this.fullyGrown = false;
     this.isDecaying = false;
     this.decayChance = 0.0004; // 0.05% chance to start decaying each update
@@ -44,37 +44,13 @@ class AlienPlant extends Entity {
     return isWithin(this.pos, thing.pos, (thing.size + (this.currentSize || this.size)) / 2);
   }
 
-  generateShape() {
-    const points = [];
-    const numPoints = floor(random(5, 15));
-    for (let i = 0; i < numPoints; i++) {
-      const angle = map(i, 0, numPoints, 0, TWO_PI);
-      const r = this.maxSize * random(0.5, 1) * (1 + 0.3 * sin(angle * random(2, 5)));
-      points.push(createVector(r * cos(angle), r * sin(angle)));
-    }
-    return points;
-  }
-
-  draw() {
-    push();
-    translate(this.pos.x, this.pos.y);
-    fill(this.color);
-    beginShape();
-    for (const point of this.shape) {
-      vertex(point.x * (this.currentSize / this.maxSize), point.y * (this.currentSize / this.maxSize));
-    }
-    endShape(CLOSE);
-    pop();
-  }
-
   updatePosition() {
     if (this.isAnchoredToReed) {
       const reed = WindReed.reeds.find(r => r.id === this.attachedReedId);
       if (reed) {
         const tip = reed.getTipPosition();
         this.pos.x = tip.x;
-        // Position plant slightly below tip so the tip is visually above it
-        this.pos.y = tip.y + this.currentSize * 0.35;
+        this.pos.y = tip.y - this.currentSize * AlienPlant.ABOVE_TIP;
         return;
       } else {
         // Detach if reed gone
@@ -166,17 +142,18 @@ class AlienPlant extends Entity {
     const reed = AlienPlant.findFreeReed(clusterCenter);
     if (reed) {
       const tip = reed.getTipPosition();
-      AlienPlant.plants.push(new AlienPlant(createVector(tip.x, tip.y + size * 0.35), size, clusterCenter.color, reed.id));
+      AlienPlant.plants.push(new AlienPlant(createVector(tip.x, tip.y), size, clusterCenter.color, reed.id));
       return;
     }
 
     // On the ground, and not far above the cluster if possible
     const pos = createVector(dryLand(clusterCenter.x + random(-100, 100)), 0);
-    pos.y = getCachedSurfaceYAtX(pos.x) - size;
-    for (let attempts = 0; attempts < 5 && pos.y < clusterCenter.y - size; attempts++) {
+    pos.y = getCachedSurfaceYAtX(pos.x);
+    for (let attempts = 0; attempts < 5 && pos.y < clusterCenter.y; attempts++) {
       pos.x = dryLand(clusterCenter.x + random(-100, 100));
-      pos.y = getCachedSurfaceYAtX(pos.x) - size;
+      pos.y = getCachedSurfaceYAtX(pos.x);
     }
+    pos.y -= 5; // It starts out small, see updatePosition
     AlienPlant.plants.push(new AlienPlant(pos, size, clusterCenter.color));
   }
 
@@ -229,11 +206,6 @@ class AlienPlant extends Entity {
       y: lowestPos.y,
       color: clusterColor
     });
-  }
-
-  static drawPlants() {
-    if (Scene3D.active) return;
-    drawInView(AlienPlant.plants, plant => plant.currentSize);
   }
 
   static checkCollisionWithAstronaut(astronaut) {

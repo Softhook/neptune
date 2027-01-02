@@ -91,17 +91,6 @@ class Storm {
     this.visibility = map(this.alpha, 0, 255, 1, 0.3);
   }
 
-  draw() {
-    if (!Scene3D.active && (this.isWarning || this.isActive)) {
-      this.drawBackgroundTint();
-    }
-  }
-
-  drawBackgroundTint() {
-    fill(100, 50, 50, this.alpha * 0.3);
-    rect(viewLeft - 50, 0, width + 100, height);
-  }
-
   deactivate() {
     this.isActive = false;
     windForce = this.previousWindForce;

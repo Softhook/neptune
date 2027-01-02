@@ -77,17 +77,12 @@ class ArtifactRecoveryMission extends Mission {
     this.artifacts = [];
     this.collectedArtifacts = 0;
   }
-
-  static draw() {
-    if (this.isActive) drawInView(this.artifacts);
-  }
 }
 
 class Artifact extends Entity {
   constructor(pos, size) {
     super(pos, createVector(0, 0), size);
     this.baseColor = color(random(100, 255), random(100, 255), random(100, 255));
-    this.glowColor = color(random(200, 255), random(200, 255), random(200, 255), 150);
     this.shape = floor(random(3, 7)); // 3 to 6 sides
     this.rotation = random(TWO_PI);
     this.rotationSpeed = random(-0.02, 0.02);
@@ -99,39 +94,5 @@ class Artifact extends Entity {
   update() {
     this.time += this.pulseSpeed;
     this.rotation += this.rotationSpeed;
-  }
-
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    translate(this.pos.x, this.pos.y);
-    rotate(this.rotation);
-
-    // Draw glow
-    const glowSize = this.size * (1 + sin(this.time) * this.pulseAmount);
-    fill(this.glowColor);
-    noStroke();
-    this.drawShape(glowSize);
-
-    // Draw base
-    fill(this.baseColor);
-    this.drawShape(this.size * 0.8);
-
-    // Draw core
-    fill(255);
-    ellipse(0, 0, this.size * 0.2);
-
-    pop();
-  }
-
-  drawShape(size) {
-    beginShape();
-    for (let i = 0; i < this.shape; i++) {
-      const angle = map(i, 0, this.shape, 0, TWO_PI);
-      const x = (cos(angle) * size) / 2;
-      const y = (sin(angle) * size) / 2;
-      vertex(x, y);
-    }
-    endShape(CLOSE);
   }
 }

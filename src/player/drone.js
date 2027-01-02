@@ -72,24 +72,6 @@ class Drone extends Entity {
     soundManager.play('shipBomb');
   }
 
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    translate(this.pos.x, this.pos.y);
-
-    fill(255);
-    // Draw the main body (a saucer-like shape)
-    ellipse(0, 0, this.size * 2, this.size); // Main body
-
-    // Draw some propellers or details on the drone (e.g., smaller circles)
-    fill(150);
-    ellipse(0, -this.size / 2, 10, 5); // Top propeller
-    ellipse(0, this.size / 2, 10, 5); // Bottom propeller
-    pop();
-
-    drawBurst(this);
-  }
-
   hasTargetsInBurstRange() {
     const inRing = pos => isWithin(this.pos, pos, this.burstDefenseRadius);
     return flyingAliens().some(alien => inRing(alien.pos)) || AlienWorm.worms.some(worm => inRing(worm.segments[0].pos));
@@ -118,12 +100,6 @@ class Drone extends Entity {
   static updateDrone() {
     if (activeDrone && activeDrone.active) {
       activeDrone.update();
-    }
-  }
-
-  static drawDrone() {
-    if (activeDrone && activeDrone.active) {
-      activeDrone.draw();
     }
   }
 }

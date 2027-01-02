@@ -59,14 +59,13 @@ async function open({ root = PROJECT, width = 1280, height = 800, lab = true, br
   return {
     page, problems,
     run: (code, value) => page.evaluate(code, value),
-    async begin(seed = 1, { players = 1, draw3D = false } = {}) {
+    async begin(seed = 1, { players = 1 } = {}) {
       // p5 draws once more after noLoop, from a frame it had already asked for
       await page.evaluate('noLoop(); new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))');
-      await page.evaluate(([seed, players, draw3D]) => {
+      await page.evaluate(([seed, players]) => {
         Lab.begin(seed);
         if (players) Lab.play(players);
-        if (Scene3D.active !== draw3D) Scene3D.toggle();
-      }, [seed, players, draw3D]);
+      }, [seed, players]);
     },
     close
   };

@@ -33,27 +33,11 @@ class AlienFortress extends Nest {
   draw() {
     push();
     translate(this.pos.x, this.pos.y + 10);
-    fill(this.color);
-
-    // Draw the blobby shape (similar to nest but larger)
-    if (!Scene3D.active) {
-      beginShape();
-      for (let i = 0; i < this.blobPoints.length; i++) {
-        const p = this.blobPoints[i];
-        curveVertex(p.x, p.y);
-      }
-      curveVertex(this.blobPoints[0].x, this.blobPoints[0].y);
-      curveVertex(this.blobPoints[1].x, this.blobPoints[1].y);
-      endShape(CLOSE);
-    }
-
     // Draw health bar (adjusted for higher max health)
     fillDamage();
     rect(-this.size / 2, -this.size / 2 - 15, this.size * (this.health / this.maxHealth), 8);
 
     pop();
-
-    drawBurst(this, [255, 50, 50], 5);
   }
 
   shoot() {

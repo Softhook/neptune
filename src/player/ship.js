@@ -105,19 +105,6 @@ class Ship extends Entity {
     this.pos.y = constrain(this.pos.y, 20, height);
   }
 
-  draw() {
-    push();
-    translate(this.pos.x, this.pos.y);
-    if (!Scene3D.active) {
-      this.parachuteDeployed && this.drawParachute();
-      rotate(this.angle);
-      fill(255);
-      triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
-    }
-    pop();
-    if (!Scene3D.active && this.isZapped) this.drawForcefield();
-  }
-
   thrust() {
     // Prevent thrust when a global engine lock (e.g., Lightning Storm) is active
     if (Ship.enginesLocked) {
@@ -309,39 +296,6 @@ class Ship extends Entity {
     this.vel.add(dragForce);
   }
 
-  drawParachute() {
-    push();
-    translate(0, -this.size * 1.5);
-
-    // Draw the arc outline and lines
-    noFill();
-    stroke(200, 200, 255);
-    strokeWeight(1);
-    arc(0, 0, this.parachuteSize, this.parachuteSize, PI, TWO_PI);
-
-    // Parachute lines
-    line(-this.parachuteSize / 2, 0, 0, this.size * 1.5);
-    line(this.parachuteSize / 2, 0, 0, this.size * 1.5);
-    line(-this.parachuteSize / 4, 0, 0, this.size * 1.5);
-    line(this.parachuteSize / 4, 0, 0, this.size * 1.5);
-
-    // Draw a slight upward curve at the bottom of the parachute connecting the two sides
-    noFill();
-    beginShape();
-    vertex(-this.parachuteSize / 2, 0);
-    bezierVertex(
-      -this.parachuteSize / 4,
-      -this.parachuteSize * 0.08, // control point left
-      this.parachuteSize / 4,
-      -this.parachuteSize * 0.08, // control point right
-      this.parachuteSize / 2,
-      0
-    );
-    endShape();
-
-    pop();
-  }
-
   applyZapEffect(duration) {
     this.isZapped = true;
     this.zapTimer = duration;
@@ -350,15 +304,5 @@ class Ship extends Entity {
       this.hasGrabbedPod = false;
       placePodOnSurface();
     }
-  }
-
-  drawForcefield() {
-    push();
-    translate(this.pos.x, this.pos.y);
-    noFill();
-    stroke(0, 100, 255, 100);
-    strokeWeight(2);
-    ellipse(0, 0, this.size * 3);
-    pop();
   }
 }
