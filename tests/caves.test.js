@@ -60,6 +60,57 @@ describe('caves', { concurrency: 3 }, () => {
     assert.equal(r.loose, 0, 'the rock never comes to rest');
   }));
 
+  // The rock in front and behind holds a roof, so only its height counts while there is solid rock at one end
+  test('a low tunnel holds however long it is, in a quake too, and a hill can not stand on nothing', play(async ({ run }) => {
+    await run(HILL);
+    const r = await run(() => {
+      for (const point of moonSurface) point.y = point.x > 2000 && point.x < 4000 ? 480 : 760;
+      surfaceChanged();
+      tunnel(3200, 708);
+      Lab.step(600, hover());
+      const long = hollow(2000, 4000);
+      earthquakeManager.start();
+      Lab.step(900, hover());
+      const shaken = hollow(2000, 4000);
+      for (let x = 3200; x <= 4100; x += 15) digRock({ x, y: 708 }, 32); // Out at the other side
+      const through = hollow(2000, 4000);
+      Lab.step(1500, hover());
+      return { long, shaken, through, left: hollow(2000, 4000), loose: looseRock.length };
+    });
+    assert.ok(r.long > 220 && r.shaken > r.long * 0.9, JSON.stringify(r));
+    assert.ok(r.left < r.through * 0.95 && r.left > r.through * 0.3, `the middle should fall in, and not the rest: ${JSON.stringify(r)}`);
+    assert.equal(r.loose, 0);
+  }));
+
+  test('missiles dig a tunnel, and do not bring the hill down', inHill(async ({ run }) => {
+    const r = await run(() => {
+      for (let i = 0; i < 8; i++) {
+        const missile = new Missile(createVector(1900, 705), 10);
+        for (let x = 1900; x < 3000 && !isRock({ x, y: 705 }); x += 3) missile.pos.x = x;
+        missile.vel.set(7, 0);
+        missile.explode();
+        Lab.step(60, hover());
+      }
+      Lab.step(900, hover());
+      return { hollow: hollow(1900, 2900), top: getSurfaceYAtX(2500) };
+    });
+    assert.ok(r.hollow > 50, JSON.stringify(r));
+    assert.equal(r.top, 480);
+  }));
+
+  test('a meteor in a cave leaves its crater in the floor there, and not on top of the hill', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2250);
+      Lab.step(300, hover());
+      const place = { x: 2160, y: 725 }, look = () => [getSurfaceYAtX(place.x), groundUnder(place)], [top, floor] = look();
+      const meteor = new Meteor(createVector(place.x, floor - 5), createVector(0, 5), 20);
+      meteor.reshapeMoonSurface();
+      const [topAfter, floorAfter] = look();
+      return { under: isUnderground(place), top: topAfter - top, floor: floorAfter - floor };
+    });
+    assert.ok(r.under && Math.abs(r.top) < 0.01 && r.floor > 5, JSON.stringify(r));
+  }));
+
   test('the rock is always in order, whatever is dug', inHill(async ({ run }) => {
     const wrong = await run(() => {
       const out = [];
@@ -148,6 +199,19 @@ describe('caves', { concurrency: 3 }, () => {
       return { count, changed, loaded, same: look() === before };
     });
     assert.ok(r.count > 10 && r.changed && r.loaded && r.same, JSON.stringify(r));
+  }));
+
+  test('a hall that is falling in goes on falling after loading', inHill(async ({ run }) => {
+    const r = await run(() => {
+      for (let x = 2250; x <= 2750; x += 20) for (const y of [600, 640, 680]) digRock({ x, y }, 32);
+      Lab.step(30, hover());
+      const before = hollow(2200, 2800);
+      GameStateManager.saveGame();
+      const loaded = GameStateManager.loadGame();
+      Lab.step(1500, hover());
+      return { before, loaded, after: hollow(2200, 2800) };
+    });
+    assert.ok(r.loaded && r.before > 80 && r.after < r.before * 0.7, JSON.stringify(r));
   }));
 
   test('every cave is drawn where it is, even those dug out of sight', inHill(async ({ run }) => {

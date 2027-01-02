@@ -183,6 +183,7 @@ class GameStateManager {
     worldWidth = moonSurface[moonSurface.length - 1].x; // Older saves have a smaller world
     joinSurfaceEnds(); // In older saves the ends don't meet
     if (surfaceStep() > SURFACE_STEP) weatherOldSurface();
+    checkAllRoofs(); // Some may have been falling in
     backgroundStars = world.backgroundStars;
     AlienPlant.clusterCenters = fromSaved(world.alienPlantClusters);
     RuinedBase.ruinedBases = loadAll('ruinedBase', world.ruinedBases);

@@ -15,7 +15,6 @@ const Caves3D = (() => {
   const ROWS_UP = VIEW_HEIGHT / CELL + 1;
   const FARTHEST = 1020;     // The map knows no distance to the sky beyond this
   const AROUND = [[1, 0, 5], [-1, 0, 5], [0, 1, 5], [0, -1, 5], [1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 7]];
-  const BEFORE = [[-1, 0, 5], [0, -1, 5], [-1, -1, 7], [-1, 1, 7]];
 
   const SECTION = 100;       // How many cells of the lap one piece of the walls covers. An even number
   const SIDEWAYS = 20;       // How many cells further than a change the walls can move
@@ -121,11 +120,11 @@ const Caves3D = (() => {
       const airs = airsAt(surfacePoint(from + n));
       for (let j = 0; j < ROWS_UP; j++) {
         const y = j * CELL, k = at(n, j);
-        airs.forEach(({ roof, floor }, which) => {
-          const inside = Math.min(y - roof, floor - y);
+        for (let which = 0; which < airs.length; which++) {
+          const inside = Math.min(y - airs[which].roof, airs[which].floor - y);
           if (inside > 0) air[k] = which ? 1 : 2;
           depth[k] = Math.max(depth[k], Math.min(31, inside));
-        });
+        }
         if (air[k] === 2) sky[k] = 0;
         else if (air[k] === 1) cave[k] = 0;
       }
@@ -148,32 +147,44 @@ const Caves3D = (() => {
       queue = next;
     }
     // Rock takes the distance to the sky from the cave it is next to. Far enough in that the smoothed edge, and not the
-    // cells, decides where the rock begins
+    // cells, decides where the rock begins. These loops run for every cell, so they are written out
+    const R = ROWS_UP, bottom = R - 1;
     for (let round = 0; round < 3; round++) {
       const before = sky.slice();
-      for (let n = 0; n < wide; n++) for (let j = 0; j < ROWS_UP; j++) {
-        if (air[at(n, j)]) continue;
-        for (const [dn, dj] of AROUND) {
-          const m = n + dn, i = j + dj;
-          if (m >= 0 && m < wide && i >= 0 && i < ROWS_UP) sky[at(n, j)] = Math.min(sky[at(n, j)], before[at(m, i)]);
+      for (let n = 0, k = 0; n < wide; n++) for (let j = 0; j < R; j++, k++) {
+        if (air[k]) continue;
+        let least = sky[k];
+        for (let m = n ? k - R : k; m <= (n < wide - 1 ? k + R : k); m += R) {
+          if (before[m] < least) least = before[m];
+          if (j && before[m - 1] < least) least = before[m - 1];
+          if (j < bottom && before[m + 1] < least) least = before[m + 1];
         }
+        sky[k] = least;
       }
     }
-    // How far the nearest cave is
-    const spread = (k, n, j, dn, dj, far) => {
-      const m = n + dn, i = j + dj;
-      if (m >= 0 && m < wide && i >= 0 && i < ROWS_UP) cave[k] = Math.min(cave[k], cave[at(m, i)] + far);
-    };
-    for (let n = 0; n < wide; n++) for (let j = 0; j < ROWS_UP; j++) for (const [dn, dj, far] of BEFORE) spread(at(n, j), n, j, dn, dj, far);
-    for (let n = wide - 1; n >= 0; n--) for (let j = ROWS_UP - 1; j >= 0; j--) for (const [dn, dj, far] of BEFORE) spread(at(n, j), n, j, -dn, -dj, far);
+    // How far the nearest cave is: once forwards and once backwards, 5 for a step along and 7 for one across
+    for (const way of [1, -1]) {
+      for (let c = 0; c < wide * R; c++) {
+        const k = way > 0 ? c : wide * R - 1 - c, step = c % R; // How far along its column it is, seen from where it starts
+        let least = cave[k];
+        if (step) least = Math.min(least, cave[k - way] + 5);
+        if (c >= R) {
+          const beside = k - way * R;
+          least = Math.min(least, cave[beside] + 5);
+          if (step) least = Math.min(least, cave[beside - way] + 7);
+          if (step < bottom) least = Math.min(least, cave[beside + way] + 7);
+        }
+        cave[k] = least;
+      }
+    }
     const nextToHollow = Array.from({ length: wide }, (_, n) => [-2, -1, 0, 1, 2].some(d => isHollow(from + n + d)));
     // Rounds off the steps that come of dividing the rock into cells. Level edges stay where they are
     for (let round = 0; round < 3; round++) {
       const sharp = depth.slice();
-      for (let n = 1; n < wide - 1; n++) for (let j = 1; j < ROWS_UP - 1; j++) {
+      for (let n = 1; n < wide - 1; n++) for (let j = 1; nextToHollow[n] && j < ROWS_UP - 1; j++) {
         const k = at(n, j);
         // The open ground is drawn as it is. Rounding it off would leave what stands on it in the air
-        if (cave[k] < 40 && nextToHollow[n]) depth[k] = (2 * sharp[k] + sharp[k - ROWS_UP] + sharp[k + ROWS_UP] + 0.5 * (sharp[k - 1] + sharp[k + 1])) / 5;
+        if (cave[k] < 40) depth[k] = (2 * sharp[k] + sharp[k - ROWS_UP] + sharp[k + ROWS_UP] + 0.5 * (sharp[k - 1] + sharp[k + 1])) / 5;
       }
     }
     for (let n = 0; n < wide; n++) {

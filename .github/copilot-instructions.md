@@ -115,6 +115,8 @@ Many entities modify `moonSurface[]` array (bombs, meteors). Always:
 
 ### Caves
 Nothing places a cave: they come from bombs and missiles (`blastRock()` and `digRock()` in `world/caves.js`), and rock without support falls in.
+- What holds a roof is how low the room is and how thick the rock above it, not how long the tunnel is: what we see is a tunnel cut open, with rock in front and behind. Only a hill without solid rock at either end of its tunnel can be too long (`roomStrain()`)
+- Change the height of the ground with `reshapeSurface(pos, ...)`, which finds the floor of a cave if `pos` is in one
 - A point of `moonSurface` has its top at `y`, as always, and a list of `hollows` below it if anything has been dug out
 - For something that may be in a cave, use `groundUnder(pos)`, `isRock(pos)` and `isUnderground(pos)`. `getCachedSurfaceYAtX()` only knows the top of the hill
 - `aliens/flying.js` finds ways for aliens over the hills and through the caves, and keeps them out of the rock

@@ -31,7 +31,7 @@ class DiamondRain {
   // Leaves a mound where it lands
   buildSurface() {
     const reach = 20 + this.size * 2;
-    reshapeSurface(this.pos.x, reach, (point, away) => point.y - this.buildHeight * cos((away / reach) * HALF_PI) ** 2);
+    reshapeSurface(this.pos, reach, (point, y, away) => y - this.buildHeight * cos((away / reach) * HALF_PI) ** 2);
     surfaceChanged();
   }
 

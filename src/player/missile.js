@@ -3,6 +3,7 @@ class Missile extends Entity {
   static lastLaunchTime = -Infinity;
   static defaultExplosionRadius = 100;
   static defaultDamage = 5;
+  static TUNNEL = 42; // The radius of what it digs out of rock. Much more, and no roof would hold over it
 
   constructor(pos, size) {
     super(pos, createVector(0, -5), size); // Initial upward velocity
@@ -86,7 +87,7 @@ class Missile extends Entity {
     this.active = false;
     explosions.push(new Explosion(this.pos, this.explosionRadius * 2, color(255, 0, 0), color(255, 100, 0)));
     soundManager.play('missileImpact');
-    if (isRock(this.pos) || touchesSurface(this.pos, this.size)) blastRock(this.pos, this.vel, 58, { width: 110, depth: 50 });
+    if (isRock(this.pos) || touchesSurface(this.pos, this.size)) blastRock(this.pos, this.vel, Missile.TUNNEL, { width: 110, depth: 50 });
 
     // Damage nearby entities
     this.damageNearbyEntities();

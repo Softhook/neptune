@@ -200,7 +200,7 @@ function blastRock(pos, vel, radius, bowl) {
   const wallAt = way => isRock({ x: pos.x + way * 24, y: pos.y - 34 }); // Right beside it, and well above it
   const way = Math.sign(vel.x) || 1, isAtCliff = wallAt(way) || wallAt(-way);
   if (!isUnderground(back) && !isUnderground(pos) && !isAtCliff) {
-    if (bowl) digCrater(pos.x, bowl.width, bowl.depth);
+    if (bowl) digCrater(pos, bowl.width, bowl.depth);
     return;
   }
   // Most of the force of something falling goes into the wall, and not into the floor. So bombs dig caves, and not wells
@@ -273,34 +273,47 @@ function fillPockets(first, last, isAfterFall = false) {
 // How far from its support a roof can reach
 const farthestHeld = thick => 130 + 0.6 * Math.min(thick, 200);
 
-// How strained a roof already is where it rests on solid rock: not at all on the side of a hill, and the more the thinner
-// the pillar or wall that it stands on
-function pillarStrain(i, way, { top, bottom, tall }) {
-  const needed = 15 + 0.25 * (bottom - top), y = bottom + tall / 2, step = surfaceStep();
+// The solid rock that a roof rests on, from point i on: how many points wide it is, up to what it takes to hold the roof
+function pillarBeside(i, way, { top, bottom, tall }) {
+  const needed = Math.ceil((15 + 0.25 * (bottom - top)) / surfaceStep()), y = bottom + tall / 2;
   let wide = 0;
-  for (; wide * step < needed; wide++) {
-    if (airsAt(surfacePoint(i + way * wide)).some(({ roof, floor }) => roof < y && floor > y)) break;
-  }
-  return 0.8 * Math.max(0, 1 - (wide * step) / needed);
+  while (wide < needed && !airsAt(surfacePoint(i + way * wide)).some(({ roof, floor }) => roof < y && floor > y)) wide++;
+  return { wide, needed };
 }
 
-// The stretch of hollow ground around some points, as far as it goes on both sides
+// The stretch of hollow ground around some points, as far as it goes on both sides. Caves with only a pillar between them
+// belong together, as they may be all that holds up a hill
+const WIDEST_PILLAR = 25; // In points
 function hollowStretch({ first, last }) {
   const count = moonSurface.length - 1;
-  while (last - first < count - 2 && isAnyHollow(surfacePoint(first - 1))) first--;
-  while (last - first < count - 2 && isAnyHollow(surfacePoint(last + 1))) last++;
+  const reach = (from, way) => { // How far off the next hollow point is, or 0 if there is none
+    for (let k = 1; k <= WIDEST_PILLAR; k++) if (isAnyHollow(surfacePoint(from + way * k))) return k;
+    return 0;
+  };
+  for (let k; (k = reach(first, -1)) && last - first + k < count - 1;) first -= k;
+  for (let k; (k = reach(last, 1)) && last - first + k < count - 1;) last += k;
   return { first, last };
+}
+
+// Has every cave looked at again
+function checkAllRoofs() {
+  for (let i = 0; i < moonSurface.length - 1; i++) {
+    if (isAnyHollow(surfacePoint(i)) && !isAnyHollow(surfacePoint(i - 1))) looseRock.push({ first: i, last: i });
+  }
 }
 
 const WIDE_SLAB = 130;    // Narrower lumps than this can't rest on the sides of a tunnel
 const MOUTH_STRAIN = 0.25;
 const TALLEST_BROW = 125; // The rock over a way in falls if the opening is taller than this
+const TALLEST_ROOM = 125; // Under thick rock. Anything lower can be as long as you like
+const LONGEST_BRIDGE = 1400; // How long a very low tunnel can be if it has no solid rock at either end
 const REACH_WIDTH = 9; // How many points to either side decide whether a roof is arched
 
 // How close each piece of hanging rock is to falling, from 0 where it meets solid ground. Above 1 it falls.
 // A piece is the rock between two airs of a point. It is carried by those next to it. Each adds to the strain: more if it is
-// thin or the hole beneath it is tall, and less if the roof is an arch. So however thick it is, a roof can only be so wide.
-// What we see is a tunnel cut open, with rock in front of it and behind, so a roof also finds some support at its mouth
+// thin or the hole beneath it is tall, and less if the roof is an arch.
+// What we see is a tunnel cut open, with rock in front of it and behind. So a roof also finds some support at its mouth, and
+// however long it is, it is never more strained than the height of the room and the rock above it make it, see roomStrain
 function strains(first, last) {
   const step = surfaceStep(), count = last - first + 1;
   const hanging = Array.from({ length: count }, (_, n) => {
@@ -342,7 +355,10 @@ function strains(first, last) {
   const isOpenSky = (i, { bottom }) => surfacePoint(i).y > bottom + 6;
   const supportFrom = (piece, i, way, others) => {
     const other = surfacePoint(i), airs = airsAt(other), solid = airs[airs.length - 1].floor;
-    if (piece.bottom - Math.max(solid, piece.top) > 4) return pillarStrain(i, way, piece);
+    if (piece.bottom - Math.max(solid, piece.top) > 4) {
+      const { wide, needed } = pillarBeside(i, way, piece);
+      return 0.8 * (1 - wide / needed); // The thinner the pillar, the more strained
+    }
     if (piece.k === 0 && isOpenSky(i, piece)) return (piece.slab.to - piece.slab.from) * step > WIDE_SLAB ? MOUTH_STRAIN : Infinity;
     let support = Infinity;
     for (const next of others) if (touching(next, piece)) support = Math.min(support, next.strain);
@@ -361,6 +377,10 @@ function strains(first, last) {
     for (let n = 0; n < count; n++) changed = carry(n, -1) || changed;
     for (let n = count - 1; n >= 0; n--) changed = carry(n, 1) || changed;
   }
+  findBridges(hanging, first);
+  hanging.forEach((pieces, n) => {
+    for (const piece of pieces) if (piece.strain !== Infinity) piece.strain = Math.min(piece.strain, roomStrain(piece, n));
+  });
   hanging.forEach((pieces, n) => {
     for (const piece of pieces) {
       const isBrow = piece.k === 0 && (isOpenSky(first + n - 1, piece) || isOpenSky(first + n + 1, piece));
@@ -374,6 +394,37 @@ function strains(first, last) {
     }
   });
   return hanging;
+}
+
+// Slabs with only a thin pillar between them are one bridge. Notes for each whether it ends in solid rock anywhere, and
+// how many points of pillar it has
+function findBridges(hanging, first) {
+  const whole = slab => (slab.partOf ? whole(slab.partOf) : slab);
+  hanging.forEach((pieces, n) => {
+    for (const piece of pieces) for (const way of [1, -1]) {
+      const airs = airsAt(surfacePoint(first + n + way));
+      if (piece.bottom - Math.max(airs[airs.length - 1].floor, piece.top) <= 4) continue; // No rock there to stand on
+      const { wide, needed } = pillarBeside(first + n + way, way, piece), here = whole(piece.slab);
+      if (wide >= needed) { here.isHeld = true; continue; }
+      const beyond = (hanging[n + way * (wide + 1)] || [])[0], other = beyond && whole(beyond.slab);
+      here.pillars = (here.pillars || 0) + (other ? wide / 2 : wide); // One between two slabs is seen from both
+      if (!other || other === here) continue;
+      other.partOf = here;
+      here.from = Math.min(here.from, other.from);
+      here.to = Math.max(here.to, other.to);
+      here.isHeld = here.isHeld || other.isHeld;
+      here.pillars += other.pillars || 0;
+    }
+  });
+  for (const piece of hanging.flat()) piece.bridge = whole(piece.slab);
+}
+
+// How strained a roof is that the rock in front and behind helps to carry. A bridge without solid rock at either end is the
+// worse the longer it is, or a hill could stand on nothing. It gives way in the middle, and the rubble holds up the rest
+function roomStrain({ top, bottom, tall, bridge: { from, to, isHeld, pillars = 0 } }, n) {
+  const free = isHeld ? 0 : Math.max(0, to - from - 3 * pillars) * surfaceStep();
+  const offMiddle = Math.abs(n - (from + to) / 2) / Math.max(1, (to - from) / 2);
+  return (tall / TALLEST_ROOM) * (1 + 20 / (bottom - top)) + (free / LONGEST_BRIDGE) * Math.max(0, 1 - 2 * offMiddle);
 }
 
 const FALL_EVERY = 4;     // Steps between one lot of falling rock and the next
@@ -393,7 +444,7 @@ function updateFallingRock() {
 
 // One lot of falling rock. Returns whether there may be more to come
 function fallIn(first, last) {
-  const step = surfaceStep(), shaking = earthquakeManager.isShaking || tectonicShiftManager.isShaking ? 0.55 : 1;
+  const step = surfaceStep(), shaking = earthquakeManager.isShaking || tectonicShiftManager.isShaking ? 0.85 : 1;
   const tops = topsAround(first, last);
   let isMoving = false, hasFallen = false;
   strains(first, last).forEach((pieces, n) => {

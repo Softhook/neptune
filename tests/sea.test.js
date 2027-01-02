@@ -125,7 +125,7 @@ describe('the sea', { concurrency: 4 }, () => {
   test('bombing the shore lets the water in', play(async ({ run }) => {
     const r = await run(() => {
       const shore = sea.x + sea.right;
-      for (let i = 0; i < 12; i++) digCrater(shore + 15, 90, 25);
+      for (let i = 0; i < 12; i++) digCrater({ x: shore + 15, y: getSurfaceYAtX(shore + 15) }, 90, 25);
       return { wet: waterDepth(shore + 15), end: Math.abs(getSurfaceYAtX(sea.x + sea.right) - SEA_LEVEL) };
     });
     assert.ok(r.wet > 10 && r.end < 15, JSON.stringify(r));

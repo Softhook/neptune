@@ -168,24 +168,36 @@ function joinSurfaceEnds() {
   surfaceChanged();
 }
 
-// Changes the ground within reach of x. newHeight is given each point and its distance from x
-function reshapeSurface(x, reach, newHeight) {
+// Changes the ground within reach of a place: the floor of a cave if it is in one, and the top of the ground otherwise.
+// newHeight is given each point, how high its ground is and how far away it is
+function reshapeSurface({ x, y }, reach, newHeight) {
   const step = surfaceStep(),
     first = Math.ceil((x - reach) / step),
-    last = Math.floor((x + reach) / step);
-  for (let i = first; i <= last; i++) {
-    const point = surfacePoint(i);
-    point.y = newHeight(point, Math.abs(i * step - x), i - first, last - first + 1);
+    last = Math.floor((x + reach) / step),
+    middle = constrain(Math.round(x / step), first, last);
+  const floors = new Map([[middle, airNumberAt({ x: middle * step, y }).k]]); // Which air of each point stands on that ground
+  for (const way of [1, -1]) {
+    for (let i = middle; i !== (way > 0 ? last : first); i += way) {
+      const floorOf = air => airsAt(surfacePoint(air.i))[air.k].floor, here = floorOf({ i, k: floors.get(i) });
+      const next = airsBeside(i, floors.get(i)).filter(air => air.i === i + way);
+      if (!next.length) break; // The end of the cave
+      next.sort((a, b) => Math.abs(floorOf(a) - here) - Math.abs(floorOf(b) - here));
+      floors.set(i + way, next[0].k);
+    }
+  }
+  for (const [i, k] of floors) {
+    const point = surfacePoint(i), ground = k ? point.hollows[k - 1] : point, part = k ? 'floor' : 'y';
+    ground[part] = newHeight(point, ground[part], Math.abs(i * step - x));
   }
   return { first, last };
 }
 
-// A bowl-shaped dent in the top of the ground, with a low rim around it
-function digCrater(x, craterWidth, depth) {
+// A bowl-shaped dent in the ground, with a low rim around it
+function digCrater(pos, craterWidth, depth) {
   const reach = craterWidth / 2;
-  const { first, last } = reshapeSurface(x, reach * 1.7, (point, away) => {
+  const { first, last } = reshapeSurface(pos, reach * 1.7, (point, y, away) => {
     point.isCut = false;
-    return min(point.y + depth * 0.65 * craterShape(away / reach), height);
+    return min(y + depth * 0.65 * craterShape(away / reach), height);
   });
   looseRock.push({ first, last }); // It may have been holding something up
   caveChanges.push({ first, last });

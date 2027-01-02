@@ -66,7 +66,7 @@ class Meteor extends Entity {
   }
 
   reshapeMoonSurface() {
-    digCrater(this.pos.x, this.explosionRadius * 2, this.explosionRadius / 2);
+    digCrater(this.pos, this.explosionRadius * 2, this.explosionRadius / 2);
     RuinedShip.updatePositions();
   }
 

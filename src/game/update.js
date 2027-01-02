@@ -170,7 +170,7 @@ function digImpactCrater() {
     return;
   }
   const speed = Math.min(ship.vel.mag(), 10), soft = submersion(ship) ? 0.5 : 1; // Water breaks the fall
-  digCrater(ship.pos.x, 140 + speed * 12, (62 + speed * 7) * soft);
+  digCrater(ship.pos, 140 + speed * 12, (62 + speed * 7) * soft);
   settleOnSurface();
   for (let i = 0; i < 46 * soft; i++) { // Earth thrown out of it
     const vel = p5.Vector.fromAngle(-HALF_PI + random(-0.95, 0.95), random(1, 4.2));

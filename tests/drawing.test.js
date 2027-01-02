@@ -62,7 +62,7 @@ describe('drawing', { concurrency: 4 }, () => {
         worldWidth = size;
         generateMoonSurface();
         resetGame();
-        for (let x = 300; x < size; x += 450) digCrater(x, 70, 40);
+        for (let x = 300; x < size; x += 450) digCrater({ x, y: getSurfaceYAtX(x) }, 70, 40);
         let scene;
         const { updateMatrixWorld } = THREE.Object3D.prototype;
         THREE.Object3D.prototype.updateMatrixWorld = function (force) {

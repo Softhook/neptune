@@ -29,7 +29,7 @@ describe('the world', { concurrency: 4 }, () => {
   test('the quick way to look up the ground follows digging', play(async ({ run }) => {
     const r = await run(() => {
       const x = 4012, before = getCachedSurfaceYAtX(x);
-      digCrater(4000, 60, 25);
+      digCrater({ x: 4000, y: getSurfaceYAtX(4000) }, 60, 25);
       return { before, cached: getCachedSurfaceYAtX(x), exact: getSurfaceYAtX(x) };
     });
     assert.ok(r.cached > r.before + 5, 'the crater is there');
@@ -39,7 +39,7 @@ describe('the world', { concurrency: 4 }, () => {
   test('a crater at the seam is dug on both sides of it', play(async ({ run }) => {
     const r = await run(() => {
       const left = getSurfaceYAtX(-10), right = getSurfaceYAtX(10);
-      digCrater(0, 60, 25);
+      digCrater({ x: 0, y: getSurfaceYAtX(0) }, 60, 25);
       return { left: getSurfaceYAtX(-10) - left, right: getSurfaceYAtX(10) - right, ends: moonSurface[0].y - moonSurface.at(-1).y };
     });
     assert.ok(r.left > 2 && r.right > 2, JSON.stringify(r));
@@ -98,7 +98,7 @@ describe('the world', { concurrency: 4 }, () => {
   test('nothing makes the ground too steep', play(async ({ run }) => {
     const r = await run(steepest => {
       for (let i = 0; i < 20; i++) {
-        digCrater(4000, 60, 25);
+        digCrater({ x: 4000, y: getSurfaceYAtX(4000) }, 60, 25);
         new DiamondRain(createVector(6000, 0), createVector(0, 0), 5).buildSurface();
       }
       for (let i = 0; i < 10; i++) tectonicShiftManager.start();
@@ -163,7 +163,7 @@ describe('the world', { concurrency: 4 }, () => {
       for (let i = 0; i < 12; i++) AlienPlant.spawnNewPlant();
       const onGround = () => AlienPlant.plants.filter(plant => !plant.isAnchoredToReed);
       const fresh = onGround().map(above), before = WindReed.reeds.map(reed => reed.pos.y);
-      for (const { pos } of [...WindReed.reeds]) digCrater(pos.x, 120, 70);
+      for (const { pos } of [...WindReed.reeds]) digCrater({ x: pos.x, y: getSurfaceYAtX(pos.x) }, 120, 70);
       Lab.step(200, hold);
       return { fresh, sunk: WindReed.reeds.slice(0, before.length).map((reed, i) => reed.pos.y - before[i]), reeds: WindReed.reeds.map(above), plants: onGround().map(plant => above(plant) - plant.currentSize / 2) };
     });
