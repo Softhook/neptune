@@ -211,6 +211,105 @@ describe('caves', { concurrency: 3 }, () => {
     assert.ok(r.direction === -1 && r.x < 2000, JSON.stringify(r));
   }));
 
+  // Walks one from the plain towards the hill and looks at where it gets to. Its rider, if any, holds the key down if isHeld
+  const WALK = `
+    var walkIn = (steps, { isRidden = false, isHeld = false } = {}) => {
+      const walker = new WalkerRobot(createVector(1900, 730)), seen = { deepest: 0, inside: 0, inRock: 0, highest: 1e6, badFeet: 0, turns: 0 };
+      walker.direction = 1;
+      walker.speed = 2;
+      WalkerRobot.walkers = [walker];
+      if (isRidden) { isWalking = true; astronaut.isInShip = false; astronaut.mountWalker(walker); }
+      if (isHeld) Lab.down('RIGHT');
+      for (let i = 0; i < steps; i++) {
+        const { direction } = walker;
+        Lab.step(1, hover());
+        const { x, y } = walker.pos, tops = [-15, 0, 15].map(across => ({ x: x + across, y: y - 28 }));
+        if (isUnderground(walker.pos)) {
+          seen.inside++;
+          if ([walker.pos, ...tops].some(isRock) || (isRidden && isRock(astronaut.pos))) seen.inRock++;
+          for (const leg of WalkerRobot.LEGS) if (Math.abs(walker.legPose(leg, Objects3D.walkerYaw(walker)).foot.y) > 50) seen.badFeet++;
+        }
+        if (walker.direction !== direction) seen.turns++;
+        seen.deepest = Math.max(seen.deepest, x);
+        seen.highest = Math.min(seen.highest, y);
+      }
+      if (isHeld) Lab.up('RIGHT');
+      return { ...seen, x: walker.pos.x, direction: walker.direction };
+    };
+  `;
+
+  test('a walker goes into a cave, turns round at its end and comes out again', inHill(async ({ run }) => {
+    await run(WALK);
+    const r = await run(() => {
+      tunnel(2300, 720, 40);
+      return walkIn(450);
+    });
+    assert.ok(r.inside > 100 && r.deepest > 2250 && r.deepest < 2330, JSON.stringify(r));
+    assert.ok(r.highest > 690, `it went up: ${JSON.stringify(r)}`);
+    assert.deepEqual([r.inRock, r.badFeet, r.turns, r.direction], [0, 0, 1, -1], JSON.stringify(r));
+    assert.ok(r.x < 2050, JSON.stringify(r));
+  }));
+
+  test('a walker crouches in a low cave, and stays out of one that is too low', inHill(async ({ run }) => {
+    await run(WALK);
+    const r = await run(() => {
+      tunnel(2300, 733, 28);
+      const low = walkIn(300);
+      for (const point of moonSurface) for (const hollow of point.hollows || []) hollow.roof = hollow.floor - 40;
+      surfaceChanged();
+      return { low, tooLow: walkIn(300) };
+    });
+    assert.ok(r.low.inside > 50 && r.low.deepest > 2240 && r.low.inRock === 0 && r.low.badFeet === 0, JSON.stringify(r));
+    assert.ok(r.tooLow.inside === 0 && r.tooLow.highest > 690, JSON.stringify(r));
+  }));
+
+  test('a walker is ridden into a cave, got off there, and still there after loading', inHill(async ({ run }) => {
+    await run(WALK);
+    const r = await run(() => {
+      tunnel(2300, 720, 40);
+      const walk = walkIn(300, { isRidden: true, isHeld: true }), [walker] = WalkerRobot.walkers;
+      walker.speed = 0;
+      Lab.press('x');
+      Lab.step(20, hover());
+      const off = { isOff: !astronaut.ridingWalker, above: groundUnder(astronaut.pos) - astronaut.pos.y, inside: isUnderground(astronaut.pos) };
+      GameStateManager.saveGame();
+      GameStateManager.loadGame();
+      Lab.step(5, hover());
+      const [{ pos }] = WalkerRobot.walkers;
+      return { walk, off, loaded: isUnderground(pos) && !isRock(pos) };
+    });
+    assert.ok(r.walk.deepest > 2250 && r.walk.inRock === 0 && r.walk.badFeet === 0 && r.walk.turns === 0, JSON.stringify(r));
+    assert.ok(r.off.isOff && r.off.inside && Math.abs(r.off.above - 10) < 1 && r.loaded, JSON.stringify(r));
+  }));
+
+  test('the health bar of a walker is right over it', inHill(async ({ run }) => {
+    const r = await run(() => {
+      const walker = new WalkerRobot(createVector(2000, 730));
+      WalkerRobot.walkers = [walker];
+      Lab.step(5, hover());
+      let at = null;
+      walker.drawHealthBar = () => { at = drawingContext.getTransform().transformPoint({ x: walker.pos.x, y: walker.pos.y }); at.scale = drawingContext.getTransform().a; };
+      Lab.frame();
+      const spot = screenSpot(walker.pos);
+      return { x: at.x / pixelDensity() - spot.x, y: at.y / pixelDensity() - spot.y, scale: at.scale / pixelDensity() / spot.scale };
+    });
+    assert.ok(Math.abs(r.x) < 2 && Math.abs(r.y) < 2 && Math.abs(r.scale - 1) < 0.01, JSON.stringify(r));
+  }));
+
+  test('a walker is lost when its cave fills up, and does not come out on top', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2300, 720, 40);
+      const walker = new WalkerRobot(createVector(2200, 725)), inside = [walker].filter(({ pos }) => isUnderground(pos));
+      WalkerRobot.walkers = [walker];
+      for (const point of moonSurface) point.hollows = null;
+      buryBuilt(inside);
+      surfaceChanged();
+      Lab.step(2, hover());
+      return { was: inside.length, left: WalkerRobot.walkers.length };
+    });
+    assert.deepEqual(r, { was: 1, left: 0 });
+  }));
+
   test('turrets, shields and bases can be built in a cave, and are still there after loading', inHill(async ({ run }) => {
     const r = await run(() => {
       tunnel(2400, 705, 50);

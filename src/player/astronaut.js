@@ -178,7 +178,7 @@ class Astronaut extends Entity {
       this.ridingWalker.rider = null;
       this.ridingWalker = null;
       // Smoothly settle onto surface after dismount
-      const targetY = getCachedSurfaceYAtX(this.pos.x) - this.size / 2;
+      const targetY = groundUnder(this.pos) - this.size / 2;
       this.pos.y = lerp(this.pos.y, targetY, 0.6);
     }
   }

@@ -16,6 +16,9 @@ class WalkerRobot extends Entity {
   static BONE = 18;     // Length of the upper and the lower leg
   static ANKLE = 2;
   static SEAT_HEIGHT = 21; // Of the rider's middle, above its own
+  static HEADROOM = 32; // From its middle to the top of a rider's head
+  static LOWEST = 16;   // How near the ground its middle comes when it crouches under a low roof
+  static CLIFF = 12;    // It turns round where the ground goes up or down more steeply than this
 
   constructor(pos) {
     super(pos, createVector(0, 0), 60);
@@ -33,7 +36,6 @@ class WalkerRobot extends Entity {
     this.rotationDamping = 0.1; // Adjust this value to change dampening strength
     this.maxRotationAngle = PI / 4; // Maximum rotation angle (45 degrees)
     this.rider = null;
-    this.surfacePoints = []; // Store surface points for smooth movement
 
     // Freeze Burst properties
     this.burstDefenseRadius = 200; // Range of the freeze burst
@@ -56,80 +58,62 @@ class WalkerRobot extends Entity {
     }
   }
 
+  // Along the ground, and into any cave on the way that is big enough. It turns round where it can't go on, unless its rider
+  // holds it there
   move() {
-    if (this.rider) {
-      // If there's a rider and the camera is NOT following a missile or drone, allow control
-      if (!(cameraFollowsMissile || cameraFollowsDrone)) {
-        if (keyIsDown(LEFT_ARROW)) {
-          this.direction = -1;
-        } else if (keyIsDown(RIGHT_ARROW)) {
-          this.direction = 1;
-        }
-      }
+    const isHeld = this.steer(), here = airAt(this.pos);
+    let next = this.stepTo(here, this.direction);
+    if (!next && !isHeld) {
+      next = this.stepTo(here, -this.direction);
+      if (next) this.direction *= -1;
+    }
+    if (next) {
+      this.legPhase = (this.legPhase + ((this.speed * this.direction) / WalkerRobot.STRIDE) * TWO_PI) % TWO_PI; // In step with the ground
+      this.pos.x += this.speed * this.direction;
     }
 
-    // Calculate new position
-    const moveAmount = this.speed * this.direction;
-    let newX = this.pos.x + moveAmount;
-
-    // Get surface points for new position
-    this.updateSurfacePoints(newX);
-
-    // Calculate new Y position based on surface points
-    let newY = this.calculateNewYPosition(newX);
-
-    // Check if the new position is valid (not too steep)
-    const currentY = this.calculateNewYPosition(this.pos.x);
-    const slope = Math.abs(newY - currentY) / Math.abs(newX - this.pos.x);
-
-    if (slope > 12) {
-      // If slope is too steep
-      this.direction *= -1;
-      newX = this.pos.x + this.speed * this.direction;
-      this.updateSurfacePoints(newX);
-      newY = this.calculateNewYPosition(newX);
-    }
-
-    // Update position
-    this.legPhase = (this.legPhase + ((newX - this.pos.x) / WalkerRobot.STRIDE) * TWO_PI) % TWO_PI; // In step with the ground
-    this.pos.x = newX;
-    // Smooth vertical motion to avoid small bucket-induced steps
-    this.pos.y = lerp(this.pos.y, newY, 0.5);
-
-    // Update rotation angle
-    this.updateRotationAngle();
+    const under = next || here, back = this.groundTowards(under, -20), front = this.groundTowards(under, 20);
+    const room = Math.min(...[under, back, front].map(({ roof, floor }) => floor - roof));
+    const stands = constrain(room - WalkerRobot.HEADROOM, WalkerRobot.LOWEST, this.size / 2);
+    this.pos.y = lerp(this.pos.y, under.floor - stands, 0.5); // Smoothly over small steps
+    this.updateRotationAngle(Math.atan2(front.floor - back.floor, 40));
   }
 
-  updateSurfacePoints(centerX) {
-    this.surfacePoints = [];
-    for (let i = -30; i <= 30; i += 10) {
-      const x = centerX + i;
-      this.surfacePoints.push({ x: x, y: getCachedSurfaceYAtX(x) });
-    }
+  // Lets the rider turn it, unless they are busy with a missile or drone. Returns whether they hold it to one way
+  steer() {
+    if (!this.rider || cameraFollowsMissile || cameraFollowsDrone) return false;
+    const way = keyIsDown(LEFT_ARROW) ? -1 : keyIsDown(RIGHT_ARROW) ? 1 : 0;
+    if (way) this.direction = way;
+    return way !== 0;
   }
 
-  calculateNewYPosition(newX) {
-    // Find the two closest points
-    const leftPoint = this.surfacePoints[2]; // Center point
-    const rightPoint = this.surfacePoints[3];
-
-    // Interpolate Y position
-    const xDiff = rightPoint.x - leftPoint.x;
-    if (xDiff === 0) {
-      // If points are at same x position, just use leftPoint y
-      return leftPoint.y - this.size / 2;
-    }
-    const t = (newX - leftPoint.x) / xDiff;
-    return lerp(leftPoint.y, rightPoint.y, t) - this.size / 2;
+  // The ground one step that way, or null if it can't go there
+  stepTo(here, way) {
+    const next = this.groundBeside(here, this.pos.x + way * this.speed);
+    if (next.isWall || Math.abs(next.floor - here.floor) > WalkerRobot.CLIFF * this.speed) return null;
+    return this.groundTowards(next, way * 20, this.pos.x + way * this.speed).isWall ? null : next; // Its front has to fit too
   }
 
-  updateRotationAngle() {
-    const leftPoint = this.surfacePoints[1]; // Under its back and front feet
-    const rightPoint = this.surfacePoints[5];
-    const angle = atan2(rightPoint.y - leftPoint.y, rightPoint.x - leftPoint.x);
+  // What it would stand on at x, coming from the ground right beside it: { roof, floor }. That is the floor of a cave if it
+  // is in one or walks into one, and never the top of the hill above. isWall if it is in a cave that doesn't go on there
+  groundBeside(from, x) {
+    const { LOWEST, HEADROOM } = WalkerRobot, middle = { x, y: from.floor - this.size / 2 }, air = airAt(middle);
+    const isOpen = middle.y > air.roof && middle.y < air.floor, isOutside = from.roof === SKY;
+    if (air.roof === SKY ? isOutside || isOpen : isOpen && air.floor - air.roof >= LOWEST + HEADROOM) return air;
+    return isOutside ? { roof: SKY, floor: getSurfaceYAtX(x) } : { ...from, isWall: true };
+  }
 
+  // The same for somewhere further off, following the ground there
+  groundTowards(from, across, start = this.pos.x) {
+    const steps = Math.ceil(Math.abs(across) / 10);
+    let ground = from;
+    for (let n = 1; n <= steps && !ground.isWall; n++) ground = this.groundBeside(ground, start + (across * n) / steps);
+    return ground;
+  }
+
+  updateRotationAngle(slope) {
     // Clamp the target rotation angle
-    this.targetRotationAngle = constrain(angle, -this.maxRotationAngle, this.maxRotationAngle);
+    this.targetRotationAngle = constrain(slope, -this.maxRotationAngle, this.maxRotationAngle);
 
     // Smoothly interpolate between current rotation and target rotation
     const rotationDifference = this.targetRotationAngle - this.rotationAngle;
@@ -154,7 +138,7 @@ class WalkerRobot extends Entity {
     const stride = (((this.legPhase / TWO_PI + turn) % 1) + 1) % 1, reach = STRIDE * STANDING;
     const swing = Math.max(0, (stride - STANDING) / (1 - STANDING)); // 0 while the foot is down, then up to 1 as it moves on
     const ahead = swing ? swing * swing * (3 - 2 * swing) - 0.5 : 0.5 - stride / STANDING;
-    const footX = along * 1.2 + ahead * reach, groundAt = across => getSurfaceYAtX(this.pos.x + across);
+    const footX = along * 1.2 + ahead * reach, under = airAt(this.pos), groundAt = across => this.groundTowards(under, across).floor;
     const foot = { x: footX, y: groundAt(footX) - this.pos.y + Math.abs(depth) * 0.3 - STEP_HEIGHT * Math.sin(swing * Math.PI), z: depth };
     const slope = Math.atan2(groundAt(footX + 4) - groundAt(footX - 4), 8);
 
@@ -191,13 +175,13 @@ class WalkerRobot extends Entity {
   }
 
   draw() {
-    drawAt(this.pos, () => this.drawHealthBar());
+    this.drawHealthBar();
   }
 
   drawHealthBar() {
     push();
     translate(this.pos.x, this.pos.y);
-    translate(0, -this.size - 10);
+    translate(0, -WalkerRobot.HEADROOM - 10); // Just over the rider's head
 
     const barWidth = 40; // Total width of the health bar
     const barHeight = 3; // Height of the health bar

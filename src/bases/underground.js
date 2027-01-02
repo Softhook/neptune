@@ -1,11 +1,11 @@
-// What is different for the turrets, shields and bases that stand in caves: whether there is room for them, and what
+// What is different for the turrets, shields, bases and walkers in caves: whether there is room for them, and what
 // falling rock does to them. They stand on the floor of the cave, see settleOnSurface.
 
 const BASE_ROOM = 70;     // How high a cave has to be for a base, with its mast and room to land on it
 const BASE_UNEVEN = 25;   // How far the floor under it can go up or down
 const CRUSHING = 40;      // This much rock falling on all of something destroys it
 
-const allBuilt = () => [...MoonBase.moonBases, ...turrets, ...Shield.shields];
+const allBuilt = () => [...MoonBase.moonBases, ...turrets, ...Shield.shields, ...WalkerRobot.walkers];
 const widthOf = built => built.width || built.size || 20;
 const fullHealth = built => built.maxHealth || (built instanceof Turret ? Turret.defaultHealth : 100);
 

@@ -90,7 +90,7 @@ function handlePlayingState() {
     if (key === 'x') {
       handleXKeyInteraction();
     } else if (isUnderground(thePlayer().pos) && 're'.includes(key)) {
-      announce('Rigs and walkers only work out in the open');
+      announce('Rigs and walkers can only be set up out in the open');
     } else if (isWalking) {
       handleWalkingKeys();
     } else {
