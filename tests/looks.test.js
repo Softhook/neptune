@@ -4,41 +4,39 @@ const assert = require('node:assert/strict');
 const { play } = require('./support/play');
 
 describe('looks', { concurrency: 3 }, () => {
-  for (const draw3D of [false, true]) {
-    test(`place names move exactly with the ground, and never flicker, in ${draw3D ? '3D' : '2D'}`, play({ draw3D }, async ({ run }) => {
-      const r = await run(() => {
-        const frames = [], write = window.text;
-        ship.isLanded = false;
-        const fly = () => { energy = baseEnergy; ship.pos.y = 250; ship.vel.set(3.37, 0); };
-        Lab.step(200, fly);
-        for (let i = 0; i < 100; i++) { Lab.step(2, fly); Lab.frame(); } // Until the camera is at rest
-        const names = new Set(MapLabel.labels.map(label => label.name));
-        for (let i = 0; i < 900; i++) {
-          Lab.step(1, fly);
-          const seen = {};
-          window.text = function (words, x, y) { if (names.has(words)) seen[words] = { x: x + cameraOffset, y }; return write.apply(this, arguments); };
-          Lab.frame();
-          window.text = write;
-          frames.push(seen);
+  test('place names move exactly with the ground, and never flicker', play(async ({ run }) => {
+    const r = await run(() => {
+      const frames = [], write = window.text;
+      ship.isLanded = false;
+      const fly = () => { energy = baseEnergy; ship.pos.y = 250; ship.vel.set(3.37, 0); };
+      Lab.step(200, fly);
+      for (let i = 0; i < 100; i++) { Lab.step(2, fly); Lab.frame(); } // Until the camera is at rest
+      const names = new Set(MapLabel.labels.map(label => label.name));
+      for (let i = 0; i < 900; i++) {
+        Lab.step(1, fly);
+        const seen = {};
+        window.text = function (words, x, y) { if (names.has(words)) seen[words] = { x: x + cameraOffset, y }; return write.apply(this, arguments); };
+        Lab.frame();
+        window.text = write;
+        frames.push(seen);
+      }
+      let slips = 0, returns = 0;
+      const gone = new Set();
+      for (let i = 1; i < frames.length; i++) {
+        for (const [name, { x, y }] of Object.entries(frames[i])) {
+          const before = frames[i - 1][name];
+          if (!before) { if (gone.has(name)) returns++; continue; }
+          if (Math.abs(wrapDx(x - before.x)) > 1e-6 || Math.abs(y - before.y) > 4) slips++;
         }
-        let slips = 0, returns = 0;
-        const gone = new Set();
-        for (let i = 1; i < frames.length; i++) {
-          for (const [name, { x, y }] of Object.entries(frames[i])) {
-            const before = frames[i - 1][name];
-            if (!before) { if (gone.has(name)) returns++; continue; }
-            if (Math.abs(wrapDx(x - before.x)) > 1e-6 || Math.abs(y - before.y) > 4) slips++;
-          }
-          for (const name of Object.keys(frames[i - 1])) if (!frames[i][name]) gone.add(name);
-        }
-        return { slips, returns, seen: new Set(frames.flatMap(Object.keys)).size };
-      });
-      assert.ok(r.seen >= 2, JSON.stringify(r));
-      assert.deepEqual([r.slips, r.returns], [0, 0]);
-    }));
-  }
+        for (const name of Object.keys(frames[i - 1])) if (!frames[i][name]) gone.add(name);
+      }
+      return { slips, returns, seen: new Set(frames.flatMap(Object.keys)).size };
+    });
+    assert.ok(r.seen >= 2, JSON.stringify(r));
+    assert.deepEqual([r.slips, r.returns], [0, 0]);
+  }));
 
-  test('a ship destroyed on the ground leaves a crater with its wreck in it, and others do not', play({ draw3D: true }, async ({ run }) => {
+  test('a ship destroyed on the ground leaves a crater with its wreck in it, and others do not', play(async ({ run }) => {
     const r = await run(() => {
       const crash = (x, above) => {
         resetGame();
@@ -60,7 +58,7 @@ describe('looks', { concurrency: 3 }, () => {
     assert.deepEqual([r.air.deepest, r.base.deepest], [0, 0]);
   }));
 
-  test('every level of every upgrade can be seen, on every design of ship', play({ draw3D: true }, async ({ run }) => {
+  test('every level of every upgrade can be seen, on every design of ship', play(async ({ run }) => {
     const hidden = await run(() => {
       const wrong = [], canvas = drawingContext.canvas;
       const on = dx => createVector(MoonBase.moonBases[0].pos.x + dx, getSurfaceYAtX(MoonBase.moonBases[0].pos.x + dx));

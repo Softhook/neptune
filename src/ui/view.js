@@ -2,29 +2,27 @@ function isInView(pos, size) {
   return pos.x + size > viewLeft && pos.x - size < viewRight && pos.y + size > viewTop && pos.y - size < viewBottom;
 }
 
-// The colours of health bars, which are less vivid in 3D
+// The colours of health bars
 function fillHealth() {
-  if (Scene3D.active) fill(146, 152, 92);
-  else fill(0, 255, 0);
+  fill(146, 152, 92);
 }
 
 function fillDamage() {
-  if (Scene3D.active) fill(128, 38, 28);
-  else fill(255, 0, 0);
+  fill(128, 38, 28);
 }
 
 function drawInView(things, sizeOf = thing => thing.size) {
   for (const thing of things) if (isInView(thing.pos, sizeOf(thing))) drawAt(thing.pos, () => thing.draw());
 }
 
-// Where something in the world is on screen. In 3D the camera may have moved in, or round to one side
+// Where something in the world is on screen. The camera may have moved in, or round to one side
 function screenSpot(pos) {
-  return (Scene3D.active && Scene3D.spotOf(pos)) || { x: pos.x - cameraOffset, y: pos.y, scale: 1 };
+  return Scene3D.spotOf(pos) || { x: pos.x - cameraOffset, y: pos.y, scale: 1 };
 }
 
 // Runs draw, moving and resizing what it draws around pos to match the 3D picture
 function drawAt(pos, draw) {
-  const spot = Scene3D.active && Scene3D.spotOf(pos);
+  const spot = Scene3D.spotOf(pos);
   if (!spot) {
     draw();
     return;
@@ -85,76 +83,31 @@ function drawGame() {
 
   drawBackground();
 
-  magneticStorm.draw();
+  Scene3D.drawWorld(cameraShake.x, cameraShake.y);
 
-  drawSurface(cameraShake.x, cameraShake.y); // In 3D this draws everything, and the calls below add only their 2D extras
+  // What is written over it: mostly health bars
   noStroke();
-  if (!Scene3D.active) drawClusterOverlays();
-
-  RuinedBase.drawAll();
-  RuinedShip.drawAll();
   MoonBase.drawAll();
-
-  drawInView(turrets);
-
-  AlienPlant.drawPlants();
   Nest.drawNests();
   AlienFortress.drawFortresses();
-  WindReed.drawReeds();
-
   if (alienQueen) alienQueen.draw();
   if (alienKing) alienKing.draw();
-
-  Particle.drawParticles();
-  Alien.drawAliens();
-  Zapper.drawZappers();
-  Destroyer.drawDestroyers();
-  Hunter.drawHunters();
-  AlienWorm.drawWorms();
-
-  DrillRig.drawRigs();
-  Bullet.drawBullets();
-  Shield.drawShields();
-
-  pod.draw();
-  ship.draw();
-  astronaut.draw();
-
   Wingman.drawWingmen();
   WalkerRobot.drawWalkers();
-
-  Meteor.drawMeteors();
-  DiamondRain.drawDiamonds();
   Missile.drawMissile();
-  Drone.drawDrone();
-
-  drawInView(bombs);
-  drawInView(explosions, explosion => explosion.currentSize);
-
   MissionControl.draw();
-  methaneBlizzard.draw();
-  heliumBlizzard.draw();
-  rainbowrain.draw();
-  storm.draw();
-  quantumStorm.draw();
-  eclipse.draw();
-  lightningStorm.draw();
 
   pop();
 
-  if (Scene3D.active) Scene3D.drawLens();
+  Scene3D.drawLens();
   MapLabel.drawBottomOverlay();
 
-  if (Scene3D.active) {
-    // A hard shadow keeps white text readable against pale skies
-    drawingContext.save();
-    drawingContext.shadowColor = 'rgba(10, 16, 48, 0.6)';
-    drawingContext.shadowOffsetX = drawingContext.shadowOffsetY = 1.5;
-    drawHUD();
-    drawingContext.restore();
-  } else {
-    drawHUD();
-  }
+  // A hard shadow keeps white text readable against pale skies
+  drawingContext.save();
+  drawingContext.shadowColor = 'rgba(10, 16, 48, 0.6)';
+  drawingContext.shadowOffsetX = drawingContext.shadowOffsetY = 1.5;
+  drawHUD();
+  drawingContext.restore();
   drawPodIndicator();
   displayLevelTransition();
 
@@ -166,10 +119,8 @@ function drawGameOver() {
   push();
   translate(-cameraOffset, 0);
   drawBackground();
-  drawSurface();
-  Particle.drawParticles();
-  drawInView(explosions, explosion => explosion.currentSize);
+  Scene3D.drawWorld();
   pop();
-  if (Scene3D.active) Scene3D.drawLens();
+  Scene3D.drawLens();
   if (gameFrame - gameOverAt > GAME_OVER_DELAY) Menus.gameOver();
 }

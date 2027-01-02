@@ -18,7 +18,6 @@ class AlienPlant extends Entity {
     this.health = 100;
     this.decayRate = random(0.01, 0.03);
     this.color = this.generateColor(clusterColor);
-    this.shape = this.generateShape();
     this.fullyGrown = false;
     this.isDecaying = false;
     this.decayChance = 0.0004; // 0.05% chance to start decaying each update
@@ -43,29 +42,6 @@ class AlienPlant extends Entity {
   // Whether something round touches the plant at the size it has grown to
   touches(thing) {
     return isWithin(this.pos, thing.pos, (thing.size + (this.currentSize || this.size)) / 2);
-  }
-
-  generateShape() {
-    const points = [];
-    const numPoints = floor(random(5, 15));
-    for (let i = 0; i < numPoints; i++) {
-      const angle = map(i, 0, numPoints, 0, TWO_PI);
-      const r = this.maxSize * random(0.5, 1) * (1 + 0.3 * sin(angle * random(2, 5)));
-      points.push(createVector(r * cos(angle), r * sin(angle)));
-    }
-    return points;
-  }
-
-  draw() {
-    push();
-    translate(this.pos.x, this.pos.y);
-    fill(this.color);
-    beginShape();
-    for (const point of this.shape) {
-      vertex(point.x * (this.currentSize / this.maxSize), point.y * (this.currentSize / this.maxSize));
-    }
-    endShape(CLOSE);
-    pop();
   }
 
   updatePosition() {
@@ -230,11 +206,6 @@ class AlienPlant extends Entity {
       y: lowestPos.y,
       color: clusterColor
     });
-  }
-
-  static drawPlants() {
-    if (Scene3D.active) return;
-    drawInView(AlienPlant.plants, plant => plant.currentSize);
   }
 
   static checkCollisionWithAstronaut(astronaut) {

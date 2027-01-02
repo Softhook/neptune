@@ -408,18 +408,14 @@ for (const [name, win] of Object.entries(wins)) {
   };
 }
 
-// The same again in the 3D look, where the finished picture is compared
-for (const name of ['patrol', 'defences', 'infested with plants', 'queen', 'king', 'saving a busy world', ...Object.keys(weathers),
-  'mission artifact_Recovery', 'mission build_Bases', 'mission supply_Pickup', 'mission Shoot_alien_Artifact']) {
-  scenarios[`${name}, in 3D`] = { ...scenarios[name], draw3D: true, every: 250 };
-}
-
-// Plays one scenario in an open game. Returns what happened, sampled every so many steps
+// Plays one scenario in an open game. Returns what happened, sampled every so many steps,
+// with the finished picture now and then
+const PICTURE_EVERY = 250;
 async function playThrough(game, name, { seed = 1, steps, every, draw = false, detailAt = -1 } = {}) {
   const scene = scenarios[name];
   every = every || scene.every || 25;
-  await game.begin(seed, { players: scene.players, draw3D: scene.draw3D });
-  return game.run(([setup, each, steps, every, draw, draw3D, detailAt]) => {
+  await game.begin(seed, { players: scene.players });
+  return game.run(([setup, each, steps, every, draw, pictureEvery, detailAt]) => {
     setup = eval(`(${setup})`);
     each = eval(`(${each})`);
     const samples = [];
@@ -428,12 +424,11 @@ async function playThrough(game, name, { seed = 1, steps, every, draw = false, d
       Lab.step(every, i => each(done + i));
       let drawing = null;
       if (draw) Lab.frame();
-      if (draw && draw3D) drawing = Lab.hash(drawingContext.canvas.toDataURL());
-      else if (draw) drawing = Lab.recordDrawing(Lab.frame).hash;
+      if (draw && (done + every) % pictureEvery === 0) drawing = Lab.hash(drawingContext.canvas.toDataURL());
       samples.push({ step: done + every, ...Lab.snapshot(done + every === detailAt), drawing });
     }
     return { samples, events: [...Lab.events], audio: { ...Lab.audio }, state: gameState };
-  }, [scene.setup.toString(), scene.each.toString(), steps || scene.steps, every, draw, scene.draw3D, detailAt]);
+  }, [scene.setup.toString(), scene.each.toString(), steps || scene.steps, every, draw, PICTURE_EVERY, detailAt]);
 }
 
 module.exports = { scenarios, weathers: Object.keys(weathers), missions, playThrough };

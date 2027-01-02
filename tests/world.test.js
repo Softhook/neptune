@@ -120,7 +120,8 @@ describe('the world', { concurrency: 4 }, () => {
         Lab.step(1);
         const middle = cameraOffset + width / 2;
         for (const thing of [...Alien.aliens, ...Nest.nests, ...MoonBase.moonBases, ...AlienPlant.plants]) {
-          if (seen.has(thing)) worst = Math.max(worst, Math.abs(thing.pos.x - middle));
+          const lean = thing.isAnchoredToReed ? 300 : 0; // It goes where the tip of its reed is, and it is the root that stays near
+          if (seen.has(thing)) worst = Math.max(worst, Math.abs(thing.pos.x - middle) - lean);
           seen.add(thing);
         }
         const now = ship.pos.x - cameraOffset;

@@ -14,7 +14,6 @@ class MoonBase {
     this.height = height;
     this.towerWidth = 10;
     this.towerHeight = 30;
-    this.radarDishRadius = 15;
     this.radarAngle = 0;
     this.pos = pos || this.findSuitableLocation();
     this.health = 100;
@@ -78,12 +77,6 @@ class MoonBase {
   static drawAll() {
     for (const base of MoonBase.moonBases) {
       if (isInView(base.pos, Math.max(base.width, base.height))) {
-        for (const balloon of base.balloons) {
-          isInView(balloon.pos, balloon.size) && balloon.draw();
-        }
-        if (base.drone && base.drone.active) {
-          base.drone.draw();
-        }
         drawAt(base.pos, () => base.draw());
       }
     }
@@ -154,23 +147,6 @@ class MoonBase {
   draw() {
     push();
     const baseLeft = this.pos.x - this.width / 2;
-    if (!Scene3D.active) {
-      fill(100, 100, 255);
-      // Draw base centered around pos.x (middle bottom)
-      rect(baseLeft, this.pos.y, this.width, this.height);
-      fill(150, 150, 255);
-      const towerX = baseLeft + this.width - this.towerWidth;
-      const towerY = this.pos.y - this.towerHeight;
-      rect(towerX, towerY, this.towerWidth, this.towerHeight);
-
-      push();
-      translate(towerX + this.towerWidth / 2, towerY);
-      rotate(this.radarAngle);
-      fill(200, 200, 255);
-      arc(0, 4, this.radarDishRadius * 2, this.radarDishRadius * 2, PI, TWO_PI);
-      pop();
-    }
-
     const healthBarWidth = this.width; // Full base width
     const healthBarHeight = 5;
     const damagePercentage = 1 - this.health / this.maxHealth; // How much damage has been taken

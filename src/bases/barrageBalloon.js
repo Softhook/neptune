@@ -53,22 +53,6 @@ class BarrageBalloon extends Bomb {
     return this.checkAlienCollision();
   }
 
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    // Draw tether
-    strokeWeight(0.3);
-    stroke(150);
-    const surfaceY = getCachedSurfaceYAtX(this.anchorX);
-    line(this.anchorX, surfaceY, this.pos.x, this.pos.y);
-
-    // Draw balloon
-    fill(200, 200, 0);
-    ellipse(this.pos.x, this.pos.y, this.size);
-
-    pop();
-  }
-
   takeDamage(amount) {
     this.health -= amount;
     if (this.health <= 0) {

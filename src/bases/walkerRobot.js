@@ -191,65 +191,7 @@ class WalkerRobot extends Entity {
   }
 
   draw() {
-    if (!Scene3D.active) this.drawBody();
     drawAt(this.pos, () => this.drawHealthBar());
-
-    drawBurst(this);
-  }
-
-  drawBody() {
-    push();
-    translate(this.pos.x, this.pos.y);
-    this.drawLegs();
-    rotate(this.rotationAngle);
-    scale(this.direction, 1);
-
-    // Draw main body (cockpit)
-    fill(200);
-    beginShape();
-    vertex(-15, -this.bodyHeight);
-    vertex(15, -this.bodyHeight);
-    vertex(18, -this.bodyHeight / 2);
-    vertex(12, -5);
-    vertex(-12, -5);
-    vertex(-18, -this.bodyHeight / 2);
-    endShape(CLOSE);
-
-    // Draw chin
-    fill(180);
-    beginShape();
-    vertex(-12, -5);
-    vertex(12, -5);
-    vertex(10, 0);
-    vertex(-10, 0);
-    endShape(CLOSE);
-
-    // Draw front viewport (circular)
-    fill(100);
-    ellipse(0, -this.bodyHeight * 0.6, 15, 15);
-
-    // Draw top hatch, which is open when someone sits in it
-    fill(170);
-    if (!this.rider) rect(-10, -this.bodyHeight - 5, 20, 5);
-
-    pop();
-  }
-
-  drawLegs() {
-    for (const leg of WalkerRobot.LEGS) {
-      const { hip, knee, foot, slope } = this.legPose(leg, this.direction > 0 ? 0 : Math.PI);
-      const ankleY = foot.y - WalkerRobot.ANKLE, toe = 5;
-      stroke(160);
-      strokeWeight(4);
-      line(hip.x, hip.y, knee.x, knee.y);
-      line(knee.x, knee.y, foot.x, ankleY);
-      line(foot.x - toe * cos(slope), ankleY - toe * sin(slope), foot.x + toe * cos(slope), ankleY + toe * sin(slope));
-
-      fill(140);
-      noStroke();
-      ellipse(hip.x, hip.y, 8, 8);
-      ellipse(knee.x, knee.y, 6, 6);
-    }
   }
 
   drawHealthBar() {

@@ -13,25 +13,6 @@ class Explosion {
     this.lifetime--;
   }
 
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    noFill();
-    const alpha = map(this.lifetime, 30, 0, 255, 0);
-
-    // Outer circle
-    stroke(this.outerColor.levels[0], this.outerColor.levels[1], this.outerColor.levels[2], alpha);
-    strokeWeight(3);
-    ellipse(this.pos.x, this.pos.y, this.currentSize);
-
-    // Inner circle
-    stroke(this.innerColor.levels[0], this.innerColor.levels[1], this.innerColor.levels[2], alpha);
-    strokeWeight(2);
-    ellipse(this.pos.x, this.pos.y, this.currentSize * 0.7);
-
-    pop();
-  }
-
   isFinished() {
     return this.lifetime <= 0;
   }

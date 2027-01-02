@@ -466,19 +466,4 @@ class Alien extends Entity {
       Alien.aliens.push(new Alien(pos, vel, 30, 300, nest.color));
     }
   }
-
-  static drawAliens() {
-    drawInView(Alien.aliens);
-  }
-
-  draw() {
-    if (!Scene3D.active) {
-      fill(this.color);
-      ellipse(this.pos.x, this.pos.y, this.size, this.size);
-    }
-    if (this.hasGrabbedPod && !Scene3D.active) {
-      fill(255, 0, 0);
-      ellipse(this.pos.x, this.pos.y - this.size / 2, pod.size / 2, pod.size / 2);
-    }
-  }
 }

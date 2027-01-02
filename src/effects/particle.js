@@ -56,23 +56,10 @@ class Particle {
     }
   }
 
-  draw() {
-    if (!this.active) return;
-    const alpha = map(this.lifetime, 0, this.maxLifetime, 0, 255);
-    fill(red(this.color), green(this.color), blue(this.color), alpha);
-    ellipse(this.pos.x, this.pos.y, this.size);
-  }
-
   static updateParticles() {
     for (let i = Particle.activeParticles.length - 1; i >= 0; i--) {
       Particle.activeParticles[i].update();
     }
-  }
-
-  static drawParticles() {
-    noStroke();
-    if (Scene3D.active) return;
-    drawInView(Particle.activeParticles);
   }
 
   static createThrustParticles(ship) {

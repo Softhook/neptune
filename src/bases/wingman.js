@@ -357,26 +357,6 @@ class Wingman extends Ship {
 
   draw() {
     if (this.isActive) {
-      if (!Scene3D.active) {
-        push();
-        translate(this.pos.x, this.pos.y);
-        rotate(this.angle);
-
-        fill(200);
-        triangle(-this.size / 2, -this.size / 2, this.size, 0, -this.size / 2, this.size / 2);
-
-        if (this.state === 'bomb') {
-          fill(0, 0, 255);
-          ellipse(0, 0, this.size / 4);
-        }
-
-        if (this.currentTarget) {
-          fill(255, 0, 0);
-          ellipse(0, 0, this.size / 4);
-        }
-        pop();
-      }
-
       drawAt(this.pos, () => this.drawHealthBar());
     }
   }

@@ -1,6 +1,6 @@
 // Checks that a change to the code has not changed the game. It plays every scenario in two versions,
 // with the same seed, and compares them step by step: positions, energy, random numbers, timers,
-// sounds, announcements and everything drawn in the 2D look.
+// sounds, announcements and, now and then, the finished picture.
 //
 //   npm run compare                     this folder against the last commit
 //   npm run compare -- main             against a branch or commit

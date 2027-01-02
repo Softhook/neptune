@@ -191,37 +191,4 @@ class Bullet extends Entity {
       }
     }
   }
-
-  static drawBullets() {
-    if (Scene3D.active) return;
-    // Batch bullets by type to minimize fill() calls
-    const playerBullets = [];
-    const enemyBullets = [];
-
-    for (const bullet of Bullet.activeObjects) {
-      if (isInView(bullet.pos, bullet.size)) {
-        if (bullet.isPlayerBullet) {
-          playerBullets.push(bullet);
-        } else {
-          enemyBullets.push(bullet);
-        }
-      }
-    }
-
-    // Draw all player bullets with one fill call
-    if (playerBullets.length > 0) {
-      fill(...Bullet.playerBulletColour);
-      for (const bullet of playerBullets) {
-        ellipse(bullet.pos.x, bullet.pos.y, bullet.size, bullet.size);
-      }
-    }
-
-    // Draw all enemy bullets with one fill call
-    if (enemyBullets.length > 0) {
-      fill(0, 255, 0); // Enemy bullets are green
-      for (const bullet of enemyBullets) {
-        ellipse(bullet.pos.x, bullet.pos.y, bullet.size, bullet.size);
-      }
-    }
-  }
 }

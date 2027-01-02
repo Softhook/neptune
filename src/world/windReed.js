@@ -49,7 +49,6 @@ class WindReed extends Entity {
       const hueShift = random(-25, 25);
       this.color = color(90 + hueShift, gBase, 80 + random(35));
     }
-    this.tipGlow = random(15, 70);
     this.cached = [];
     this._clusterBoost = 1; // updated each update
     this._geometryFrame = -1; // track last frame geometry built
@@ -202,39 +201,5 @@ class WindReed extends Entity {
     this.buildGeometry();
     const tip = this.cached[this.cached.length - 1];
     return tip ? tip.copy() : this.pos.copy();
-  }
-
-  draw() {
-    this.buildGeometry();
-    const tip = this.cached[this.cached.length - 1];
-    if (!isInView(this.pos, this.segmentLength * this.segments) && !isInView(tip, 10)) return;
-    push();
-    noFill();
-    // Draw tapered multi-pass stroke for natural look
-    const baseW = this.baseThickness;
-    for (let i = 0; i < this.cached.length - 1; i++) {
-      const p1 = this.cached[i];
-      const p2 = this.cached[i + 1];
-      const t = i / (this.cached.length - 1);
-      const w = lerp(baseW, baseW * WindReed.TAPER_FACTOR, t);
-      stroke(this.color);
-      strokeWeight(w);
-      line(p1.x, p1.y, p2.x, p2.y);
-    }
-    if (windForce > 0) {
-      const a = map(windForce, 0, maxWindForce, 0, this.tipGlow);
-      noStroke();
-      fill(180, 255, 180, a * (this.variant > 1 ? 1 : 0.8));
-      ellipse(tip.x, tip.y, 5 + (this.variant > 1 ? 2 : 0));
-    }
-    pop();
-  }
-
-  static drawReeds() {
-    if (Scene3D.active) return;
-    for (let i = 0; i < WindReed.reeds.length; i++) {
-      const r = WindReed.reeds[i];
-      r.draw();
-    }
   }
 }

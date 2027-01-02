@@ -57,43 +57,6 @@ class Missile extends Entity {
   }
 
   draw() {
-    if (!Scene3D.active) {
-      push();
-      translate(this.pos.x, this.pos.y);
-      rotate(this.vel.heading());
-
-      // Main body
-      fill(255);
-      rectMode(CENTER);
-      rect(0, 0, this.length, this.size / 2, this.size / 4);
-
-      // Small fins
-      fill(180);
-      // Top fin
-      triangle(0, 0, -this.size, -this.size / 2, -this.size * 1.5, -this.size / 2);
-      // Bottom fin
-      triangle(0, 0, -this.size, this.size / 2, -this.size * 1.5, this.size / 2);
-
-      // Nose cone
-      fill(200);
-      triangle(this.length / 2, 0, this.length / 3, -this.size / 4, this.length / 3, this.size / 4);
-
-      // Exhaust
-      if (this.fuel > 0 && keyIsDown(UP_ARROW)) {
-        fill(255, 100, 0);
-        triangle(
-          -this.length / 2,
-          0,
-          -this.length / 2 - this.size / 2,
-          -this.size / 4,
-          -this.length / 2 - this.size / 2,
-          this.size / 4
-        );
-      }
-
-      pop();
-    }
-
     // Draw fuel bar
     push();
     translate(this.pos.x, this.pos.y - this.size);

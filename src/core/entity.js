@@ -8,8 +8,4 @@ class Entity {
   update() {
     this.pos.add(this.vel);
   }
-
-  draw() {
-    // To be implemented by child classes
-  }
 }

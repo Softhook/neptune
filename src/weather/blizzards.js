@@ -4,7 +4,7 @@ class Blizzard {
   static TOTAL_DURATION = 3200;
   static FADE_DURATION = 180;
 
-  constructor({ maxParticles, maxAlpha, minVisibility, tint, particleColor }) {
+  constructor({ maxParticles, maxAlpha, minVisibility }) {
     this.isActive = false;
     this.duration = Blizzard.TOTAL_DURATION;
     this.alpha = 0;
@@ -13,8 +13,6 @@ class Blizzard {
     this.maxParticles = maxParticles;
     this.maxAlpha = maxAlpha;
     this.minVisibility = minVisibility; // At its thickest
-    this.tint = tint;
-    this.particleColor = particleColor;
   }
 
   activate() {
@@ -60,18 +58,6 @@ class Blizzard {
     this.alpha = this.maxAlpha * fade;
     this.visibility = lerp(1, this.minVisibility, fade);
   }
-
-  draw() {
-    if (!this.isActive || Scene3D.active) return;
-    fill(...this.tint, this.alpha * 0.3);
-    rect(viewLeft - 50, 0, width + 100, height);
-    noStroke();
-    for (const particle of this.particles) {
-      if (!isInView(particle.pos, particle.size)) continue;
-      fill(...this.particleColor, particle.alpha * (this.alpha / this.maxAlpha));
-      ellipse(particle.pos.x, particle.pos.y, particle.size);
-    }
-  }
 }
 
 // Slows everything that flies, and corrodes what the player has built
@@ -79,7 +65,7 @@ class MethaneBlizzard extends Blizzard {
   static SLOWDOWN = 0.98;
 
   constructor() {
-    super({ maxParticles: 1000, maxAlpha: 255, minVisibility: 0.3, tint: [100, 150, 255], particleColor: [200, 220, 255] });
+    super({ maxParticles: 1000, maxAlpha: 255, minVisibility: 0.3 });
   }
 
   particleVelocity() {
@@ -115,7 +101,7 @@ class HeliumBlizzard extends Blizzard {
   static GRAVITY_FACTOR = 0.1;
 
   constructor() {
-    super({ maxParticles: 6000, maxAlpha: 200, minVisibility: 0.7, tint: [255, 255, 200], particleColor: [255, 240, 200] });
+    super({ maxParticles: 6000, maxAlpha: 200, minVisibility: 0.7 });
     this.originalGravity = null;
   }
 

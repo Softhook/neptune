@@ -1,7 +1,7 @@
 // Moves the 3D camera at key moments: it comes in close and round to one side when the ship lands, when the
 // player walks or steers a missile, and when the player blows up.
 //
-// Flying uses the wide shot, which shows the plane of play exactly as the 2D game sees it. Every other
+// Flying uses the wide shot, in which every position of the game is at its own pixel. Every other
 // shot turns and moves the camera around the player. Scene3D turns the numbers here into a camera.
 //
 // A shot has:

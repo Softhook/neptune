@@ -85,59 +85,6 @@ class RainbowRain {
     }
   }
 
-  draw() {
-    if (this.isActive && !Scene3D.active) {
-      this.drawBackgroundEffect();
-      this.drawThreads();
-    }
-  }
-
-  drawBackgroundEffect() {
-    noStroke();
-    blendMode(ADD);
-    const gridSize = 40; // Control how fine the grid is
-
-    for (let y = 0; y < height; y += gridSize) {
-      for (let x = 0; x < width; x += gridSize) {
-        const uvX = x / width;
-        const uvY = y / height;
-        const distToCenter = dist(uvX, uvY, 0.5, 0.5);
-        const curvy = sin(gameFrame * 0.05 + distToCenter * 10.0);
-        const col = color(map(curvy, -1, 1, 0, 255), 100, 255, 80);
-
-        fill(col);
-        rect(viewLeft + x, y, gridSize, gridSize);
-      }
-    }
-    blendMode(BLEND);
-  }
-
-  drawThreads() {
-    blendMode(ADD);
-    colorMode(HSB);
-    noStroke();
-    for (const thread of this.threads) {
-      // They hang down from pos, and sway by their thickness
-      if (!isInView(thread.pos, Math.max(thread.thickness, thread.length))) continue;
-      const alpha = thread.alpha * (this.alpha / 255);
-      const hueShifted = (thread.hue + GameTimer.now / 100) % 360;
-
-      for (let i = 0; i < 3; i++) {
-        fill((hueShifted + i * 5) % 360, thread.saturation, thread.brightness, alpha * 0.7);
-
-        beginShape();
-        for (let j = 0; j < thread.length; j += 2) {
-          const x = thread.pos.x + sin(j * 0.1 + gameFrame * 0.05) * thread.thickness;
-          const y = thread.pos.y + j;
-          vertex(x, y);
-        }
-        endShape();
-      }
-    }
-    blendMode(BLEND);
-    colorMode(RGB);
-  }
-
   resetThread(thread) {
     thread.pos.y = -thread.length;
     thread.pos.x = random(worldWidth);

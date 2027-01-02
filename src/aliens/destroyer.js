@@ -14,7 +14,6 @@ class Destroyer extends Hunter {
     // Inherit pulsing behavior from Hunter
     this.pulsePhase = 0;
     this.pulseSpeed = 0.1;
-    this.maxPulseSize = 1.2;
 
     // New properties for shifting behavior
     this.shiftingDistance = 100; // Total distance to shift left and right
@@ -70,20 +69,6 @@ class Destroyer extends Hunter {
     }
   }
 
-  draw() {
-    if (Scene3D.active) return;
-    push();
-    translate(this.pos.x, this.pos.y);
-
-    const pulseSize = map(sin(this.pulsePhase), -1, 1, 1, this.maxPulseSize);
-    const currentSize = this.size * pulseSize;
-
-    fill(this.color);
-    ellipse(0, 0, currentSize, currentSize);
-
-    pop();
-  }
-
   findNewTarget() {
     return closestTo(this.pos, [...MoonBase.moonBases, ...turrets, ...Shield.shields, ...DrillRig.rigs, ...flyingDrones()]);
   }
@@ -137,9 +122,5 @@ class Destroyer extends Hunter {
 
   static updateDestroyers() {
     this.updateAll(Destroyer.destroyers, 150, [153, 255, 204], [0, 255, 0]);
-  }
-
-  static drawDestroyers() {
-    drawInView(Destroyer.destroyers);
   }
 }

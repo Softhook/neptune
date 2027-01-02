@@ -1,4 +1,4 @@
-// Measures how fast the game is in a few busy situations, in both looks.
+// Measures how fast the game is in a few busy situations.
 //
 //   npm run bench              this folder
 //   npm run bench -- main      this folder next to a branch or commit
@@ -13,10 +13,10 @@ const { scenarios } = require('../support/scenarios');
 const SITUATIONS = ['patrol', 'defences', 'infested with plants', 'king', 'helium blizzard', 'rainbow rain', 'meteor shower'];
 const WARM_UP = 60, FRAMES = 240;
 
-async function measure(browser, root, name, draw3D) {
+async function measure(browser, root, name) {
   const game = await openGame({ root, browser, width: 1470, height: 956 }), scene = scenarios[name];
   try {
-    await game.begin(1, { draw3D });
+    await game.begin(1);
     return await game.run(([setup, each, warmUp, frames]) => {
       eval(`(${setup})`)();
       each = eval(`(${each})`);
@@ -47,13 +47,11 @@ async function main() {
   if (ref) versions.unshift([ref.slice(-12), checkOut(ref)]);
   const browser = await launch({ uncapped: true }), rows = [];
   for (const name of SITUATIONS) {
-    for (const draw3D of [true, false]) {
-      for (const [version, root] of versions) {
-        // The better of two, to leave out the work of other programs
-        const runs = [await measure(browser, root, name, draw3D), await measure(browser, root, name, draw3D)];
-        const best = key => Math.min(...runs.map(run => run[key])).toFixed(2);
-        rows.push({ situation: name, look: draw3D ? '3D' : '2D', version, 'step ms': best('step'), 'draw ms': best('draw'), fps: Math.round(Math.max(...runs.map(run => run.fps))) });
-      }
+    for (const [version, root] of versions) {
+      // The better of two, to leave out the work of other programs
+      const runs = [await measure(browser, root, name), await measure(browser, root, name)];
+      const best = key => Math.min(...runs.map(run => run[key])).toFixed(2);
+      rows.push({ situation: name, version, 'step ms': best('step'), 'draw ms': best('draw'), fps: Math.round(Math.max(...runs.map(run => run.fps))) });
     }
   }
   console.table(rows);

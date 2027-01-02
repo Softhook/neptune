@@ -105,36 +105,8 @@ const Menus = (() => {
     pop();
   }
 
-  // Draws the 3D stage, or a plain version when 3D is off
-  function backdrop(stage) {
-    if (Scene3D.active) {
-      Scene3D.drawStage(stage);
-      return;
-    }
-    background(0);
-    push();
-    imageMode(CENTER);
-    if (stage.planet === 'earth') translate(width / 2, height / 2);
-    else translate(width, 0);
-    rotate(gameFrame * 0.0005);
-    image(stage.planet === 'earth' ? earthImage : neptuneImage, 0, 0);
-    pop();
-    lettering(stage.lettering || []);
-  }
-
-  // Solid letters over whatever has been drawn so far, or flat ones when 3D is off
-  function lettering(lines) {
-    if (Scene3D.active) {
-      Scene3D.drawStage({ lettering: lines });
-      return;
-    }
-    for (const { text: words, y, size } of lines) {
-      let fitted = size;
-      while (widthOf(words, fitted) > width * 0.86) fitted *= 0.95;
-      write(words.toLowerCase(), width / 2, height / 2 - y, fitted, GOLD, CENTER);
-      write(words, width / 2, height / 2 - y, fitted, WHITE, CENTER);
-    }
-  }
+  // Solid letters over whatever has been drawn so far
+  const lettering = lines => Scene3D.drawStage({ lettering: lines });
 
   function shade(strength) {
     noStroke();
@@ -152,7 +124,7 @@ const Menus = (() => {
   }
 
   function title(version) {
-    backdrop({ planet: 'neptune', flyers: 'chase', lettering: [{ text: 'NEPTUNE', y: 40, size: 200 }] });
+    Scene3D.drawStage({ planet: 'neptune', flyers: 'chase', lettering: [{ text: 'NEPTUNE', y: 40, size: 200 }] });
     const middle = width / 2;
     write('CHRISTIAN NOLD + SEBASTIAN NOLD BORASCHI', middle, height / 2 + 125, 25, WHITE, CENTER);
     write(version.toUpperCase(), middle, height / 2 + 162, 12, SOFT, CENTER);
@@ -195,7 +167,7 @@ const Menus = (() => {
   const COLUMNS = [96, 96, 62]; // Room for the keys in each panel
 
   function start() {
-    backdrop({ planet: 'neptune' });
+    Scene3D.drawStage({ planet: 'neptune' });
     shade(0.3);
     lettering([{ text: 'NEPTUNE', y: 395, size: 92 }]);
     const wide = Math.min(1240, width - 60), left = (width - wide) / 2, gap = 20;
@@ -237,7 +209,7 @@ const Menus = (() => {
   }
 
   function victory() {
-    backdrop({ planet: 'earth', flyers: 'escort', lettering: [{ text: 'VICTORY', y: 385, size: 120, color: '#cf9a42' }] });
+    Scene3D.drawStage({ planet: 'earth', flyers: 'escort', lettering: [{ text: 'VICTORY', y: 385, size: 120, color: '#cf9a42' }] });
     const ctx = drawingContext, dusk = ctx.createLinearGradient(0, height * 0.6, 0, height);
     dusk.addColorStop(0, 'rgba(2, 3, 8, 0)');
     dusk.addColorStop(0.45, 'rgba(2, 3, 8, 0.75)');
@@ -267,6 +239,14 @@ const Menus = (() => {
     panel(width / 2 - 320, height / 2 - 110, 640, 220, { line: RED });
     write('SOMETHING WENT WRONG', width / 2, height / 2 - 35, 32, RED, CENTER);
     write('PRESS ANY KEY TO RESTART', width / 2, height / 2 + 35, 18, WHITE, CENTER);
+  }
+
+  // The browser can't draw in 3D, so there is no game to go on to
+  function unsupported() {
+    background(10, 12, 14);
+    panel(width / 2 - 380, height / 2 - 110, 760, 220, { line: RED });
+    write('NO 3D GRAPHICS', width / 2, height / 2 - 35, 32, RED, CENTER);
+    write('TURN ON WEBGL IN THIS BROWSER, OR TRY ANOTHER ONE', width / 2, height / 2 + 35, 18, WHITE, CENTER);
   }
 
   // --- Upgrades ---
@@ -306,5 +286,5 @@ const Menus = (() => {
     pop();
   }
 
-  return { loading, title, start, gameOver, victory, error, upgradeList, notice: showNotice };
+  return { loading, title, start, gameOver, victory, error, unsupported, upgradeList, notice: showNotice };
 })();

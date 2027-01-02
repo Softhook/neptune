@@ -8,15 +8,6 @@ class Shield {
     this.health = 100;
   }
 
-  draw() {
-    push();
-    noFill();
-    stroke(0, 100, 255);
-    strokeWeight(2);
-    arc(this.pos.x, this.pos.y, this.radius * 2, this.radius * 2, PI, TWO_PI);
-    pop();
-  }
-
   takeDamage(amount) {
     this.health -= amount;
   }
@@ -40,10 +31,5 @@ class Shield {
         Shield.shields.splice(i, 1);
       }
     }
-  }
-
-  static drawShields() {
-    if (Scene3D.active) return;
-    drawInView(Shield.shields, shield => shield.radius);
   }
 }

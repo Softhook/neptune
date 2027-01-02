@@ -20,14 +20,3 @@ function freezeBurst(source) {
   for (const worm of AlienWorm.worms) if (inRing(worm.segments[0].pos)) worm.freeze(source.freezeDuration);
   soundManager.play('turretFreezeBurst');
 }
-
-// The ring in the 2D look, shrinking and fading
-function drawBurst(source, [r, g, b] = [100, 100, 255], thickness = 3) {
-  if (source.currentBurstFrame <= 0 || Scene3D.active) return;
-  const left = source.currentBurstFrame / source.burstDefenseAnimationFrames;
-  noFill();
-  stroke(r, g, b, 255 * left);
-  strokeWeight(thickness * left);
-  ellipse(source.pos.x, source.pos.y, source.burstDefenseRadius * (1 - left) * 2);
-  noStroke();
-}

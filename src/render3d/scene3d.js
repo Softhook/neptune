@@ -1,9 +1,8 @@
 // Low-poly 2.5D renderer.
 //
-// The game still runs in 2D. This file draws the same state as 3D geometry, with all play on
+// The game itself is played in two dimensions. This file draws it as 3D geometry, with all play on
 // the plane z = 0. The camera looks straight ahead through a shifted lens, so anything at z = 0
-// lands on exactly the same pixel as its 2D position. Objects that have not been converted yet
-// can therefore be drawn by p5 on top and still line up.
+// lands on exactly the pixel of its position. Health bars and text are drawn on top by p5, and line up.
 //
 // At key moments camera3d.js moves the camera in and round to one side. Then the two no longer line up,
 // and whatever p5 draws on top has to ask spotOf() where things are.
@@ -12,7 +11,7 @@
 // z points towards the player.
 //
 // Rules: read game state, never change it, and never call p5's random() or noise(), which would
-// alter the simulation. Without WebGL, `active` is false and the original 2D look is used.
+// alter the simulation. Without WebGL, `isReady` stays false and the game can't be played.
 const Scene3D = (() => {
   const LENS = 1570;          // Camera distance from the plane of play
   const EYE_HEIGHT = 650;     // Camera height. The horizon sits at this height on screen
@@ -49,7 +48,6 @@ const Scene3D = (() => {
   const HAZE = 0.42;          // Least amount of haze over the distant hills, which sets them apart from the ground you can hit
 
   let ready = false;
-  let enabled = true;
   let renderer, scene, camera, fog, sun, hemi, engineLight, blastLight, boltLight;
   let land = [], landWidth = 0; // Every piece of ground, and the world width it was built for
   let strips = [], ground = null; // The ground as it was last drawn, see measureGround
@@ -756,7 +754,7 @@ const Scene3D = (() => {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch (error) {
-      console.warn('3D graphics unavailable, using the 2D look:', error);
+      console.warn('3D graphics unavailable:', error);
       return;
     }
     renderer.shadowMap.enabled = true;
@@ -928,11 +926,10 @@ const Scene3D = (() => {
     drawSky,
     drawLens,
     sendBack,
-    get active() { return ready && enabled && !renderer.getContext().isContextLost(); },
-    toggle() { enabled = !enabled; },
+    get isReady() { return ready; }, // False in a browser that can't do 3D graphics
 
     // Where a position in the game is on screen, apart from any shaking of the ground, while the camera has
-    // moved in. Null when everything is where the 2D game has it
+    // moved in. Null when that is simply its position, less cameraOffset
     spotOf(pos) {
       if (!Camera3D.active) return null;
       const spot = project(pos.x, VIEW_HEIGHT - pos.y, 0);
@@ -942,7 +939,7 @@ const Scene3D = (() => {
     terrainChanged() { terrainDirty = true; Water3D.groundChanged(); },
 
     // Everything in 3D, in one picture
-    drawTerrain(shakeX = 0, shakeY = 0) {
+    drawWorld(shakeX = 0, shakeY = 0) {
       if (landWidth !== worldWidth) buildLand();
       updateStains();
       if (terrainDirty) updateGround();

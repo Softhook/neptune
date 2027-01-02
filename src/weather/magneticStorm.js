@@ -57,25 +57,6 @@ class MagneticStorm {
     }
   }
 
-  draw() {
-    if (this.isActive && !Scene3D.active) {
-      push();
-      colorMode(HSB, 360, 100, 100, 255);
-      strokeWeight(2);
-
-      for (let i = 0; i < this.particles.length; i++) {
-        const particle = this.particles[i];
-        if (isInView(particle.pos, particle.size)) {
-          const hue = (noise(particle.pos.x * 0.01, particle.pos.y * 0.01, gameFrame * 0.02) * 360 + gameFrame * 0.5) % 360;
-          stroke(hue, 80, 100, this.alpha);
-          line(particle.pos.x, particle.pos.y, particle.prevPos.x, particle.prevPos.y);
-        }
-      }
-
-      pop();
-    }
-  }
-
   deactivate() {
     this.isActive = false;
     announcer.speak('Magnetic Anomaly has gone.', 0, 2);
@@ -85,15 +66,12 @@ class MagneticStorm {
 class MagneticParticle extends Entity {
   constructor(x, y) {
     super(createVector(x, y), createVector(0, 0), 2);
-    this.prevPos = this.pos.copy();
     this.noiseScale = 0.005;
     this.noiseStrength = 5;
     this.maxSpeed = 3;
   }
 
   update() {
-    this.prevPos = this.pos.copy();
-
     const n = noise(this.pos.x * this.noiseScale, this.pos.y * this.noiseScale, gameFrame * 0.01);
     const angle = TWO_PI * n;
     const force = p5.Vector.fromAngle(angle).mult(this.noiseStrength);

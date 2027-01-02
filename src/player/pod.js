@@ -14,13 +14,6 @@ class Pod extends Entity {
     return this.pickedUpByShip || this.pickedUpByAlien || this.pickedUpByAstronaut;
   }
 
-  draw() {
-    if (!Scene3D.active && isInView(this.pos, this.size) && !this.pickedUpByAlien && !this.pickedUpByAstronaut) {
-      fill(255, 0, 0);
-      ellipse(this.pos.x, this.pos.y, this.size, this.size);
-    }
-  }
-
   updatePickupState(pickedUpBy) {
     this.pickedUpByShip = pickedUpBy === 'ship';
     this.pickedUpByAlien = pickedUpBy === 'alien';

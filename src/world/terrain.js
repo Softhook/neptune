@@ -1,6 +1,3 @@
-const MOON_SURFACE_DAY = [0, 0, 255];
-const MOON_SURFACE_NIGHT = [0, 0, 50];
-
 const SURFACE_STEP = 5; // Distance between the points of new ground
 const STEEPEST = 2.2; // Loose rock slides down anything steeper, so there are never needles or slots
 
@@ -285,76 +282,4 @@ function getCachedSurfaceYAtX(x) {
 function clearTerrainCache() {
   Scene3D.terrainChanged();
   terrainCache.clear();
-}
-
-function drawSurface(shakeX = 0, shakeY = 0) {
-  if (Scene3D.active) {
-    Scene3D.drawTerrain(shakeX, shakeY);
-    return;
-  }
-
-  drawSea();
-  noStroke();
-
-  // Draw moon surface - only draw points within view for performance
-  const surfaceColor = getMoonSurfaceColor();
-  fill(surfaceColor);
-  beginShape();
-  const step = surfaceStep(),
-    last = Math.ceil((viewRight + 50) / step);
-  vertex(viewLeft - 50, height);
-  for (let i = Math.floor((viewLeft - 50) / step); i <= last; i++) {
-    vertex(i * step, surfacePoint(i).y);
-  }
-  vertex(viewRight + 50, height);
-  endShape();
-}
-
-function getMoonSurfaceColor() {
-  const cycleEffect = (sin(dayNightCycle * TWO_PI) + 1) / 2; // Range 0 to 1
-  return color(
-    lerp(MOON_SURFACE_NIGHT[0], MOON_SURFACE_DAY[0], cycleEffect),
-    lerp(MOON_SURFACE_NIGHT[1], MOON_SURFACE_DAY[1], cycleEffect),
-    lerp(MOON_SURFACE_NIGHT[2], MOON_SURFACE_DAY[2], cycleEffect)
-  );
-}
-
-function drawClusterOverlays() {
-  noStroke();
-  const clusterRadius = 100;
-  const alpha = 100; // Constant alpha (map result is always 100 with identical min/max)
-
-  // Pre-calculate angle step vertices (shared across all clusters/rings)
-  const angleStep = 0.1;
-
-  for (let i = 0; i < AlienPlant.clusterCenters.length; i++) {
-    const center = AlienPlant.clusterCenters[i];
-
-    // Skip clusters outside view (with buffer for partial visibility)
-    if (center.x + clusterRadius < viewLeft || center.x - clusterRadius > viewRight) {
-      continue;
-    }
-
-    // Extract color components once
-    const r = red(center.color);
-    const g = green(center.color);
-    const b = blue(center.color);
-
-    // Draw gradient rings from outside to inside
-    for (let radius = clusterRadius; radius > 0; radius -= 10) {
-      const interAlpha = map(radius, 0, clusterRadius, alpha, 0);
-      fill(r, g, b, interAlpha);
-
-      beginShape();
-      // Cache surface lookups for this ring
-      for (let a = 0; a < TWO_PI; a += angleStep) {
-        const cosA = cos(a);
-        const sinA = sin(a);
-        const x = center.x + cosA * radius;
-        const y = getCachedSurfaceYAtX(x) - sinA * radius * 0.5;
-        vertex(x, y);
-      }
-      endShape(CLOSE);
-    }
-  }
 }

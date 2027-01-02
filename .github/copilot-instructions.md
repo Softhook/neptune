@@ -13,10 +13,10 @@ The game is plain scripts that share one global scope, listed in `index.htm` in 
 - `src/world/` - the looping world and its distances (`loop.js`), the ground, the sky, reeds and place names
 - `src/game/` - one step of play (`update.js`), starting again (`reset.js`), keys (`input.js`), saving (`saveGame.js`, `savedThings.js`)
 - `src/player/`, `src/bases/`, `src/aliens/`, `src/weather/`, `src/missions/` - a file for each kind of thing
-- `src/effects/` - explosions, particles, freezing bursts, and `createSprite()` for pictures that are painted once
+- `src/effects/` - explosions, particles and freezing bursts
 - `src/audio/` - sound effects, music, wind, spoken announcements and the story they tell
 - `src/ui/` - `view.js` (camera and draw order), `hud.js`, `menus.js` (every screen outside play, drawing only)
-- `src/render3d/` - the 3D look: `scene3d.js` (renderer, terrain, lights), `maths3d.js` (small sums they share), `models3d.js` (models built in code), `objects3d.js` (which thing uses which model), `weather3d.js`, `effects3d.js`, `blasts3d.js` (see-through fire, smoke and exhaust), `ships3d.js` (the designs of the player's ship, and what is bolted on to them), `bosses3d.js`, `stage3d.js` (title and victory screens)
+- `src/render3d/` - everything you see of the world: `scene3d.js` (renderer, terrain, lights), `maths3d.js` (small sums they share), `models3d.js` (models built in code), `objects3d.js` (which thing uses which model), `weather3d.js`, `effects3d.js`, `blasts3d.js` (see-through fire, smoke and exhaust), `ships3d.js` (the designs of the player's ship, and what is bolted on to them), `bosses3d.js`, `stage3d.js` (title and victory screens)
 - `lib/` - p5.js and Three.js
 - `tests/` - see Testing below
 - `freeflight/` - Separate prototype of flying freely in full 3D. Shares only `lib/three.min.js`, `maths3d.js` and `models3d.js` from `src/render3d/`, and `assets/` with the game
@@ -27,15 +27,15 @@ A variable used by several files belongs in `core/state.js`. Put a new file in `
 - `stepSimulation()` runs exactly 60 times per second of play, whatever the frame rate. Count time in steps (`gameFrame`) or with `GameTimer` (`GameTimer.now` is the game time in ms), never with `frameCount` or `millis()`.
 - **Draw code never changes game state**, and 3D code never calls p5's `random()` or `noise()`, which would alter the simulation.
 - The view is always 960 units tall (`VIEW_HEIGHT`) and scaled to the window. Don't use `windowWidth` or `windowHeight` in game logic.
-- Play happens on the plane z = 0, where a 3D position lands on exactly the same pixel as its 2D position. In 3D, y is flipped: `VIEW_HEIGHT - pos.y`.
+- Play happens on the plane z = 0, where a 3D position lands on exactly the pixel of its position. In 3D, y is flipped: `VIEW_HEIGHT - pos.y`.
 - The world is a loop, `worldWidth` units round. Positions can be any number. Never compare them with 0 or `worldWidth`: use `wrapDx`, `worldDist`, `closestTo` and `vectorTo` from `world/loop.js`, and add new kinds of object to `wrapWorld()`.
-- When `Scene3D.active` is false (no WebGL, or switched off with V), the original 2D `draw()` methods are used. Keep both working.
+- The world is only drawn in 3D. p5 draws the sky behind it, and the health bars, text and menus over it. Without WebGL, `gameState` is `'unsupported'` and only a message shows.
 
-To give a new entity a 3D look, add a model to `models3d.js` and an entry to the table in `objects3d.js`, and skip its 2D drawing when `Scene3D.active` is true.
+To show a new entity, add a model to `models3d.js` and an entry to the table in `objects3d.js`. Use `drawAt()` for anything p5 draws over it, such as a health bar.
 
 The 3D look is dirty and gloomy: diseased creatures and worn machinery, not bright toys. `partMaterial()` in `scene3d.js` drains and dirties the colour of every lit part, so choose its colour a little brighter than it should end up. Glowing parts (`glow: true`) skip this: keep them few, small and dull. Avoid round white eyes, saucers, domes and pure colours. `Scene3D.drawLens()` adds the dark corners and film grain. Keep it murky rather than black: there should still be colour and light.
 
-Copying the 3D picture on to the p5 canvas, and sums done for every pixel, are the slow parts on a large screen, and `npm run bench` does not show the graphics card's share. Render everything into one picture and copy it once (`drawTerrain()`), and take noise from `noiseMap` instead of working it out in a shader.
+Copying the 3D picture on to the p5 canvas, and sums done for every pixel, are the slow parts on a large screen, and `npm run bench` does not show the graphics card's share. Render everything into one picture and copy it once (`drawWorld()`), and take noise from `noiseMap` instead of working it out in a shader.
 
 ### Entity System Patterns
 All game entities inherit from `Entity` base class with `pos`, `vel`, `size` properties. Key patterns:
@@ -52,7 +52,7 @@ All game entities inherit from `Entity` base class with `pos`, `vel`, `size` pro
 ### Control System
 **Ship mode**: Left/Right=steer, Up=thrust, Space=shoot, Down=bomb, A=parachute, D=deploy base
 **Walking mode**: Arrow keys=movement, Z=jump, Space=hold bomb throw, T=turret, S=shield, R=drill rig
-**Universal**: X=toggle ship/walking, Q=wingman, W=missile, L=drone, E=walker robot, U=upgrades, V=3D on/off, C=change ship design, F5/F6=save/load
+**Universal**: X=toggle ship/walking, Q=wingman, W=missile, L=drone, E=walker robot, U=upgrades, C=change ship design, F5/F6=save/load
 
 ## Critical Development Workflows
 
@@ -61,7 +61,7 @@ When adding entities:
 1. Inherit from `Entity` class
 2. Add to appropriate static collection (`EntityType.entities = []`)
 3. To save it, describe it in `SAVED_KINDS` and add its list to `SAVED_LISTS`
-4. Add update calls to `updateGame()` and draw calls to `ui/view.js`
+4. Add update calls to `updateGame()`, and a model (see Simulation and Rendering)
 5. Empty its collection in `clearWorld()`, and add it to `wrapWorld()`
 6. Loop over a copy (`[...list]`) if updating one may remove it from its list
 
@@ -153,7 +153,7 @@ Install once with `npm install`. The tests need Chrome, and play the game in it 
 - `npm test` - everything, in about a minute
 - `node --test tests/missions.test.js` - one file
 - `npm run lint` - misspelt and unused names
-- `npm run compare` - plays 91 scenarios in the last commit and in this folder, with the same random numbers, and reports the first difference in each. Use it after a change that should not alter the game
+- `npm run compare` - plays every scenario in the last commit and in this folder, with the same random numbers, and reports the first difference in each. Use it after a change that should not alter the game
 - `npm run bench -- main` - speed, next to a branch or commit
 
 Tests run their code inside the page, where `Lab` (`tests/support/in-page.js`) moves the game on step by step. Add new situations to `tests/support/scenarios.js`: drawing, speed and comparison all use them.
@@ -163,7 +163,7 @@ Use browser DevTools for debugging and performance profiling:
 - **Console** (F12): View debug logs and errors
 - **Performance tab**: Profile frame rendering and identify bottlenecks
 - **Sources tab**: Set breakpoints for debugging game logic
-- Monitor functions: `drawGame()`, `updateGame()`, `Bullet.drawBullets()`, `Alien.updateAliens()`
+- Monitor functions: `drawGame()`, `updateGame()`, `Scene3D.drawWorld()`, `Alien.updateAliens()`
 
 ## Common Gotchas
 - **Energy bounds**: Always check `energy = Math.min(energy, maxEnergy)` after modifications
@@ -198,7 +198,7 @@ debug.error("error");         // Error tracking with history
 - **Minimal changes**: Only modify what's necessary to implement the feature
 - **Preserve existing behavior**: Don't break unrelated functionality
 - **Follow patterns**: Use existing code patterns (Entity inheritance, static collections, etc.)
-- **Test**: Add a test, run `npm test`, and look at the result in both the 2D and 3D look
+- **Test**: Add a test, run `npm test`, and look at the result
 
 ### When Fixing Bugs
 - **Identify root cause**: Understand why the bug occurs before fixing

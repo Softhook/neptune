@@ -83,53 +83,6 @@ class QuantumStorm {
     }
   }
 
-  draw() {
-    if (this.isActive && !Scene3D.active) {
-      push();
-      blendMode(ADD);
-      noFill();
-      strokeWeight(1.5);
-
-      // Pre-calculate triangle stroke color
-      const triangleStrokeAlpha = this.alpha * 0.8;
-
-      this.quantumParticles.forEach(particle => {
-        if (isInView(particle.pos, particle.size)) {
-          // Draw glowing triangle with rotation
-          push();
-          translate(particle.pos.x, particle.pos.y);
-          rotate(particle.rotation);
-          stroke(190, 100, 100, triangleStrokeAlpha);
-          triangle(-particle.size, -particle.size, particle.size, -particle.size, 0, particle.size);
-          pop();
-
-          // Draw connection lines to vortices
-          const maxDistSq = 150 * 150; // Pre-calculate squared distance for comparison
-          for (let i = 0; i < this.vortexPoints.length; i++) {
-            const vortex = this.vortexPoints[i];
-            const distSq = distanceSq(vortex, particle.pos);
-
-            if (distSq < maxDistSq) {
-              const dist = Math.sqrt(distSq);
-              stroke(280, 100, map(dist, 0, 150, 100, 30), this.alpha * 0.3);
-              line(particle.pos.x, particle.pos.y, vortex.x, vortex.y);
-            }
-          }
-        }
-      });
-
-      // Draw vortex effects - batch fill/noStroke outside loop
-      fill(280, 100, 100, this.alpha * 0.2);
-      noStroke();
-      for (let i = 0; i < this.vortexPoints.length; i++) {
-        const vortex = this.vortexPoints[i];
-        ellipse(vortex.x, vortex.y, 30, 30);
-      }
-
-      pop();
-    }
-  }
-
   isShipNearParticle(particle) {
     // Check if the ship is near the particle - use squared distance
     const dx = wrapDx(ship.pos.x - particle.pos.x);
