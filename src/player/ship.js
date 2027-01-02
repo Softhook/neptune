@@ -105,7 +105,7 @@ class Ship extends Entity {
   }
 
   constrainToWorld() {
-    this.pos.y = constrain(this.pos.y, 20, height);
+    this.pos.y = constrain(this.pos.y, 20, GROUND_BOTTOM);
   }
 
   thrust() {

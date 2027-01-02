@@ -56,7 +56,12 @@ function strains(first, last) {
   carryStrain(hanging, first);
   findBridges(hanging, first);
   hanging.forEach((pieces, n) => {
-    for (const piece of pieces) if (piece.strain !== Infinity) piece.strain = Math.min(piece.strain, roomStrain(piece, n));
+    for (const piece of pieces) {
+      if (piece.strain === Infinity) continue;
+      piece.strain = Math.min(piece.strain, roomStrain(piece, n, piece.tall));
+      // Looking for shafts is slow, so only where it could make a difference
+      if (piece.strain > 0.9) piece.strain = Math.min(piece.strain, roomStrain(piece, n, roomHeight(hanging, piece, n)));
+    }
   });
   findBrows(hanging, first);
   return hanging;
@@ -158,9 +163,25 @@ function findBridges(hanging, first) {
   for (const piece of hanging.flat()) piece.bridge = whole(piece.slab);
 }
 
+// How high the room under a piece is: the most that it is over a stretch wider than a shaft. The rock on both sides of a
+// shaft is near enough to hold what is over it, so its depth doesn't count. Under a bridge what is beside it may only be
+// rubble, and that doesn't help
+const SHAFT = 20; // The widest, in points
+const UNEVEN = 1.15; // A floor that is only this much deeper in places is rough, and not a shaft
+function roomHeight(hanging, { bottom, tall, bridge }, n) {
+  const heights = [];
+  for (let m = n - SHAFT; m <= n + SHAFT; m++) {
+    const near = (hanging[m] || []).filter(piece => Math.abs(piece.bottom - bottom) < 70).map(piece => piece.tall);
+    heights.push(near.length ? Math.max(...near) : bridge.isHeld ? 0 : tall);
+  }
+  let highest = 0;
+  for (let from = 0; from <= SHAFT; from++) highest = Math.max(highest, Math.min(...heights.slice(from, from + SHAFT + 1)));
+  return Math.min(tall, highest * UNEVEN);
+}
+
 // How strained a roof is that the rock in front and behind helps to carry. A bridge without solid rock at either end is the
 // worse the longer it is, or a hill could stand on nothing. It gives way in the middle, and the rubble holds up the rest
-function roomStrain({ top, bottom, tall, bridge: { from, to, isHeld, pillars = 0 } }, n) {
+function roomStrain({ top, bottom, bridge: { from, to, isHeld, pillars = 0 } }, n, tall) {
   const free = isHeld ? 0 : Math.max(0, to - from - 3 * pillars) * surfaceStep();
   const offMiddle = Math.abs(n - (from + to) / 2) / Math.max(1, (to - from) / 2);
   return (tall / TALLEST_ROOM) * (1 + 10 / (bottom - top)) + (free / LONGEST_BRIDGE) * Math.max(0, 1 - 2 * offMiddle);

@@ -49,7 +49,7 @@ function updateViewBoundaries() {
   viewLeft = cameraOffset;
   viewRight = cameraOffset + width;
   viewTop = 0;
-  viewBottom = height;
+  viewBottom = GROUND_BOTTOM;
 }
 
 // Scale the fixed-height view to fill the window, letterboxing extreme aspect ratios

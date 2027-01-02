@@ -139,8 +139,8 @@ class Astronaut extends Entity {
       this.pos.y = this.size / 2;
       this.vel.y = 0; // Stop upward movement when hitting top boundary
     }
-    if (this.pos.y > height - this.size / 2) {
-      this.pos.y = height - this.size / 2;
+    if (this.pos.y > GROUND_BOTTOM - this.size / 2) {
+      this.pos.y = GROUND_BOTTOM - this.size / 2;
       this.vel.y = 0; // Stop downward movement when hitting bottom boundary
     }
   }

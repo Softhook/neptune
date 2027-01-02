@@ -47,7 +47,7 @@ class DiamondRain {
       if (diamond.update()) {
         diamond.buildSurface();
         DiamondRain.diamonds.splice(i, 1);
-      } else if (diamond.pos.y > height) {
+      } else if (diamond.pos.y > GROUND_BOTTOM) {
         DiamondRain.diamonds.splice(i, 1);
       }
     }

@@ -58,7 +58,8 @@ class GroundShaker {
     let sum = 0;
     for (let k = -points; k <= points; k++) sum += surfacePoint(k).y;
     for (let i = 0; i < moonSurface.length - 1; i++) {
-      heights[i] = newHeight(moonSurface[i].y, sum / (points * 2 + 1));
+      const { y } = moonSurface[i];
+      heights[i] = Math.min(newHeight(y, sum / (points * 2 + 1)), Math.max(y, height)); // Valleys don't sink out of sight by themselves
       sum += surfacePoint(i + points + 1).y - surfacePoint(i - points).y;
     }
     heights.forEach((y, i) => {

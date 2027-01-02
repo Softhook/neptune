@@ -391,7 +391,7 @@ const wins = {
     }
   },
   wormHunt: i => {
-    if (i === 100) { AlienWorm.spawnWorm(Nest.nests[0]); AlienWorm.worms.push(new AlienWorm(createVector(ship.pos.x + 900, 700), color(0, 200, 0))); }
+    if (i === 100) { AlienWorm.spawnWorm(Nest.nests[0]); AlienWorm.worms.push(new AlienWorm(createVector(ship.pos.x + 900, 700), color(0, 200, 0), 1)); }
     if (i === 300) for (const worm of [...AlienWorm.worms]) worm.takeDamage(1e6);
   },
   alienPlant_Infestation: i => {

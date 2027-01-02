@@ -26,8 +26,9 @@ const Scene3D = (() => {
   // lower than the line as the camera sees it, so nothing in front can hide it, and nothing behind can be taken for it.
   //   each  about how many points of the ground one column of facets covers
   const LIP = { each: 1, rows: [20, 7, 0, -8, -30] };
-  const FRONT_SLOPE = { each: 3, rows: [480, 455, 400, 345, 295, 250, 210, 174, 142, 114, 89, 67, 48, 31, 17, 6] };
+  const FRONT_SLOPE = { each: 3, rows: [500, 480, 455, 400, 345, 295, 250, 210, 174, 142, 114, 89, 67, 48, 31, 17, 6] };
   const BACK_SLOPE = { each: 6, rows: [-14, -50, -95, -160, -250] };
+  const SKIRT = { 500: 2400, 480: 500 }; // How much further down the front edge hangs, for when the camera follows the player down
   const REACH = 240;          // How far a change to the ground can show to either side
 
   const FRONT_LAYER = 1;      // Creatures and shots are drawn again in front of the hills and bosses, and the ship in front of those
@@ -112,8 +113,9 @@ const Scene3D = (() => {
       rock = mixColor(rock, look.rock, strength);
       frost = mixColor(frost, look.top, strength);
     }
-    const line = smooth(26, 2, Math.abs(z)) * 0.5, level = smooth(0.62, 0.96, upness) * mix(0.5, 0.1, smooth(10, 260, Math.abs(z)));
-    const shade = z > 0 ? mix(1, 0.36, smooth(15, 330, z)) : 0.9; // Darker in front, so the line stands out
+    const line = smooth(26, 2, Math.abs(z)) * 0.5, level = smooth(0.62, 0.96, upness) * mix(0.5, 0.1, smooth(10, 260, Math.abs(z))) * mix(1, 0.2, smooth(-50, -600, y)); // Little frost deep down
+    // Darker in front, so the line stands out. Except far below, where there would be nothing but black
+    const shade = SKIRT[z] ? 1.9 : z > 0 ? mix(1, 0.36, smooth(15, 330, z)) : 0.9;
     return stained(mixColor(rock, frost, Math.min(0.85, line + level)), x, z).map(v => v * shade);
   }
 
@@ -292,7 +294,7 @@ const Scene3D = (() => {
   }
 
   function slopePoint(i, z) {
-    const x = i * ground.step, away = Math.abs(z), edge = z === FRONT_SLOPE.rows[0], height = ring(ground.heights, i);
+    const x = i * ground.step, away = Math.abs(z), skirt = SKIRT[z] || 0, height = ring(ground.heights, i);
     const level = mix(mix(height, ring(ground.soft, i), smooth(0, 70, away)), ring(ground.broad, i), smooth(50, 330, away));
     const landmark = landmarkAt(x), strength = landmark ? landmarkStrength(landmark.across) : 0;
     const smoothness = landmark ? 1 - strength * (1 - (ROUGHNESS[landmark.kind] ?? 1)) : 1;
@@ -303,8 +305,8 @@ const Scene3D = (() => {
       + (lumps(x, z, 19, 40) - 0.5) * Math.min(14, away * 0.35);
     const fall = (0.35 + 0.27 * smooth(0, 120, z)) * (landmark ? 1 - strength * (LEVEL[landmark.kind] || 0) : 1);
     const limit = hiddenBelow(mix(height, ring(ground.lowest, i), smooth(20, 110, z)), z) - 2 - z * 0.15;
-    const jitter = edge ? 0 : (hash((((i % ground.heights.length) + ground.heights.length) % ground.heights.length) * 1.3 + z * 0.37) - 0.5) * 10 * smooth(5, 60, z);
-    return [x + jitter, Math.min(level - away * fall + rough * smoothness, limit) - (edge ? 500 : 0), z + jitter * Math.min(1, away / 100)];
+    const jitter = skirt ? 0 : (hash((((i % ground.heights.length) + ground.heights.length) % ground.heights.length) * 1.3 + z * 0.37) - 0.5) * 10 * smooth(5, 60, z);
+    return [x + jitter, Math.min(level - away * fall + rough * smoothness, limit) - skirt, z + jitter * Math.min(1, away / 100)];
   }
 
   // Draws the changed parts of the ground again

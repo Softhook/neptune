@@ -173,6 +173,43 @@ describe('caves', { concurrency: 3 }, () => {
     assert.ok(r.entered > 0, 'none came in');
   }));
 
+  test('bombs dig down far below the screen, and the cave above holds', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2500);
+      const stay = y => hover(2300, y), floor = () => groundUnder({ x: 2300, y: 725 }), { roof } = airAt({ x: 2300, y: 725 });
+      for (let n = 0; n < 60; n++) {
+        blastRock(createVector(2300 + (n % 3 - 1) * 12, floor() - 4), createVector(0, 4), 30, { width: 60, depth: 25 });
+        Lab.step(10, stay(725));
+      }
+      Lab.step(600, stay(725));
+      const deep = floor();
+      for (let i = 0; i < 60; i++) { Lab.step(4, stay(deep - 40)); Lab.frame(); }
+      return { deep, bottom: GROUND_BOTTOM, roof: airAt({ x: 2300, y: 725 }).roof - roof, ship: ship.pos.y, isRock: isRock(ship.pos), onScreen: screenSpot(ship.pos).y / height, drawn: Caves3D.hasWalls(Math.round(2300 / surfaceStep())) };
+    });
+    assert.ok(r.deep > r.bottom - 100 && Math.abs(r.roof) < 1, JSON.stringify(r));
+    assert.ok(Math.abs(r.ship - r.deep) < 50 && !r.isRock && r.drawn && r.onScreen > 0.4 && r.onScreen < 0.8, JSON.stringify(r));
+  }));
+
+  test('worms crawl into a cave, turn round at its end and come out again', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2250);
+      Lab.step(60, hover());
+      const worm = new AlienWorm(createVector(1950, 745), color(99), 1), [{ pos }] = worm.segments;
+      worm.speed = 2;
+      let inside = 0, inRock = 0, deepest = 0;
+      for (let i = 0; i < 400; i++) {
+        worm.crawl(worm.speed);
+        if (isUnderground(pos)) inside++;
+        if (isRock(pos)) inRock++;
+        deepest = Math.max(deepest, pos.x);
+      }
+      return { inside, inRock, deepest, x: pos.x, direction: worm.direction };
+    });
+    assert.ok(r.inside > 50 && r.deepest > 2200 && r.deepest < 2300, JSON.stringify(r));
+    assert.equal(r.inRock, 0);
+    assert.ok(r.direction === -1 && r.x < 2000, JSON.stringify(r));
+  }));
+
   test('a missile fired in a cave flies along it, whichever way the ship leans', inHill(async ({ run }) => {
     const r = await run(() => {
       tunnel(2400);

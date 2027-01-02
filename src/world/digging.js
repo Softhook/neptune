@@ -2,7 +2,7 @@
 // cracks or needles stay behind.
 
 const THINNEST_ROCK = 9;   // Anything thinner crumbles
-const DEEPEST = 940;       // Nothing digs lower than this
+const DEEPEST = GROUND_BOTTOM - 20; // Nothing digs lower than this
 const TIGHTEST_AIR = 7;    // Lower gaps than this are filled with rubble
 
 // Takes away the rock of one point between two heights. Returns whether there was any
@@ -71,9 +71,10 @@ function blastRock(pos, vel, radius, bowl) {
     if (bowl) digCrater(pos, bowl.width, bowl.depth);
     return;
   }
-  // Most of the force of something falling goes into the wall, and not into the floor. So bombs dig caves, and not wells
-  const isFalling = vel.y > 0, into = isAtCliff ? (wallAt(way) ? way : -way) : vel.x / speed;
-  const middle = { x: pos.x + into * radius * 0.45, y: pos.y + (isFalling ? -radius * 0.6 : (vel.y / speed) * radius * 0.35) };
+  // Beside a wall, most of the force of something falling goes into that, and not into the floor. So bombs dig caves, and only
+  // dig down where there is no wall
+  const into = isAtCliff ? (wallAt(way) ? way : -way) : vel.x / speed;
+  const middle = { x: pos.x + into * radius * 0.45, y: pos.y + (vel.y > 0 && isAtCliff ? -radius * 0.6 : (vel.y / speed) * radius * 0.35) };
   digRock(middle, radius);
   for (let n = 0; n < 4 + radius / 6; n++) crumble(pos.x + random(-radius, radius) * 0.5, pos.y + random(-radius, radius) * 0.5);
 }

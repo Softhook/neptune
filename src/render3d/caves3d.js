@@ -12,7 +12,7 @@ const Caves3D = (() => {
   const NOTICE = 190;        // How close to a way in the hill begins to open
   const DEEP = 190;          // How far the cave goes back
   const CELL = 5;            // The size of the cells of the map. The same as the distance between points of the ground
-  const ROWS_UP = VIEW_HEIGHT / CELL + 1;
+  const ROWS_UP = GROUND_BOTTOM / CELL + 1;
   const FARTHEST = 1020;     // The map knows no distance to the sky beyond this
   const AROUND = [[1, 0, 5], [-1, 0, 5], [0, 1, 5], [0, -1, 5], [1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 7]];
 
@@ -102,6 +102,16 @@ const Caves3D = (() => {
   const MARGIN = 84; // How many cells to either side of a cave the map goes on for
   let paintedTops = null; // How high the ground was where the map has been painted, and NaN elsewhere
 
+  // The rows of the map from the highest to the lowest cave between two points, and some more on both sides
+  function rowsOf(from, to, more) {
+    let top = Infinity, bottom = -Infinity;
+    for (let i = from; i <= to; i++) for (const { roof, floor } of surfacePoint(i).hollows || []) {
+      top = Math.min(top, roof);
+      bottom = Math.max(bottom, floor);
+    }
+    return { top: clamp(Math.floor(top / CELL) - more, 0, ROWS_UP - 1), bottom: clamp(Math.ceil(bottom / CELL) + more, 0, ROWS_UP - 1) };
+  }
+
   const wrapCol = i => ((i % cells.count) + cells.count) % cells.count;
 
   // Brings the map up to date around some points. Each cell is CELL units across
@@ -147,16 +157,16 @@ const Caves3D = (() => {
       queue = next;
     }
     // Rock takes the distance to the sky from the cave it is next to. Far enough in that the smoothed edge, and not the
-    // cells, decides where the rock begins. These loops run for every cell, so they are written out
-    const R = ROWS_UP, bottom = R - 1;
+    // cells, decides where the rock begins. These loops run for every cell near a cave, so they are written out
+    const R = ROWS_UP, { top, bottom } = rowsOf(from, to, margin);
     for (let round = 0; round < 3; round++) {
       const before = sky.slice();
-      for (let n = 0, k = 0; n < wide; n++) for (let j = 0; j < R; j++, k++) {
+      for (let n = 0; n < wide; n++) for (let j = top, k = at(n, top); j <= bottom; j++, k++) {
         if (air[k]) continue;
         let least = sky[k];
         for (let m = n ? k - R : k; m <= (n < wide - 1 ? k + R : k); m += R) {
           if (before[m] < least) least = before[m];
-          if (j && before[m - 1] < least) least = before[m - 1];
+          if (j > top && before[m - 1] < least) least = before[m - 1];
           if (j < bottom && before[m + 1] < least) least = before[m + 1];
         }
         sky[k] = least;
@@ -164,15 +174,15 @@ const Caves3D = (() => {
     }
     // How far the nearest cave is: once forwards and once backwards, 5 for a step along and 7 for one across
     for (const way of [1, -1]) {
-      for (let c = 0; c < wide * R; c++) {
-        const k = way > 0 ? c : wide * R - 1 - c, step = c % R; // How far along its column it is, seen from where it starts
+      for (let c = 0; c < wide; c++) for (let step = 0; step <= bottom - top; step++) { // Columns and rows, seen from where it starts
+        const k = way > 0 ? at(c, top + step) : at(wide - 1 - c, bottom - step);
         let least = cave[k];
         if (step) least = Math.min(least, cave[k - way] + 5);
-        if (c >= R) {
+        if (c) {
           const beside = k - way * R;
           least = Math.min(least, cave[beside] + 5);
           if (step) least = Math.min(least, cave[beside - way] + 7);
-          if (step < bottom) least = Math.min(least, cave[beside + way] + 7);
+          if (step < bottom - top) least = Math.min(least, cave[beside + way] + 7);
         }
         cave[k] = least;
       }
@@ -181,7 +191,7 @@ const Caves3D = (() => {
     // Rounds off the steps that come of dividing the rock into cells. Level edges stay where they are
     for (let round = 0; round < 3; round++) {
       const sharp = depth.slice();
-      for (let n = 1; n < wide - 1; n++) for (let j = 1; nextToHollow[n] && j < ROWS_UP - 1; j++) {
+      for (let n = 1; n < wide - 1; n++) for (let j = Math.max(1, top); nextToHollow[n] && j < Math.min(bottom, R - 1); j++) {
         const k = at(n, j);
         // The open ground is drawn as it is. Rounding it off would leave what stands on it in the air
         if (cave[k] < 40) depth[k] = (2 * sharp[k] + sharp[k - ROWS_UP] + sharp[k + ROWS_UP] + 0.5 * (sharp[k - 1] + sharp[k + 1])) / 5;
@@ -263,9 +273,10 @@ const Caves3D = (() => {
     };
     // A little of the sections next to it counts for the shading, so that there is no seam
     const first = which * SECTION, last = Math.min(lap, first + SECTION);
+    const rows = rowsOf(first - 4, last + 4, 4);
     for (let i = first - 2; i < last + 2; i += 2) {
       if (![-2, 0, 2, 3].some(d => isAnyHollow(surfacePoint(i + d)))) continue;
-      for (let j = 0; j < ROWS_UP; j += 2) {
+      for (let j = rows.top - (rows.top % 2); j <= rows.bottom; j += 2) {
         let touches = false;
         for (let di = -1; di <= 3 && !touches; di++) for (let dj = -1; dj <= 3 && !touches; dj++) touches = isCave(i + di, j + dj);
         if (!touches) continue;
@@ -394,7 +405,7 @@ const Caves3D = (() => {
     // How much solid ground is left out of the picture below the surface at a point, for testing
     hiddenGround(i) {
       const top = surfacePoint(i).y, col = wrapCol(i), at = (j, part) => cells.bytes[(j * cells.count + col) * 4 + part];
-      for (let y = top; y < Math.min(top + 200, VIEW_HEIGHT - CELL); y++) {
+      for (let y = top; y < Math.min(top + 200, GROUND_BOTTOM - CELL); y++) {
         const j = Math.floor(y / CELL), t = y / CELL - j, inside = (mix(at(j, 0), at(j + 1, 0), t) - 128) / 4, sky = mix(at(j, 3), at(j + 1, 3), t) / 255;
         if (inside <= 3 * sky || sky < 0.05) return y - top;
       }

@@ -3,6 +3,9 @@ class AlienWorm {
   static MAX_WORMS = 10;
   static spawnCooldown = 0;
   static SPAWN_COOLDOWN_TIME = 600; // 10 seconds at 60 fps
+  static CLIFF = 12; // A step up that is higher than this has to be climbed first
+  static CLIMB = 2;  // How fast it does, and
+  static FALL = 6;   // how fast it comes down
 
   constructor(pos, colory, initialDirection) {
     this.segments = [];
@@ -36,10 +39,7 @@ class AlienWorm {
 
     const speedFactor = this.isFrozen ? this.slowMovementFactor : 1;
 
-    // Move the head
-    const surfaceY = getCachedSurfaceYAtX(this.segments[0].pos.x + this.speed * this.direction * speedFactor);
-    this.segments[0].pos.x += this.speed * this.direction * speedFactor;
-    this.segments[0].pos.y = surfaceY - this.segments[0].size / 2;
+    this.crawl(this.speed * speedFactor);
 
     // Update the rest of the body
     for (let i = 1; i < this.segments.length; i++) {
@@ -72,6 +72,26 @@ class AlienWorm {
     }
   }
 
+  // Along the ground, and into any cave on the way that is big enough. It turns round at the end of it
+  crawl(pace) {
+    const { pos, size } = this.segments[0], ahead = { x: pos.x + pace * this.direction, y: pos.y };
+    const { roof, floor } = airAt(ahead), isTight = floor - roof < size;
+    const isWayIn = roof !== SKY && !isTight;
+    if (isUnderground(pos) && !isWayIn && (isTight || isRock(ahead))) {
+      this.direction *= -1;
+      return;
+    }
+    const y = (isTight ? getCachedSurfaceYAtX(ahead.x) : floor) - size / 2, climb = pos.y - y;
+    if (climb > AlienWorm.CLIFF) pos.y -= AlienWorm.CLIMB; // Straight up first
+    else pos.set(ahead.x, Math.min(y, pos.y + AlienWorm.FALL));
+  }
+
+  // Whether part of it is where something stands. Out in the open it gets at whatever is over it, such as a ship on a base
+  reaches({ pos, size }) {
+    return this.segments.some(segment => Math.abs(wrapDx(segment.pos.x - pos.x)) < segment.size / 2
+      && (isUnderground(pos) || isUnderground(segment.pos) ? Math.abs(segment.pos.y - pos.y) < (segment.size + size) / 2 : true));
+  }
+
   freeze(duration) {
     this.isFrozen = true;
     this.freezeTimer = Math.max(this.freezeTimer, duration);
@@ -95,14 +115,7 @@ class AlienWorm {
 
     // Check collision with ship
     if (ship.isLanded) {
-      if (!isWalking && !astronaut.ridingWalker) {
-        for (const segment of this.segments) {
-          if (Math.abs(wrapDx(segment.pos.x - ship.pos.x)) < segment.size / 2 && !isUnderground(ship.pos)) {
-            energy -= 800;
-            break; // Only damage the ship once per frame
-          }
-        }
-      }
+      if (!isWalking && !astronaut.ridingWalker && this.reaches(ship)) energy -= 800;
     }
 
     // Check collision with astronaut
@@ -120,26 +133,12 @@ class AlienWorm {
     }
 
     // Check collision with stranded astronaut
-    if (RescueMission.isActive) {
-      for (const segment of this.segments) {
-        if (RescueMission.strandedAstronaut) {
-          if (Math.abs(wrapDx(segment.pos.x - RescueMission.strandedAstronaut.pos.x)) < segment.size / 2) {
-            RescueMission.strandedAstronaut.takeDamage(50);
-            break;
-          }
-        }
-      }
+    if (RescueMission.isActive && RescueMission.strandedAstronaut && this.reaches(RescueMission.strandedAstronaut)) {
+      RescueMission.strandedAstronaut.takeDamage(50);
     }
 
     // Check collision with pod
-    if (!pod.isPickedUp()) {
-      for (const segment of this.segments) {
-        if (Math.abs(wrapDx(segment.pos.x - pod.pos.x)) < segment.size / 2) {
-          this.collectPod();
-          break;
-        }
-      }
-    }
+    if (!pod.isPickedUp() && this.reaches(pod)) this.collectPod();
 
     // Check collision with turrets
     for (const turret of turrets) {

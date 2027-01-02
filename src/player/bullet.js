@@ -53,7 +53,7 @@ class Bullet extends Entity {
 
     // Bullets stop halfway round the world, or they could circle it for ever
     this.travelled += Math.abs(this.vel.x);
-    if (this.travelled > worldWidth / 2 || this.pos.y < 0 || this.pos.y > height) {
+    if (this.travelled > worldWidth / 2 || this.pos.y < 0 || this.pos.y > GROUND_BOTTOM) {
       this.active = false;
       return;
     }

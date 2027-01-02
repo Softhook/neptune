@@ -112,7 +112,7 @@ const HIGHEST_GROUND = 150; // Leaves room to fly over
 // Call after changing any heights
 function surfaceChanged() {
   // Diamonds and tectonic shifts would in time wall the sky off, or sink the ground out of sight
-  for (const point of moonSurface) point.y = constrain(point.y, HIGHEST_GROUND, height);
+  for (const point of moonSurface) point.y = constrain(point.y, HIGHEST_GROUND, GROUND_BOTTOM);
   slideLooseRock();
   moonSurface.forEach(tidyRock);
   hollowsChanged();
@@ -197,7 +197,7 @@ function digCrater(pos, craterWidth, depth) {
   const reach = craterWidth / 2;
   const { first, last } = reshapeSurface(pos, reach * 1.7, (point, y, away) => {
     point.isCut = false;
-    return min(y + depth * 0.65 * craterShape(away / reach), height);
+    return min(y + depth * 0.65 * craterShape(away / reach), GROUND_BOTTOM);
   });
   groundChanges.loose.push({ first, last }); // It may have been holding something up
   groundChanges.toDraw.push({ first, last });
@@ -206,9 +206,9 @@ function digCrater(pos, craterWidth, depth) {
 
 // Puts everything that stands on the ground back onto it. Call after the ground has moved
 function settleOnSurface() {
-  const surfaceAt = x => min(getSurfaceYAtX(x), height);
+  const surfaceAt = getSurfaceYAtX;
   const settle = (items, heightOf = item => item.size / 2) => {
-    for (const item of items) item.pos.y = min(groundUnder(item.pos), height) - heightOf(item);
+    for (const item of items) item.pos.y = groundUnder(item.pos) - heightOf(item);
   };
   const onTheGround = item => !item.isAnchoredToReed; // The others follow the tip of their reed
 
@@ -222,7 +222,7 @@ function settleOnSurface() {
   for (const plant of AlienPlant.plants) plant.targetPos.y = surfaceAt(plant.pos.x) - plant.size / 2;
   if (pod && pod.pos && !pod.isPickedUp()) pod.pos.y = min(pod.pos.y, groundUnder(pod.pos) - pod.size / 2); // Never buried
   if (ship.isLanded) {
-    ship.pos.y = min(ship.getSurfaceY(), height) - ship.size / 2; // Which may be the top of a base
+    ship.pos.y = ship.getSurfaceY() - ship.size / 2; // Which may be the top of a base
     if (ship.hasGrabbedPod) ship.updatePodPosition();
   }
   RuinedShip.updatePositions();

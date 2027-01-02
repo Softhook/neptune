@@ -94,7 +94,7 @@ class Bomb extends Entity {
       if (bomb.update()) {
         bomb.explode();
         bombs.splice(i, 1);
-      } else if (bomb.pos.y > height) {
+      } else if (bomb.pos.y > GROUND_BOTTOM) {
         bombs.splice(i, 1);
       }
     }

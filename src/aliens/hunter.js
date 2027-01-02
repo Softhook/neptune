@@ -48,7 +48,7 @@ class Hunter extends Alien {
     }
 
     this.pos.add(this.vel);
-    this.pos.y = constrain(this.pos.y, 0, height);
+    this.pos.y = constrain(this.pos.y, 0, GROUND_BOTTOM);
     this.pulsePhase = (this.pulsePhase + this.pulseSpeed) % TWO_PI;
     this.checkShootingOpportunity();
   }

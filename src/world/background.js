@@ -52,12 +52,12 @@ function createShootingStar() {
   if (direction > 0) {
     // Top-left to bottom-right
     startX = random(viewLeft, viewLeft + (viewRight - viewLeft) / 3);
-    startY = random(viewTop, viewTop + (viewBottom - viewTop) / 3);
+    startY = random(viewTop, viewTop + height / 3);
     angle = radians(random(10, 80)); // Changed to 10-80 degrees
   } else {
     // Top-right to bottom-left
     startX = random(viewRight - (viewRight - viewLeft) / 3, viewRight);
-    startY = random(viewTop, viewTop + (viewBottom - viewTop) / 3);
+    startY = random(viewTop, viewTop + height / 3);
     angle = radians(random(125, 180)); // Changed to 125-180 degrees
   }
 

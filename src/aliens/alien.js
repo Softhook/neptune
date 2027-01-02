@@ -61,7 +61,7 @@ class Alien extends Entity {
 
     super.update();
     this.vel.mult(0.98);
-    this.pos.y = constrain(this.pos.y, 0, height);
+    this.pos.y = constrain(this.pos.y, 0, GROUND_BOTTOM);
 
     if (this.attackMode) {
       if (--this.attackDuration <= 0) {

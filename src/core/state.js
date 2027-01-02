@@ -11,9 +11,12 @@ with Claude 3.5 Sonnet, DeepSeek, Chat GTP
 // --- Measurements ---
 const TWO_PI = Math.PI * 2;
 
-// The world is always VIEW_HEIGHT units tall, whatever the window size. The canvas is
+// The view is always VIEW_HEIGHT units tall, whatever the window size. The canvas is
 // scaled to fit the window; only the visible width varies, with the aspect ratio.
 const VIEW_HEIGHT = 960;
+
+// The ground goes on below the bottom of the screen. This is as far down as anything can get
+const GROUND_BOTTOM = 1920;
 const MIN_VIEW_ASPECT = 1.25;
 const MAX_VIEW_ASPECT = 2.4;
 const RENDER_DENSITY = 1; // Canvas pixels per CSS pixel. Raise towards 2 for sharper Retina output (slower)

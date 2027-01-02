@@ -163,7 +163,7 @@ class Meteor extends Entity {
           meteor.explode();
         }
         Meteor.meteors.splice(i, 1);
-      } else if (meteor.pos.y > height) {
+      } else if (meteor.pos.y > GROUND_BOTTOM) {
         Meteor.meteors.splice(i, 1);
       }
     }
