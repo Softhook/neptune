@@ -69,18 +69,28 @@ const Objects3D = (() => {
     object.rotation.set(0, seedOf(plant) * 2.4, 0.05 * Math.sin(time * 1.3));
   }
 
+  // Plants that grow on a reed stand on its tip in a cup of roots, or they would seem to hang in the air
+  const rootCups = () => AlienPlant.plants.filter(plant => plant.isAnchoredToReed && inSight(plant.pos.x, 300));
+
+  function placeCup(object, plant) {
+    const size = plant.currentSize;
+    object.position.y -= size * 0.56;
+    object.rotation.set(0, seedOf(plant) * 2.4, 0);
+    object.scale.set(size * 0.72, size * (AlienPlant.ABOVE_TIP - 0.5), size * 0.72);
+  }
+
   function reedJoints() {
-    const joints = [];
+    const joints = [], carrying = new Set([...AlienPlant.plants, ...Nest.nests, ...AlienFortress.fortresses].filter(item => item.isAnchoredToReed).map(item => item.attachedReedId));
     for (const reed of WindReed.reeds) {
       if (!inSight(reed.pos.x, 300)) continue;
       reed.buildGeometry(); // Cached: does nothing if the simulation already built this step
-      const points = reed.cached, count = points.length - 1;
+      const points = reed.cached, count = points.length - 1, stout = carrying.has(reed.id) ? 1.9 : 0.75;
       for (let i = 0; i < count; i++) {
         const a = points[i], b = points[i + 1];
         const taper = 1 + (WindReed.TAPER_FACTOR - 1) * (i / count);
         joints.push({
           pos: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, size: 2, seed: i, color: reed.color,
-          angle: Math.atan2(b.y - a.y, b.x - a.x), length: Math.hypot(b.x - a.x, b.y - a.y), radius: reed.baseThickness * taper * 0.75
+          angle: Math.atan2(b.y - a.y, b.x - a.x), length: Math.hypot(b.x - a.x, b.y - a.y), radius: reed.baseThickness * taper * stout
         });
       }
     }
@@ -169,6 +179,7 @@ const Objects3D = (() => {
     { model: 'bulbPlant', list: plantsOfKind(0), tint: colorOf, place: growPlant },
     { model: 'leafPlant', list: plantsOfKind(1), tint: colorOf, place: growPlant },
     { model: 'capPlant', list: plantsOfKind(2), tint: colorOf, place: growPlant },
+    { model: 'rootCup', list: rootCups, tint: colorOf, place: placeCup },
     { model: 'reed', list: reedJoints, tint: colorOf, place: placeJoint },
     { model: 'rig', list: () => DrillRig.rigs },
 

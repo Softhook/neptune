@@ -16,6 +16,7 @@ class WindReed extends Entity {
   static WIND_SCALE = 0.55; // Wind influence
   static NOISE_SCALE = 0.0035;
   static NOISE_TIME_SCALE = 0.0018;
+  static ROOT_DEPTH = 10; // How far below the surface the subterranean ones start
   static TAPER_FACTOR = 0.55; // How thin tip becomes (0-1)
 
   constructor(pos, subterranean = false, variant = 1, clusterColor = null) {
@@ -161,10 +162,9 @@ class WindReed extends Entity {
   }
 
   update() {
-    if (this.surfaceAttached) {
-      const targetY = getCachedSurfaceYAtX(this.pos.x);
-      this.pos.y = lerp(this.pos.y, targetY, 0.12);
-    }
+    // Follows the ground when it is dug away or shakes, or it would be left hanging with whatever grows on it
+    const targetY = getCachedSurfaceYAtX(this.pos.x) + (this.surfaceAttached ? 0 : WindReed.ROOT_DEPTH);
+    this.pos.y = lerp(this.pos.y, targetY, 0.12);
     // Cluster proximity growth boost
     const nearCluster = WindReed.isNearPlantCluster(this.pos.x, this.pos.y);
     this._clusterBoost = nearCluster ? WindReed.CLUSTER_GROW_MULT : 1;

@@ -335,6 +335,17 @@ const Models3D = (() => {
   // One joint of a reed, a unit long
   const reed = () => [{ geometry: new Builder().add(new THREE.CylinderGeometry(0.88, 1, 1.06, 5), '#ffffff').build(), tinted: true }];
 
+  // What a plant stands in on top of a reed. Its top is at y = 0, as wide as the plant's stems, and it ends at y = -1
+  function rootCup() {
+    const cup = new Builder();
+    cup.add(roughen(new THREE.CylinderGeometry(0.66, 0.06, 0.9, 8, 3), 0.85, 0.25), '#85806c', at(0, -0.45, 0));
+    for (let i = 0; i < 7; i++) { // Roots that run down to the reed
+      const a = i * TAU / 7 + hash(i) * 0.5, x = Math.cos(a), z = Math.sin(a);
+      limb(cup, [[x * 0.7, 0.1, z * 0.7], [x * 0.5, -0.4, z * 0.5], [x * 0.06, -1 - hash(i + 5) * 0.3, z * 0.06]], 0.08, '#6b695a');
+    }
+    return [{ geometry: cup.build(), tinted: true }];
+  }
+
   // Worm: a blind maw ringed with teeth. Faces +x
   function wormHead() {
     const head = new Builder(), maw = new Builder();
@@ -1035,7 +1046,7 @@ const Models3D = (() => {
     Builder, at, roughen,
     bar, flake, sliver, chip, meteor, diamond, rift, vortex, shield, idol, crate, relic, arrow, pad, earth, moon,
     parachute, cage, cord, pointer,
-    alien, hunter, zapper, destroyer, nest, fortress, bulbPlant, leafPlant, capPlant, reed, wormHead, wormBody,
+    alien, hunter, zapper, destroyer, nest, fortress, bulbPlant, leafPlant, capPlant, rootCup, reed, wormHead, wormBody,
     base, pod, turret, rig, wingman, astronaut, walker, bullet, bomb, balloon, missile, drone, fireball, shard, puff, smoke
   };
 })();
