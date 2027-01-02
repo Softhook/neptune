@@ -99,14 +99,39 @@ describe('the sea', { concurrency: 4 }, () => {
       for (const spot of BuildBaseMission.spots()) if (waterDepth(spot)) wet.push('mission');
       money = 1e6;
       const bases = MoonBase.moonBases.length, before = money;
-      MoonBase.deploy(sea.x);
+      MoonBase.deploy({ x: sea.x, y: 0 });
       if (MoonBase.moonBases.length !== bases || money !== before) wet.push('base');
       BuildBaseMission.missionStartBaseIds = MoonBase.moonBases.map(({ id }) => id);
       const empty = BuildBaseMission.checkBaseDistribution();
-      for (const spot of BuildBaseMission.spots()) MoonBase.deploy(spot);
+      for (const spot of BuildBaseMission.spots()) MoonBase.deploy({ x: spot, y: 0 });
       return { wet, empty, done: BuildBaseMission.checkBaseDistribution() };
     });
     assert.deepEqual(r, { wet: [], empty: false, done: true });
+  }));
+
+  test('bases can be built in pits near the sea and in caves under it, and a canyon dug into the sea fills up', play(async ({ run }) => {
+    const r = await run(() => {
+      const found = [], middle = landmarks.find(({ kind }) => kind === 'sea').x, shore = sea.right;
+      const pit = (from, to, deep) => { for (let x = from; x <= to; x += 30) for (let y = getSurfaceYAtX(x); y < deep; y += 30) digRock({ x, y }, 45); };
+      const build = pos => {
+        const before = MoonBase.moonBases.length;
+        money = 1e4;
+        MoonBase.deploy(pos);
+        return MoonBase.moonBases.length - before;
+      };
+      const start = middle + shore + 260;
+      pit(start, start + 120, 1100);
+      found.push(['pit', waterDepth(start + 60), build({ x: start + 60, y: 700 }), sea.right - shore]);
+      const spot = { x: middle - 100, y: 1300 }; // A cave well below the seabed
+      for (let x = spot.x - 150; x <= spot.x + 150; x += 15) digRock({ x, y: spot.y }, 50);
+      found.push(['cave', isUnderground(spot), waterDepth(spot.x) > 0, submersion({ pos: spot, size: 20 }), build(spot)]);
+      found.push(['seabed', build({ x: middle + 200, y: 800 })]);
+      pit(middle + shore - 100, middle + shore + 900, 1000); // Now it does join up
+      const edge = middle + sea.right;
+      found.push(['canyon', waterDepth(start + 60) > 100, sea.right > shore + 850, getSurfaceYAtX(edge + 10) <= SEA_LEVEL + 15]);
+      return found;
+    });
+    assert.deepEqual(r, [['pit', 0, 1, 0], ['cave', true, true, 0, 1], ['seabed', 0], ['canyon', true, true, true]]);
   }));
 
   test('the sea is the same after saving and loading', play(async ({ run }) => {

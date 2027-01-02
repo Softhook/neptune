@@ -36,7 +36,7 @@ class Astronaut extends Entity {
     this.constrainToWorld();
 
     // Slow on foot in the sea, and light
-    const isDeep = waterDepth(this.pos.x) > this.size / 2;
+    const isDeep = waterAt(this.pos) > this.size / 2;
     if (isDeep && !this.ridingWalker) this.vel.x *= 0.45;
     this.isWet = this.pos.y > SEA_LEVEL && isDeep;
     Bubble.trail(this, 40);
@@ -208,7 +208,7 @@ class Astronaut extends Entity {
   }
 
   dropBase() {
-    MoonBase.deploy(this.pos.x);
+    MoonBase.deploy(this.pos);
   }
 
   startBombThrow() {
@@ -292,13 +292,13 @@ class Astronaut extends Entity {
 
   placeShield() {
     energy -= 50;
-    const shieldPos = createVector(this.pos.x, getCachedSurfaceYAtX(this.pos.x));
+    const shieldPos = createVector(this.pos.x, groundUnder(this.pos));
     Shield.createShield(shieldPos);
   }
 
   placeTurret() {
     const MAX_TURRETS = 5; // Maximum number of turrets allowed
-    const turretPos = createVector(this.pos.x, getCachedSurfaceYAtX(this.pos.x) - 15);
+    const turretPos = createVector(this.pos.x, groundUnder(this.pos) - 15);
 
     if (turrets.length < MAX_TURRETS) {
       turrets.push(new Turret(turretPos));

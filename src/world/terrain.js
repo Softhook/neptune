@@ -112,13 +112,23 @@ const HIGHEST_GROUND = 150; // Leaves room to fly over
 // Call after changing any heights
 function surfaceChanged() {
   // Diamonds and tectonic shifts would in time wall the sky off, or sink the ground out of sight
-  for (const point of moonSurface) point.y = constrain(point.y, HIGHEST_GROUND, GROUND_BOTTOM);
+  for (const point of moonSurface) {
+    point.y = Math.max(point.y, HIGHEST_GROUND);
+    keepAboveBedrock(point);
+  }
   slideLooseRock();
   moonSurface.forEach(tidyRock);
   hollowsChanged();
   moonSurface[moonSurface.length - 1].y = moonSurface[0].y;
   findShores();
   clearTerrainCache();
+}
+
+function keepAboveBedrock(point) {
+  const airs = airsAt(point), { floor } = airs[airs.length - 1];
+  if (floor <= HIGHEST_BEDROCK) return;
+  const bedrock = bedrockAt(point.x);
+  if (floor > bedrock) setAirs(point, airs.filter(({ roof }) => roof < bedrock - TIGHTEST_AIR).map(air => ({ roof: air.roof, floor: Math.min(air.floor, bedrock) })));
 }
 
 // Lowers whatever stands too steeply above the ground beside it
@@ -194,10 +204,11 @@ function reshapeSurface({ x, y }, reach, newHeight) {
 
 // A bowl-shaped dent in the ground, with a low rim around it
 function digCrater(pos, craterWidth, depth) {
+  if (isBedrock(pos.x, groundUnder(pos))) return; // Or its rims would pile up into spikes
   const reach = craterWidth / 2;
   const { first, last } = reshapeSurface(pos, reach * 1.7, (point, y, away) => {
     point.isCut = false;
-    return min(y + depth * 0.65 * craterShape(away / reach), GROUND_BOTTOM);
+    return y + depth * 0.65 * craterShape(away / reach); // As far as the bedrock, see surfaceChanged
   });
   groundChanges.loose.push({ first, last }); // It may have been holding something up
   groundChanges.toDraw.push({ first, last });
@@ -208,7 +219,7 @@ function digCrater(pos, craterWidth, depth) {
 function settleOnSurface() {
   const surfaceAt = getSurfaceYAtX;
   const settle = (items, heightOf = item => item.size / 2) => {
-    for (const item of items) item.pos.y = groundUnder(item.pos) - heightOf(item);
+    for (const item of items) if (!(item.health <= 0)) item.pos.y = groundUnder(item.pos) - heightOf(item); // What is destroyed stays where it was
   };
   const onTheGround = item => !item.isAnchoredToReed; // The others follow the tip of their reed
 

@@ -15,7 +15,8 @@ const TWO_PI = Math.PI * 2;
 // scaled to fit the window; only the visible width varies, with the aspect ratio.
 const VIEW_HEIGHT = 960;
 
-// The ground goes on below the bottom of the screen. This is as far down as anything can get
+// The ground goes on below the bottom of the screen. This is as far down as anything can get. There is bedrock above it,
+// see bedrockAt
 const GROUND_BOTTOM = 1920;
 const MIN_VIEW_ASPECT = 1.25;
 const MAX_VIEW_ASPECT = 2.4;

@@ -162,7 +162,7 @@ class Bullet extends Entity {
   }
 
   checkCollisionWithShields() {
-    const shield = Shield.shields.find(({ pos, radius }) => isWithin(this.pos, pos, radius));
+    const shield = Shield.shields.find(one => one.covers(this.pos));
     if (shield) shield.takeDamage(10);
     return Boolean(shield);
   }

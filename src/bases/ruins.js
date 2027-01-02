@@ -16,9 +16,8 @@ class RuinedBase {
   }
 
   static updatePositions() {
-    for (const base of RuinedBase.ruinedBases) {
-      base.pos.y = getCachedSurfaceYAtX(base.pos.x);
-    }
+    RuinedBase.ruinedBases = RuinedBase.ruinedBases.filter(({ pos }) => !isFarBelow(pos, groundUnder(pos))); // Not those under rubble
+    for (const base of RuinedBase.ruinedBases) base.pos.y = groundUnder(base.pos);
   }
 }
 

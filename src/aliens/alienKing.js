@@ -115,7 +115,7 @@ class AlienKing extends AlienQueen {
       ...(isWalking ? [astronaut] : []),
       ...flyingDrones()
     ];
-    return closestTo(this.pos, targets, this.shootingRange);
+    return closestTo(this.pos, inSight(this.pos, targets, this.shootingRange));
   }
 
   updateTeleport() {

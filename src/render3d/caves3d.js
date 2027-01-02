@@ -25,9 +25,11 @@ const Caves3D = (() => {
     lamp: { value: null }, daylight: { value: 1 }
   };
 
+  const WAVES = BEDROCK.waves.map(({ high, laps, turn }) => `${high.toFixed(1)} * sin(x / lapWidth * ${(TWO_PI * laps).toFixed(6)} + ${turn.toFixed(1)})`).join(' + ');
   const LOOKUP = `
     uniform sampler2D caveMap; uniform float lapWidth, openTo, reveal; uniform vec3 lamp;
     varying vec3 place;
+    float bedrock(float x) { return ${VIEW_HEIGHT.toFixed(1)} - ${BEDROCK.level.toFixed(1)} - (${WAVES}); }
     // What is at a place in the plane of play, see paintMap:
     //   x  how far inside a cave it is, measured up and down, or less than 0 in rock
     //   y  how far it is from the open sky, through the cave
@@ -73,6 +75,18 @@ const Caves3D = (() => {
           diffuseColor.rgb *= 1.0 - 0.55 * reveal * smoothstep(380.0, 20.0, max(gone, cave.z));  // From inside, the hill goes dark
           float above = caveAt(seen.xy + vec2(0.0, 5.0)).x;
           if (cave.x < 0.0 && above > cave.x + 2.0) diffuseColor.rgb += vec3(0.34, 0.36, 0.36) * seenCave * (1.0 - cave.w) * smoothstep(4.5, 1.0, -cave.x); // The floor
+        }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        // Bedrock: iron grey and even, with a worn edge along the top. Nothing like the rock that can be dug, or the sea. This
+        // comes after the streaks and grit of the other rock, which would look like cracks in it
+        float into = bedrock(seen.x) - seen.y, isBedrock = smoothstep(-1.0, 1.0, into);
+        if (isBedrock > 0.0) {
+          float cloudy = lump(vec3(seen.x * 0.012, seen.y * 0.03, 5.0)), grain = lump(vec3(seen.x * 0.35, seen.y * 0.35, 9.0));
+          vec3 stone = mix(vec3(0.17, 0.15, 0.135), vec3(0.225, 0.2, 0.18), smoothstep(0.25, 0.75, cloudy)) * (0.8 + 0.4 * grain);
+          stone += vec3(0.17, 0.15, 0.125) * smoothstep(7.0, 1.5, into);
+          diffuseColor.rgb = mix(diffuseColor.rgb, stone, isBedrock);
+          normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 0.5, 0.87, 0.0)).xyz, 0.9 * isBedrock)); // Lit as one flat slab
+          totalEmissiveRadiance += stone * 0.14 * isBedrock;
         }`);
   });
 

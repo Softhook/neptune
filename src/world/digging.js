@@ -2,12 +2,11 @@
 // cracks or needles stay behind.
 
 const THINNEST_ROCK = 9;   // Anything thinner crumbles
-const DEEPEST = GROUND_BOTTOM - 20; // Nothing digs lower than this
 const TIGHTEST_AIR = 7;    // Lower gaps than this are filled with rubble
 
 // Takes away the rock of one point between two heights. Returns whether there was any
 function cutRock(point, from, to) {
-  const airs = airsAt(point), cut = { roof: from, floor: Math.min(to, DEEPEST) };
+  const airs = airsAt(point), cut = { roof: from, floor: to < HIGHEST_BEDROCK ? to : Math.min(to, bedrockAt(point.x)) };
   if (cut.floor <= cut.roof) return false;
   const inside = airs.find(({ roof, floor }) => roof <= cut.roof && floor >= cut.floor);
   if (inside) return false;

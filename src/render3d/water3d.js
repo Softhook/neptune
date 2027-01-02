@@ -97,7 +97,8 @@ const Water3D = (() => {
     const { left, right } = sea;
     pane = makeMesh(across(left, right, x => [[x, LEVEL, 0, 1, 1], [x, Math.min(LEVEL, VIEW_HEIGHT - getSurfaceYAtX(sea.x + x)), 0, 0, 1]]), materials.pane);
     pane.layers.set(layer);
-    const wall = makeMesh(across(left - 90, right + 90, x => [[x, LEVEL, -46, 0, 1], [x, -160, -46, 0, 1]]), materials.wall);
+    // As far as the seabed hides it. Any lower, and it would stand in the caves below
+    const wall = makeMesh(across(left - 90, right + 90, x => [[x, LEVEL, -46, 0, 1], [x, Math.min(LEVEL, VIEW_HEIGHT - getSurfaceYAtX(sea.x + x)) - 70, -46, 0, 1]]), materials.wall);
     const surface = makeMesh(across(left - BEYOND, right + BEYOND, x => DISTANCES.map(z => {
       const outside = Math.max(0, left - x, x - right);
       return [x, LEVEL, z, 1, smooth(BEYOND, BEYOND * 0.35, outside) * smooth(-560, -330, z)];

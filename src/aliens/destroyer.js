@@ -87,7 +87,8 @@ class Destroyer extends Hunter {
   getTargetPosition() {
     if (!this.target) return null;
     const targetCenter = this.getTargetCenter();
-    return createVector(targetCenter.x, targetCenter.y - this.hoverHeight);
+    const highest = isUnderground(targetCenter) ? airAt(targetCenter).roof + this.size / 2 + 5 : SKY; // In a cave there is less room over it
+    return createVector(targetCenter.x, Math.min(targetCenter.y, Math.max(targetCenter.y - this.hoverHeight, highest)));
   }
 
   getTargetCenter() {

@@ -15,8 +15,8 @@ function findShores() {
   if (!middle) return;
   const shore = way => {
     const isWet = away => getSurfaceYAtX(middle.x + way * away) > SEA_LEVEL;
-    let away = middle.reach;
-    if (isWet(away)) while (isWet(away) && away < middle.reach + 600) away += 5; // Something has dug the shore away
+    let away = Math.round(middle.reach * 0.16) * 5; // About where it was at first. Pits further inland are dry, unless they join up with it
+    if (isWet(away)) while (isWet(away) && away < worldWidth / 2 - 5) away += 5; // Something has dug the shore away
     else while (!isWet(away) && away > 0) away -= 5;
     return away;
   };
@@ -25,12 +25,15 @@ function findShores() {
   if (left + right > 0) sea = { x: middle.x, left: -left, right };
 }
 
-// How deep the water is at x. 0 on land
+// How deep the water is at x. 0 on land. For something that may be in a cave, use waterAt
 function waterDepth(x) {
   if (!sea) return 0;
   const along = wrapDx(x - sea.x);
   return along < sea.left || along > sea.right ? 0 : Math.max(0, getCachedSurfaceYAtX(x) - SEA_LEVEL);
 }
+
+// The same where something is. Caves are dry, even those under the seabed
+const waterAt = pos => (isUnderground(pos) ? 0 : waterDepth(pos.x));
 
 // The height of whatever is on top at x, water or ground
 const topAt = x => getCachedSurfaceYAtX(x) - waterDepth(x);
@@ -40,7 +43,7 @@ const waveAt = x => 2.4 * Math.sin(gameFrame * 0.035 + wrapDx(x - sea.x) * 0.018
 
 // How much of something is under water, from 0 to 1
 function submersion({ pos, size }) {
-  if (!waterDepth(pos.x)) return 0;
+  if (!waterDepth(pos.x) || isUnderground(pos)) return 0;
   return constrain((pos.y + size / 2 - SEA_LEVEL + waveAt(pos.x)) / size, 0, 1);
 }
 

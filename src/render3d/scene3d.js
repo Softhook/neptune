@@ -404,6 +404,21 @@ const Scene3D = (() => {
     const mesh = makeMesh(cols * (Z.length - 1) * 18, true);
     fillGrid(mesh, cols, Z.length - 1, point, farColor, 0.5);
     addLand(mesh, 3500);
+    buildDeepRock(cols, i => point(i, 0));
+  }
+
+  // The rock below the front edge of the distant hills. It shows behind whatever has been dug deeper than that. It goes back
+  // under the hills first, as it has to stay behind the walls of the caves
+  function buildDeepRock(cols, edge) {
+    const rows = [[-1500, -290], [-1250, -300], [-1020, -285], [-820, -300], [-640, -285], [-480, -300], [-340, -285], [-220, -295], [-130, -275], [-70, -210]];
+    const point = (i, j) => {
+      if (j === rows.length) return edge(i);
+      const same = ((i % cols) + cols) % cols, x = i * worldWidth / cols, [y, z] = rows[j];
+      return [x + (hash(same * 2.3 + j * 13) - 0.5) * 20, y + (hash(same * 4.1 + j * 7) - 0.5) * 50 * (j < rows.length - 1 ? 1 : 0.2), z - hash(same * 1.9 + j * 5) * 45];
+    };
+    const mesh = makeMesh(cols * rows.length * 18);
+    fillGrid(mesh, cols, rows.length, point, (x, y) => mixColor([190, 226, 232], [82, 94, 116], smooth(-60, -520, y)), 0.5); // Light, as hardly any of the sun gets there
+    addLand(mesh, 3500);
   }
 
   // --- Ship. Its model is in ships3d.js ---

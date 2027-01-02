@@ -220,7 +220,7 @@ function updateFallingRock() {
 // One lot of falling rock. Returns whether there may be more to come
 function fallIn(first, last) {
   const step = surfaceStep(), shaking = earthquakeManager.isShaking || tectonicShiftManager.isShaking ? 0.95 : 1;
-  const tops = topsAround(first, last);
+  const tops = topsAround(first, last), wereInside = allBuilt().filter(({ pos }) => isUnderground(pos));
   let isMoving = false, hasFallen = false;
   strains(first, last).forEach((pieces, n) => {
     const point = surfacePoint(first + n), x = wrapX((first + n) * step);
@@ -258,6 +258,7 @@ function fallIn(first, last) {
     if (Math.abs(wrapDx(thePlayer().pos.x - ((first + last) / 2) * step)) < width) soundManager.play('shipBomb');
   }
   rockMoved(first, last, tops);
+  buryBuilt(wereInside);
   settleOnSurface(); // They are lifted by the rubble, or sink with the ground
   const { roof, floor } = airAt(thePlayer().pos);
   if (roof !== SKY && floor - roof < thePlayer().size * 0.9) energy -= 10000; // Buried
@@ -294,6 +295,7 @@ function spreadRubble(first, last) {
 
 // Falling rock hurts, and a hole that fills up buries whoever is in it
 function hurtBelow(x, from, to, amount) {
+  crushBuilt(x, from, to, amount);
   const { pos, size } = thePlayer();
   if (Math.abs(wrapDx(pos.x - x)) < size / 2 && pos.y > from - size && pos.y < to + size) energy -= amount * 7;
 }

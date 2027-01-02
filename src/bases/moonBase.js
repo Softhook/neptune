@@ -43,15 +43,21 @@ class MoonBase {
     GameTimer.create(`moonbase_balloon_${this.id}`, () => this.launchBarrageBalloon(), 10000, true);
   }
 
-  // Builds a base with its middle at x, if there is money for it
-  static deploy(x) {
+  // Builds a base on the ground below a place, if there is money for it
+  static deploy(pos) {
+    const { x } = pos;
     if (money <= MoonBase.COST) return;
-    if (waterDepth(x)) {
+    if (waterAt(pos)) {
       announcer.speak('Bases need dry land.', 0, 1, 1000);
       return;
     }
+    const problem = isUnderground(pos) && whyNoBase(pos);
+    if (problem) {
+      announce(problem);
+      return;
+    }
     money -= MoonBase.COST;
-    new MoonBase(MoonBase.BASE_WIDTH, MoonBase.BASE_HEIGHT, createVector(x, getCachedSurfaceYAtX(x)));
+    new MoonBase(MoonBase.BASE_WIDTH, MoonBase.BASE_HEIGHT, createVector(x, groundUnder(pos)));
     soundManager.play('shipDropOffPod');
     announcer.speak('Base deployed', 0, 1, 1000);
     MapLabel.scanWorld(); // Names the new base straight away
@@ -193,6 +199,7 @@ class MoonBase {
   }
 
   launchBarrageBalloon() {
+    if (isUnderground(this.pos)) return; // There is no sky to guard
     for (let i = this.balloons.length; i < MoonBase.maxBalloons; i++) {
       const launchPos = createVector(this.pos.x + random(-this.width / 2, this.width / 2), this.pos.y);
       this.balloons.push(new BarrageBalloon(launchPos));
@@ -204,6 +211,7 @@ class MoonBase {
 
     // Tower is at right edge: pos.x (center) + width/2 (right edge) - towerWidth/2 (tower center)
     const dronePos = createVector(this.pos.x + this.width / 2 - this.towerWidth / 2, this.pos.y - this.towerHeight - 20);
+    dronePos.y = Math.max(dronePos.y, airAt(this.pos).roof + 20);
     this.drone = new BaseDrone(dronePos, createVector(0, 0), 12, this);
     this.drone.active = true;
   }

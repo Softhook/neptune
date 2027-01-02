@@ -12,6 +12,7 @@ const HILL = `
   Alien.aliens = []; Nest.nests = []; AlienPlant.plants = []; AlienPlant.clusterCenters = []; WindReed.reeds = [];
   var hover = (x = 2000, y = 250) => () => { energy = baseEnergy; ship.isLanded = false; ship.vel.set(0, 0); ship.pos.set(x, y); };
   var tunnel = (to, y = 725, radius = 32) => { for (let x = 1900; x <= to; x += 15) digRock({ x, y }, radius); };
+  var farAliens = () => { Alien.aliens = [0, 1, 2].map(n => new Alien(createVector(6500 + n * 50, 200), createVector(0, 0), 20, 300)); }; // Too far off to do anything. With fewer the next level begins
   var hollow = (from, to) => moonSurface.filter(({ x, hollows }) => x > from && x < to && hollows && hollows.length).length;
 `;
 const inHill = check => play(async game => {
@@ -208,6 +209,186 @@ describe('caves', { concurrency: 3 }, () => {
     assert.ok(r.inside > 50 && r.deepest > 2200 && r.deepest < 2300, JSON.stringify(r));
     assert.equal(r.inRock, 0);
     assert.ok(r.direction === -1 && r.x < 2000, JSON.stringify(r));
+  }));
+
+  test('turrets, shields and bases can be built in a cave, and are still there after loading', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2400, 705, 50);
+      Lab.step(60, hover(2250, 700));
+      const floor = x => groundUnder({ x, y: 705 }), look = () => [turrets[0], Shield.shields[0], MoonBase.moonBases.at(-1)].map(({ pos }) => Math.round(floor(pos.x) - pos.y));
+      const isInside = () => [turrets[0], Shield.shields[0], MoonBase.moonBases.at(-1)].every(({ pos }) => isUnderground(pos));
+      const before = MoonBase.moonBases.length;
+      money = 2000;
+      ship.pos.set(2150, floor(2150) - ship.size / 2);
+      ship.isLanded = true;
+      Lab.press('x');
+      for (const [key, x] of [['t', 2200], ['s', 2250], ['d', 2320], ['r', 2200]]) {
+        astronaut.pos.set(x, floor(x) - astronaut.size / 2);
+        Lab.press(key);
+      }
+      Lab.step(5);
+      const built = { stands: look(), isInside: isInside(), bases: MoonBase.moonBases.length - before, rigs: DrillRig.rigs.length, money };
+      GameStateManager.saveGame();
+      GameStateManager.loadGame();
+      Lab.step(5);
+      return { ...built, loaded: look(), insideAfter: isInside() };
+    });
+    assert.ok(r.isInside && r.insideAfter, JSON.stringify(r));
+    assert.deepEqual([r.stands, r.loaded, r.bases, r.rigs, r.money], [[10, 0, 20], [10, 0, 20], 1, 0, 1500]);
+  }));
+
+  test('a base needs room, and costs nothing where there is none', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2400, 725, 28);
+      Lab.step(60, hover());
+      money = 2000;
+      const before = MoonBase.moonBases.length;
+      MoonBase.deploy({ x: 2200, y: 725 }); // Too low
+      tunnel(2250, 705, 50);
+      MoonBase.deploy({ x: 2280, y: 715 }); // Against the end of the higher part
+      const refused = [MoonBase.moonBases.length - before, money];
+      MoonBase.deploy({ x: 2120, y: 705 });
+      return { refused, built: [MoonBase.moonBases.length - before, money] };
+    });
+    assert.deepEqual(r, { refused: [0, 2000], built: [1, 1500] });
+  }));
+
+  test('the ship lands on a base in its own cave, and not on one above or below it', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2400, 705, 50);
+      Lab.step(60, hover());
+      money = 1e4;
+      const land = (x, y) => { ship.pos.set(x, y); ship.vel.set(0, 0); return ship.getSurfaceY(); };
+      const floor = groundUnder({ x: 2200, y: 705 }), top = getSurfaceYAtX(2200);
+      MoonBase.moonBases.length = 0;
+      MoonBase.deploy({ x: 2200, y: 705 });
+      settleOnSurface();
+      const inside = [land(2200, 690) - floor, land(2200, 300) - top];
+      MoonBase.moonBases.length = 0;
+      MoonBase.deploy({ x: 2200, y: 300 });
+      settleOnSurface();
+      return [...inside, land(2200, 690) - floor, land(2200, 300) - top];
+    });
+    assert.deepEqual(r, [-20, 0, 0, -20]);
+  }));
+
+  test('falling rock wrecks what is built under it, and nothing ends up on top of the hill', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2500, 705, 50);
+      Lab.step(60, hover());
+      turrets.push(new Turret(createVector(2300, groundUnder({ x: 2300, y: 705 }) - 10)), new Turret(createVector(2000, groundUnder({ x: 2000, y: 705 }) - 10)), new Turret(createVector(2300, 470)));
+      const [under, away, above] = turrets, base = new MoonBase(100, 20, createVector(2360, groundUnder({ x: 2360, y: 705 }) - 20));
+      let onTop = 0;
+      for (let x = 2280; x < 2400; x += 12) digRock({ x, y: 600 }, 62); // A hall too high to stand
+      for (let i = 0; i < 1500; i++) {
+        Lab.step(1, hover(1700, 300));
+        farAliens();
+        for (const thing of [...turrets.filter(turret => turret !== above), ...MoonBase.moonBases.filter(one => one === base), ...RuinedBase.ruinedBases]) if (!isUnderground(thing.pos) && thing.pos.y < 500 && Math.abs(thing.pos.x - 2330) < 100) onTop++;
+      }
+      return { under: turrets.includes(under), away: away.health, above: above.health, base: base.health, onTop, loose: groundChanges.loose.length };
+    });
+    assert.ok(!r.under && r.base < 50, JSON.stringify(r));
+    assert.deepEqual([r.away, r.above, r.onTop], [4, 4, 0], JSON.stringify(r));
+  }));
+
+  test('the drone of a base in a cave patrols there without hitting the rock, and there are no balloons', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2400, 705, 45);
+      Lab.step(60, hover());
+      const base = new MoonBase(100, 20, createVector(2200, groundUnder({ x: 2200, y: 705 }) - 20)), seen = [];
+      MoonBase.maxBalloons = 2;
+      base.droneRespawnCooldown = 0;
+      let inRock = 0, lost = 0;
+      for (let i = 0; i < 1500; i++) {
+        Lab.step(1, hover(1000, 300));
+        farAliens();
+        if (!base.drone) { lost++; continue; }
+        if (isRock(base.drone.pos)) inRock++;
+        seen.push(base.drone.pos.x);
+      }
+      return { inRock, lost, wide: Math.max(...seen) - Math.min(...seen), balloons: base.balloons.length };
+    });
+    assert.ok(r.wide > 60 && r.lost <= 1, JSON.stringify(r));
+    assert.deepEqual([r.inRock, r.balloons], [0, 0]);
+  }));
+
+  test('destroyers come in after a base, and shields and lasers do not reach through the rock', inHill(async ({ run }) => {
+    const r = await run(() => {
+      tunnel(2400, 705, 50);
+      Lab.step(60, hover());
+      MoonBase.moonBases.length = 0;
+      const base = new MoonBase(100, 20, createVector(2250, groundUnder({ x: 2250, y: 705 }) - 20));
+      Shield.createShield(createVector(2100, groundUnder({ x: 2100, y: 705 })));
+      const covers = [{ x: 2110, y: 700 }, { x: 2100, y: 640 }].map(pos => Shield.shields[0].covers(pos));
+      const king = new AlienKing(createVector(2250, 440), createVector(0, 0), 60);
+      king.shootingRange = 1000;
+      const aim = king.findLaserTarget();
+      Shield.shields.length = 0;
+      const destroyer = new Destroyer(createVector(1700, 500), createVector(0, 0));
+      Destroyer.destroyers.push(destroyer);
+      let inRock = 0;
+      for (let i = 0; i < 2500; i++) {
+        Lab.step(1, hover(6000, 300));
+        if (isRock(destroyer.pos)) inRock++;
+      }
+      return { covers, aimsAtBase: aim === base, hurt: base.health < 100, inRock };
+    });
+    assert.deepEqual(r, { covers: [true, false], aimsAtBase: false, hurt: true, inRock: 0 });
+  }));
+
+  test('no sky shows through the ground in a deep pit, at any depth', play(async ({ run }) => {
+    const r = await run(() => {
+      const red = [], x = 3000, real = drawBackground;
+      window.drawBackground = () => { real(); background(255, 0, 0); }; // Anything still red has nothing in front of it
+      const top = getSurfaceYAtX(x), start = Math.max(top + 60, VIEW_HEIGHT + 60);
+      for (let y = top; y < GROUND_BOTTOM - 60; y += 25) for (const across of [-90, -30, 30, 90]) digRock({ x: x + across, y }, 50);
+      for (let y = start; y < GROUND_BOTTOM - 60; y += 150) {
+        for (let i = 0; i < 40; i++) { Lab.step(3, () => { energy = baseEnergy; ship.isLanded = false; ship.vel.set(0, 0); ship.pos.set(x, y); }); Lab.frame(); }
+        for (const across of [-80, -40, 40, 80]) {
+          const spot = screenSpot({ x: x + across, y }), [r, g, b] = get(spot.x, spot.y);
+          if (r > 150 && g < 60 && b < 60) red.push([across, y]);
+        }
+      }
+      window.drawBackground = real;
+      return { red, looked: start < GROUND_BOTTOM - 60, open: !isUnderground({ x, y: GROUND_BOTTOM - 100 }) };
+    });
+    assert.deepEqual(r, { red: [], looked: true, open: true });
+  }));
+
+  test('nothing digs into the bedrock, cracks it or piles up on it, and it is drawn as another kind of rock', inHill(async ({ run }) => {
+    const r = await run(() => {
+      for (let y = 480; y < 1900; y += 25) for (let x = 2350; x <= 2650; x += 50) digRock({ x, y }, 50);
+      const floors = () => moonSurface.filter(({ x }) => x > 2400 && x < 2600).map(point => airsAt(point).at(-1).floor - bedrockAt(point.x));
+      const stay = hover(2500, 1750), away = [Math.max(...floors().map(Math.abs))];
+      const note = () => away.push(Math.max(...floors().map(Math.abs)));
+      for (let n = 0; n < 40; n++) {
+        bombs.push(new Bomb(createVector(2430 + (n * 37) % 140, 1830), createVector(0, 3), 10));
+        Lab.step(12, stay);
+      }
+      note();
+      for (const [width, depth] of [[140, 62], [80, 20], [260, 130]]) digCrater({ x: 2500, y: 1860 }, width, depth);
+      digRock({ x: 2500, y: 1900 }, 60);
+      note();
+      for (let x = 2600; x < 2750; x += 15) digRock({ x, y: 1850 }, 42); // A cave along the top of it
+      Lab.step(600, stay);
+      note();
+      const deepest = () => Math.max(...moonSurface.map(point => airsAt(point).at(-1).floor - bedrockAt(point.x)));
+      const below = [deepest()];
+      for (const point of moonSurface.filter(({ x }) => x > 2450 && x < 2550)) point.y = 1915; // As it was in older saves
+      surfaceChanged();
+      below.push(deepest());
+      note();
+      earthquakeManager.start();
+      Lab.step(900, stay);
+      below.push(deepest());
+      for (let i = 0; i < 60; i++) { Lab.step(3, stay); Lab.frame(); }
+      const warmth = (x, down) => { const spot = screenSpot({ x, y: bedrockAt(x) + down }), [red, , blue] = get(spot.x, spot.y); return red - blue; };
+      const shades = [2250, 2300, 2500, 2800].map(x => warmth(x, 20));
+      return { away, below, seam: Math.abs(bedrockAt(0) - bedrockAt(worldWidth)), shades, over: [2250, 2800].map(x => warmth(x, -25)) };
+    });
+    assert.ok(r.away.every(far => far < 0.5), JSON.stringify(r));
+    assert.ok(r.below.every(far => far < 0.5) && r.seam < 1e-6, JSON.stringify(r));
+    assert.ok(Math.min(...r.shades) > Math.max(...r.over) + 2, JSON.stringify(r));
   }));
 
   test('a missile fired in a cave flies along it, whichever way the ship leans', inHill(async ({ run }) => {

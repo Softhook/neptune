@@ -89,8 +89,8 @@ function handlePlayingState() {
     debug.log(`camera following drone? ${cameraFollowsDrone} `);
     if (key === 'x') {
       handleXKeyInteraction();
-    } else if (isUnderground(thePlayer().pos) && 'strde'.includes(key)) {
-      announce('There is no room to build in here');
+    } else if (isUnderground(thePlayer().pos) && 're'.includes(key)) {
+      announce('Rigs and walkers only work out in the open');
     } else if (isWalking) {
       handleWalkingKeys();
     } else {

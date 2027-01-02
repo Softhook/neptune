@@ -8,6 +8,11 @@ class Shield {
     this.health = 100;
   }
 
+  // Whether it stops something there. Not if there is rock in between
+  covers(pos) {
+    return isWithin(pos, this.pos, this.radius) && canSee(pos, { x: this.pos.x, y: this.pos.y - 15 });
+  }
+
   takeDamage(amount) {
     this.health -= amount;
   }

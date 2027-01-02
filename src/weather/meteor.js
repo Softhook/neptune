@@ -25,7 +25,7 @@ class Meteor extends Entity {
 
     // Check collision with shields
     for (const shield of Shield.shields) {
-      if (isWithin(this.pos, shield.pos, shield.radius)) {
+      if (shield.covers(this.pos)) {
         shield.takeDamage(this.damage);
         return true; // Meteor disappears without exploding
       }

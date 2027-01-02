@@ -47,7 +47,7 @@ class Ship extends Entity {
   }
 
   dropBase() {
-    MoonBase.deploy(this.pos.x);
+    MoonBase.deploy(this.pos);
   }
 
   applyPhysics() {
@@ -236,10 +236,11 @@ class Ship extends Entity {
     return false;
   }
 
+  // One that stands on the same ground as what is below the ship, and not over or under its cave
   findBaseUnder() {
     for (const base of MoonBase.moonBases) {
       // base.pos.x is now at center, so check if within half width on each side
-      if (Math.abs(wrapDx(this.pos.x - base.pos.x)) < base.width / 2) {
+      if (Math.abs(wrapDx(this.pos.x - base.pos.x)) < base.width / 2 && groundUnder({ x: base.pos.x, y: this.pos.y }) === groundUnder(base.pos)) {
         return base;
       }
     }
@@ -248,7 +249,7 @@ class Ship extends Entity {
 
   getSurfaceY() {
     const base = this.findBaseUnder();
-    return base && !isUnderground(this.pos) ? base.pos.y : groundUnder(this.pos);
+    return base ? base.pos.y : groundUnder(this.pos);
   }
 
   placeOnMoonBase() {

@@ -1,6 +1,9 @@
 // Ground that can be hollow, and what there is to know about it: where its rock is, what is under something, and where a
 // cave can be entered. digging.js makes the caves, caveIns.js brings them down, and caves3d.js draws them.
 //
+// At the very bottom lies bedrock. Nothing digs into it, cracks it or moves it, and it is drawn as something else, so that
+// it is clear why it won't give way.
+//
 // Each point of moonSurface lists where its rock starts and stops, from the top down. y is the top, as it always was.
 // If anything has been dug out below that, there is also hollows, a list of { roof, floor } from the top down. There is
 // no other record of the ground, so the surface and the caves can't disagree.
@@ -8,6 +11,12 @@
 // Below, an "air" is one of the gaps in a point's rock: the sky, or a hollow.
 
 const SKY = -1e6;
+
+// The top of the bedrock, in gentle waves that go round the world without a seam. caves3d.js draws the same ones
+const BEDROCK = { level: 1872, waves: [{ high: 5, laps: 9, turn: 0 }, { high: 3, laps: 23, turn: 1 }] };
+const HIGHEST_BEDROCK = BEDROCK.waves.reduce((y, { high }) => y - high, BEDROCK.level);
+const bedrockAt = x => BEDROCK.waves.reduce((y, { high, laps, turn }) => y + high * Math.sin((x / worldWidth) * TWO_PI * laps + turn), BEDROCK.level);
+const isBedrock = (x, y) => y > HIGHEST_BEDROCK - 2 && y > bedrockAt(x) - 2; // Whether ground this high is the bedrock itself
 
 const airsAt = ({ y, hollows }) => [{ roof: SKY, floor: y }, ...(hollows || [])];
 const isAnyHollow = point => Boolean(point.hollows && point.hollows.length);

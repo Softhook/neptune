@@ -24,6 +24,7 @@ class BaseDrone extends Drone {
 
     // Update position (Entity.update() without Drone input handling)
     this.pos.add(this.vel);
+    if (isUnderground(this.pos)) this.keepOffRock();
 
     // Handle bomb timer
     this.bombTimer = max(0, this.bombTimer - 1);
@@ -47,7 +48,7 @@ class BaseDrone extends Drone {
       this.moveTowardTarget();
 
       // Try to drop bomb if above target
-      if (this.bombTimer === 0 && this.isAboveTarget()) {
+      if (this.bombTimer === 0 && this.isAboveTarget() && !isUnderground(this.pos)) { // In a cave they would bring the roof down
         this.dropBomb();
         this.bombTimer = this.bombCooldown;
       }
@@ -62,7 +63,7 @@ class BaseDrone extends Drone {
 
   findClosestTarget() {
     const targets = [...flyingAliens(), ...Nest.nests, ...AlienFortress.fortresses];
-    return closestTo(this.pos, targets, this.targetAcquisitionRange);
+    return closestTo(this.pos, inSight(this.pos, targets, this.targetAcquisitionRange));
   }
 
   moveTowardTarget() {
@@ -71,6 +72,7 @@ class BaseDrone extends Drone {
     const targetPos = this.currentTarget.pos.copy();
     // Hover above target
     targetPos.y -= 50;
+    if (isUnderground(this.pos)) targetPos.y = Math.max(targetPos.y, airAt(this.pos).roof + this.size);
 
     const direction = vectorTo(this.pos, targetPos);
     direction.limit(this.speed);
@@ -97,9 +99,27 @@ class BaseDrone extends Drone {
       baseCenter.y + sin(this.patrolAngle) * (this.patrolRadius * 0.3)
     );
 
-    const direction = vectorTo(this.pos, targetPatrolPos);
+    const direction = vectorTo(this.pos, isUnderground(this.homeBase.pos) ? this.cavePatrolPos(targetPatrolPos.x) : targetPatrolPos);
     direction.limit(this.speed * 0.5);
     this.vel.add(direction).limit(this.speed * 0.5);
+  }
+
+  // In a cave it goes back and forth half way up, as far as it can see from the base
+  cavePatrolPos(x) {
+    const middleAt = (along, y) => {
+      const { roof, floor } = airAt({ x: along, y });
+      return createVector(along, (Math.max(roof, floor - 120) + floor) / 2);
+    };
+    const { pos } = this.homeBase, home = middleAt(pos.x, pos.y - 10), goal = middleAt(x, home.y);
+    const beyond = { x: x + Math.sign(x - home.x) * 25, y: goal.y };
+    return canSee(home, beyond) && canSee(this.pos, goal) ? goal : home;
+  }
+
+  keepOffRock() {
+    const { roof, floor } = airAt(this.pos), gap = this.size;
+    this.pos.y = floor - roof > gap * 2 ? constrain(this.pos.y, roof + gap, floor - gap) : (roof + floor) / 2;
+    const wall = touchesCave(this.pos, this.size * 0.75);
+    if (wall) this.pos.add(wall.x * wall.depth, wall.y * wall.depth);
   }
 
   constrainToPatrolArea() {

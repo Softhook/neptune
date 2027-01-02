@@ -119,9 +119,11 @@ Nothing places a cave: they come from bombs and missiles (`blastRock()` and `dig
 - Change the height of the ground with `reshapeSurface(pos, ...)`, which finds the floor of a cave if `pos` is in one
 - A point of `moonSurface` has its top at `y`, as always, and a list of `hollows` below it if anything has been dug out
 - For something that may be in a cave, use `groundUnder(pos)`, `isRock(pos)` and `isUnderground(pos)`. `getCachedSurfaceYAtX()` only knows the top of the hill
+- Bedrock lies at the bottom (`bedrockAt(x)`). Nothing may dig into it, raise it or crack it, and `caves3d.js` draws it from the same numbers
 - The ground goes down to `GROUND_BOTTOM`, two screens deep. `height` is only the height of the view, so never use it as the bottom of the world. The camera follows whoever goes below the screen (`lowest` in `camera3d.js`)
 - Use `windAt(pos)` and not `wind` for what the wind moves, and `canSee()` or `inSight()` for what can be shot at
 - After changing the ground, call `surfaceChanged()`, or `rockMoved()` if it may only have changed below the surface. `groundChanges` holds what is still to fall in and to be drawn
+- Turrets, shields and bases can stand in caves. `bases/underground.js` says where a base has room, and what falling rock does to them. Use `shield.covers(pos)` for what a shield stops
 - `aliens/flying.js` finds ways for aliens over the hills and through the caves, and keeps them out of the rock
 - `render3d/caves3d.js` draws them. It is slow to do again, so the walls are in sections, and caves that are off screen wait for their turn
 
